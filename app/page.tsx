@@ -1,5 +1,6 @@
 "use client";
 import { Library, FileDialog, type FileEdit } from "@/components/files";
+import { Navigation } from "@/components/navigation";
 import { FolderOpen } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -12,8 +13,6 @@ import {
   History,
   Settings2,
   Sun,
-  Moon,
-  ChevronDown,
   Plus,
   Play,
   Pencil,
@@ -58,7 +57,7 @@ const nav: Record<string, [string, typeof Sun, string?, string?]> = {
     "Graba un recorrido para crear un caso de prueba o un flujo reutilizable.",
   ],
   cases: ["Mis pruebas", FlaskConical, "prueba"],
-  flows: ["Pasos reutilizables", Workflow, "flujo"],
+  flows: ["Flujos", Workflow, "flujo"],
   suites: ["Grupos", Layers, "grupo"],
   jobs: [
     "Historial",
@@ -567,7 +566,7 @@ export default function Page() {
       {v.draftId && draft?.result.loginCaptured === false && (
         <p>
           No se detectó una única contraseña de inicio de sesión. Puedes
-          guardarla en Configuración → Ambientes.
+          guardarla en Ambientes.
         </p>
       )}
       {hasLogin && (
@@ -680,92 +679,32 @@ export default function Page() {
         </main>
       )}
       <div className="body" hidden={editing}>
-        <header>
-          <button
-            className="brand"
-            aria-label="Mis pruebas"
-            onClick={() => go("cases")}
-          >
-            <svg viewBox="0 0 36 36" fill="none">
-              <rect width="36" height="36" rx="11" fill="#4f46e5" />
-              <path
-                d="m8 18 7 7 13-15M9 10h8"
-                stroke="white"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            Testora
-          </button>
-          <div className="push" />
-          {p && (
-            <>
-              <label className="picker">
-                <FolderKanban />
-                <select
-                  aria-label="Proyecto"
-                  disabled={recording}
-                  value={p?.id || ""}
-                  onChange={(e) => choose(+e.target.value)}
-                >
-                  {projects.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown />
-              </label>
-              <label className="picker environment">
-                <Globe2 />
-                {envSelect("Ambiente activo")}
-                <ChevronDown />
-              </label>
-            </>
-          )}
-          <div className="tools">
-            <button
-              aria-label="Historial"
-              title="Historial"
-              onClick={() => go("jobs")}
-            >
-              <History />
-              {jobs.some(active) && <i className="live" />}
-            </button>
-            {tool(Settings2, "Configuración", () => go("projects"))}
-          </div>
-        </header>
+        <Navigation
+          nav={nav}
+          tab={tab}
+          projects={projects}
+          project={p}
+          environment={envSelect("Ambiente activo")}
+          recording={recording}
+          running={jobs.some(active)}
+          dark={dark}
+          theme={theme}
+          choose={choose}
+          navigate={(key) =>
+            key === "settings" ? edit(key, d.settings) : go(key)
+          }
+        />
         <main>
           {p && data.loaded && (
             <>
-              {config && (
-                <div className="configTabs">
-                  {tool(dark ? Sun : Moon, "Cambiar tema", theme)}
-                  {["projects", "envs", "files", "settings"].map((k) => (
-                    <button
-                      key={k}
-                      aria-pressed={tab === k}
-                      onClick={() =>
-                        k === "settings" ? edit(k, d.settings) : go(k)
-                      }
-                    >
-                      {k === "settings" ? "Opciones avanzadas" : nav[k][0]}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {tab !== "cases" && (
-                <button
-                  className="back"
-                  onClick={() => go(tab === "record" ? origin : "cases")}
-                >
-                  ← {nav[tab === "record" ? origin : "cases"][0]}
+              {tab === "record" && (
+                <button className="back" onClick={() => go(origin)}>
+                  ← {nav[origin][0]}
                 </button>
               )}
               <div className="heading">
                 <div>
-                  <h1 className={library ? "switchTitle" : ""}>
+                  <h1>
                     {tab === "record"
                       ? draft
                         ? draft.name
@@ -773,22 +712,6 @@ export default function Page() {
                           ? "Nuevo flujo"
                           : "¿Qué quieres probar?"
                       : title}
-                    {library && (
-                      <>
-                        <ChevronDown />
-                        <select
-                          aria-label="Mostrar"
-                          value={tab}
-                          onChange={(e) => go(e.target.value)}
-                        >
-                          {["cases", "suites", "flows"].map((k) => (
-                            <option key={k} value={k}>
-                              {nav[k][0]}
-                            </option>
-                          ))}
-                        </select>
-                      </>
-                    )}
                   </h1>
                   {config && <p>{subtitle}</p>}
                 </div>

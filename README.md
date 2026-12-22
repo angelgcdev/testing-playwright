@@ -5,12 +5,12 @@ Aplicación personal de pruebas web. El panel y el motor se ejecutan en el mismo
 ## Grabar una prueba
 
 1. Inicia MySQL en Laragon. Ejecuta `npm run dev` y abre [Testora](http://127.0.0.1:3000). Mantén la aplicación bajo prueba en otro puerto.
-2. Abre **Configuración** para gestionar proyectos, ambientes y archivos. Elige el proyecto y el ambiente en la barra superior.
+2. Elige el proyecto en el menú lateral y el ambiente en la barra superior. En **Recursos** puedes gestionar proyectos, ambientes y archivos.
 3. En **Mis pruebas**, pulsa **Crear prueba** y escribe un nombre. La dirección inicial usa el ambiente activo. Puedes indicar otra ruta del mismo sitio, por ejemplo /login. En **Opciones avanzadas** puedes elegir pasos previos si ya guardaste un flujo. Deja la dirección vacía para continuar donde termine ese flujo.
 4. Inicia la grabación. Trabaja en la ventana de Playwright, utilizando solo datos de prueba. Los clics producen acciones reales en el sitio. Para pausar y reanudar vuelve a Testora.
 5. Para verificar un resultado, pulsa **Validar** en la barra flotante y selecciona el elemento esperado. Pulsa **Detener** para revisar el borrador. La sesión termina a los 30 minutos o al cerrar la ventana.
 6. El editor se abre al terminar. Pulsa un paso para cambiarlo o arrastra su número para reordenarlo. Pulsa **Guardar** o **Guardar y ejecutar**. Para reutilizar el recorrido, abre **Opciones de grabación**, elige **Guardar como flujo** y guarda los cambios.
-7. En **Mis pruebas**, pulsa **Ejecutar** o abre la lupa y elige **Seleccionar varias**. Pulsa el título **Mis pruebas** para cambiar a **Grupos** o **Pasos reutilizables**. El reloj de la barra superior abre el historial con los resultados y evidencias.
+7. En **Mis pruebas**, pulsa **Ejecutar** o abre la lupa y elige **Seleccionar varias**. Desde el menú lateral puedes abrir **Grupos** y **Flujos** o consultar resultados y evidencias en **Historial**.
 
 En una prueba o flujo guardado, abre un paso y despliega **Más acciones** para **Insertar paso después**, **Ejecutar hasta aquí** o **Grabar desde aquí**. Las dos últimas opciones reproducen el recorrido desde el inicio hasta el paso elegido, inclusive. Pueden repetir operaciones reales. Guarda tus cambios antes de usarlas. Las ejecuciones parciales aparecen en el historial sin cambiar el último resultado completo. Al reanudar, los pasos nuevos se insertan antes del resto del recorrido. Revisa el borrador antes de guardar.
 
@@ -22,7 +22,7 @@ Cada proyecto permite un borrador pendiente. Guárdalo o descártalo antes de vo
 
 En **Crear prueba**, marca **Recordar credenciales de prueba** antes de iniciar la grabación. Escribe el usuario y la contraseña en el sitio de prueba y detén la grabación. En **Credenciales de prueba**, selecciona el usuario que escribiste y pulsa **Guardar**. Si ya hay una contraseña, confirma el reemplazo. Cada ambiente tiene una cuenta compartida por sus pruebas.
 
-Graba un único inicio de sesión con un campo de contraseña. La contraseña queda cifrada en el borrador hasta que lo guardes o descartes. Si dejas **No cambiar las credenciales del ambiente**, se conserva la cuenta anterior. Para una grabación previa, configura la cuenta en **Configuración → Ambientes → Editar** y elige **Correo del ambiente** y **Contraseña del ambiente** en los pasos de escritura.
+Graba un único inicio de sesión con un campo de contraseña. La contraseña queda cifrada en el borrador hasta que lo guardes o descartes. Si dejas **No cambiar las credenciales del ambiente**, se conserva la cuenta anterior. Para una grabación previa, configura la cuenta en **Ambientes → Editar** y elige **Correo del ambiente** y **Contraseña del ambiente** en los pasos de escritura.
 
 ## Datos y seguridad
 
@@ -45,7 +45,7 @@ Con la plataforma activa, ejecuta `npm test`. La prueba usa un formulario local 
 
 ## Archivos de prueba
 
-En el menú del proyecto abre **Archivos de prueba**. Pulsa **Subir archivo** o arrastra uno a la zona de carga. Puedes usar un nombre descriptivo y filtrar por formato. Se admite un archivo por carga, hasta 25 MB, incluidos archivos vacíos para pruebas negativas.
+En el menú lateral abre **Archivos**. Pulsa **Subir archivo** o arrastra uno a la zona de carga. Puedes usar un nombre descriptivo y filtrar por formato. Se admite un archivo por carga, hasta 25 MB, incluidos archivos vacíos para pruebas negativas.
 
 Durante la grabación utiliza el selector de archivos del formulario. Si ya hay un solo archivo de prueba con el mismo nombre original, el paso se vincula a ese archivo. Si falta, selecciónalo o usa **+ Subir nuevo archivo** en el editor al guardar.
 

@@ -109,7 +109,6 @@ const server = require("http").createServer((req, res) => {
       await btn("Cerrar");
     }
     await run();
-    await btn("Configuración");
     await btn("Archivos");
     await page.locator(".thumbnail img").waitFor();
     await expect
@@ -140,7 +139,6 @@ const server = require("http").createServer((req, res) => {
     expect(f.originalName).toBe("prueba.pdf");
     await btn("Mis pruebas");
     await run();
-    await btn("Configuración");
     await btn("Archivos");
     await btn("Subir archivo");
     await choose("extra.txt", "text/plain", Buffer.from("sample"));
