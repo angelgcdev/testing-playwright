@@ -150,19 +150,22 @@ export function Fields({
       {field("name", "Nombre")}
       {(kind === "envs" || (kind === "projects" && !v.id)) &&
         field("url", "URL base", "url", "https://ejemplo.com")}
-      {kind === "envs" && (
-        <>
-          <h3>Credenciales de prueba</h3>
+      {(kind === "envs" || (kind === "projects" && !v.id)) && (
+        <details className="accountFields" open={kind === "envs"}>
+          <summary>
+            Credenciales de prueba <small>Opcional</small>
+          </summary>
           <label>
             Correo o usuario
             <input
               autoComplete="off"
-              value={v.email ?? v.vars.match(/^EMAIL=(.*)$/m)?.[1] ?? ""}
+              maxLength={320}
+              value={v.email ?? v.vars?.match(/^EMAIL=(.*)$/m)?.[1] ?? ""}
               onChange={(e) =>
                 set({
                   ...v,
                   email: e.target.value,
-                  vars: v.vars
+                  vars: (v.vars || "")
                     .split("\n")
                     .filter((line: string) => !line.startsWith("EMAIL="))
                     .join("\n"),
@@ -193,28 +196,30 @@ export function Fields({
             Testora guarda la contraseña cifrada. Si cambias el sitio o el
             puerto, vuelve a ingresarla.
           </small>
-          <details>
-            <summary>Otras variables públicas</summary>
-            <label>
-              Una por línea
-              <textarea
-                rows={3}
-                value={v.vars
-                  .split("\n")
-                  .filter((line: string) => !line.startsWith("EMAIL="))
-                  .join("\n")}
-                onChange={(e) =>
-                  set({
-                    ...v,
-                    email: v.email ?? v.vars.match(/^EMAIL=(.*)$/m)?.[1] ?? "",
-                    vars: e.target.value,
-                  })
-                }
-                placeholder="CIUDAD=Lima"
-              />
-            </label>
-          </details>
-        </>
+        </details>
+      )}
+      {kind === "envs" && (
+        <details>
+          <summary>Otras variables públicas</summary>
+          <label>
+            Una por línea
+            <textarea
+              rows={3}
+              value={v.vars
+                .split("\n")
+                .filter((line: string) => !line.startsWith("EMAIL="))
+                .join("\n")}
+              onChange={(e) =>
+                set({
+                  ...v,
+                  email: v.email ?? v.vars.match(/^EMAIL=(.*)$/m)?.[1] ?? "",
+                  vars: e.target.value,
+                })
+              }
+              placeholder="CIUDAD=Lima"
+            />
+          </label>
+        </details>
       )}
       {kind === "suites" && (
         <>
@@ -420,9 +425,9 @@ export function Fields({
                           onChange={(e) => update({ value: e.target.value })}
                         >
                           <option value="">Texto manual</option>
-                          <option value="{{EMAIL}}">Correo del ambiente</option>
+                          <option value="{{EMAIL}}">Correo del entorno</option>
                           <option value="{{SECRET_PASSWORD}}">
-                            Contraseña del ambiente
+                            Contraseña del entorno
                           </option>
                         </select>
                         {!["{{EMAIL}}", "{{SECRET_PASSWORD}}"].includes(

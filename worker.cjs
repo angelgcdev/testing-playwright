@@ -104,7 +104,7 @@ async function execute(job) {
   function url(path) {
     const u = new URL(resolve(path), base);
     if (u.origin !== base.origin || u.username || u.password)
-      throw Error("Utiliza una ruta del ambiente seleccionado");
+      throw Error("Utiliza una ruta del entorno seleccionado");
     return u.href;
   }
   const file = (ext) => id + "-" + randomUUID() + "." + ext;
@@ -222,7 +222,7 @@ async function execute(job) {
             (a !== "Escribir" || new URL(page.url()).origin !== base.origin)
           )
             throw Error(
-              "La contraseña se usa al escribir en el sitio del ambiente.",
+              "La contraseña se usa al escribir en el sitio del entorno.",
             );
           const v = resolve(step.value);
           let selector = e?.value;
@@ -374,8 +374,7 @@ async function execute(job) {
         result.captured = structuredClone(item.steps);
         result.ready = true;
         await update();
-        const loginPassword = await record(page, {
-          remember: d.remember,
+        await record(page, {
           origin: base.origin,
           env: d.env,
           files: d.files,
@@ -393,15 +392,6 @@ async function execute(job) {
                 : "stop";
           },
         });
-        if (d.remember) {
-          result.loginCaptured = !!loginPassword;
-          if (loginPassword) {
-            await db.job.update({
-              where: { id },
-              data: { payload: { ...d, loginPassword } },
-            });
-          }
-        }
       }
     } catch (e) {
       ok = false;
@@ -444,7 +434,7 @@ async function execute(job) {
       });
       const current = p.data.envs.find((e) => e.id === d.env.id);
       if (!current || new URL(current.url).origin !== base.origin)
-        throw Error("El ambiente ha cambiado. Vuelve a ejecutar la prueba.");
+        throw Error("El entorno ha cambiado. Vuelve a ejecutar la prueba.");
       if (current.protectedPassword)
         password = await readPassword(current.protectedPassword);
       s.trace = false;

@@ -34,7 +34,7 @@ export function History({
               {[
                 "Nombre",
                 "Estado",
-                "Ambiente",
+                "Entorno",
                 "Navegador",
                 "Duración",
                 "Fecha y hora",

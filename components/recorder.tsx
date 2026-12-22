@@ -19,7 +19,7 @@ function startUrlError(value: string, env: Row) {
   const origin = new URL(env.url).origin;
   return url.origin === origin
     ? ""
-    : `Esta URL no corresponde a ${env.name}. Usa ${origin} o cambia de ambiente.`;
+    : `Esta URL no corresponde a ${env.name}. Usa ${origin} o cambia de entorno.`;
 }
 type Props = {
   env: Row;
@@ -40,7 +40,6 @@ export function Recorder({
   review,
 }: Props) {
   const [name, setName] = useState(""),
-    [remember, setRemember] = useState(false),
     [flow, F] = useState(""),
     [customUrl, setCustomUrl] = useState<{ envId: string; value: string }>();
   const touched = !!customUrl && customUrl.envId === env.id;
@@ -82,10 +81,18 @@ export function Recorder({
           onSubmit={(e) => {
             e.preventDefault();
             if (urlError) return;
+            if (!localStorage.getItem("testora.recordingNotice")) {
+              if (
+                !confirm(
+                  `Vas a grabar en ${env.name} (${new URL(env.url).origin}). Las acciones tienen efecto en el sitio real. Usa solo datos de prueba. ¿Continuar?`,
+                )
+              )
+                return;
+              localStorage.setItem("testora.recordingNotice", "seen");
+            }
             send({
               action: "run",
               kind: "record",
-              remember,
               env: env.id,
               name: name.trim(),
               path: path.trim(),
@@ -125,8 +132,7 @@ export function Recorder({
               placeholder={`Ej. ${new URL("/login", env.url).href}`}
             />
             <span id="start-url-help">
-              Pega la URL completa de la página donde quieres iniciar la
-              grabación.
+              Pega la URL completa de la página.
               {flow && " Déjala vacía para continuar donde termine el flujo."}
             </span>
             <span id="start-url-error" role="alert">
@@ -149,22 +155,6 @@ export function Recorder({
               </label>
             </details>
           )}
-          <label className="inline">
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => setRemember(e.target.checked)}
-            />
-            Recordar credenciales de prueba en {env.name}
-          </label>
-          {remember && (
-            <p>
-              Graba un solo inicio de sesión. Testora cifrará la contraseña en
-              el borrador. Al terminar podrás elegir el usuario y confirmar el
-              guardado.
-            </p>
-          )}
-          <p>Usa datos de prueba. Las acciones se realizan en el sitio real.</p>
           <Button disabled={busy || !name.trim() || !!urlError}>
             <CircleDot />
             {busy ? "Abriendo navegador…" : "Iniciar grabación"}
@@ -280,9 +270,9 @@ export function Recorder({
                         : "Selecciona un archivo al guardar · " + s.fileName
                       : s.action === "Escribir"
                         ? s.value === "{{SECRET_PASSWORD}}"
-                          ? "Contraseña del ambiente"
+                          ? "Contraseña del entorno"
                           : s.value === "{{EMAIL}}"
-                            ? "Correo del ambiente"
+                            ? "Correo del entorno"
                             : "Texto registrado"
                         : ""}
                 </p>

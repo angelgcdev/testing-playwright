@@ -1722,3 +1722,106 @@ dialog.sideDrawer {
 #start-url-error:empty {
   display: none;
 }
+
+.projectTabs {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--line);
+}
+.projectTabs button {
+  color: var(--muted);
+  padding: 10px 2px;
+  font-weight: 550;
+  border-bottom: 2px solid transparent;
+}
+.projectTabs button[aria-current],
+.projectTabs button:hover {
+  color: var(--purple);
+  border-color: currentColor;
+}
+.projectTabs small,
+.activeEnv {
+  background: var(--wash);
+  color: var(--purple);
+  font-size: 12px;
+  font-weight: 550;
+  padding: 2px 8px;
+  margin-left: 4px;
+  border-radius: 20px;
+}
+.projectPanel,
+.projectPanel h3,
+.projectPanel small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.projectPanel {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 22px;
+  margin-bottom: 16px;
+}
+.projectName,
+.projectPanel > div,
+.heading h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.projectName {
+  text-align: left;
+}
+.projectName:hover b,
+.projectPanel h3 svg {
+  color: var(--purple);
+}
+.projectPanel h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 4px 0;
+}
+.projectPanel small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.projectPanel p + small {
+  margin-top: 10px;
+}
+.projectPanel small svg {
+  width: 15px;
+}
+.projectPanel .actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.accountFields {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.accountFields summary {
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.accountFields summary small {
+  margin-left: 6px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.accountFields > label {
+  margin-block: 12px;
+}
+.appBar .environment select {
+  max-width: 145px;
+  width: 100%;
+}
+@media (max-width: 600px) {
+  .projectPanel {
+    padding: 16px;
+  }
+  .projectPanel .actions {
+    gap: 2px;
+  }
+}

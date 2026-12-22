@@ -15,18 +15,17 @@ import {
   Sun,
   Plus,
   Play,
-  Pencil,
-  Trash2,
-  Copy,
   X,
   Check,
   Search,
   Square,
   RefreshCw,
+  Pencil,
   ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TestList } from "@/components/test-list";
+import { ProjectDetails } from "@/components/project-details";
 import { Recorder } from "@/components/recorder";
 import { Fields } from "@/components/editor";
 import {
@@ -38,16 +37,17 @@ import {
 } from "@/components/dashboard";
 
 const nav: Record<string, [string, typeof Sun, string?, string?]> = {
+  general: ["General", FolderKanban],
   projects: [
     "Proyectos",
     FolderKanban,
     "proyecto",
-    "Abre un proyecto para trabajar con sus pruebas y ambientes.",
+    "Abre un proyecto para trabajar con sus pruebas y entornos.",
   ],
   envs: [
-    "Ambientes",
+    "Entornos",
     Globe2,
-    "ambiente",
+    "entorno",
     "Elige el sitio y las credenciales que se usarán al grabar y ejecutar.",
   ],
   record: [
@@ -222,7 +222,7 @@ export default function Page() {
     Filter("");
     Err("");
   }
-  function choose(n: number) {
+  function choose(n: number, destination = "cases") {
     if (recording) {
       go("record");
       return;
@@ -232,7 +232,7 @@ export default function Page() {
     D((prev: Row) => ({ ...prev, loaded: false, jobs: [], draft: null }));
     P(n);
     E("");
-    go("cases");
+    go(destination);
     refresh(n).catch(() => Err("No se pudo abrir el proyecto"));
   }
   async function task(fn: () => Promise<void>) {
@@ -269,7 +269,7 @@ export default function Page() {
         : cached || next,
     );
   }
-  async function save(patch: Row, draftId?: number, loginUser?: string) {
+  async function save(patch: Row, draftId?: number) {
     await request({
       action: "save",
       id: p.id,
@@ -277,7 +277,6 @@ export default function Page() {
       name: p.name,
       data: { ...d, ...patch },
       draft: draftId,
-      loginUser,
     });
     await refresh();
     M("");
@@ -335,11 +334,21 @@ export default function Page() {
           name: v.name,
           data: v.data || {
             ...empty,
-            envs: [{ id: id(), url: v.url, name: "Local", vars: "" }],
+            envs: [
+              {
+                id: id(),
+                url: v.url,
+                name: "Local",
+                vars: "",
+                email: v.email?.trim(),
+                password: v.password,
+              },
+            ],
           },
         });
         await refresh();
-        choose(v.id || r.id);
+        if (v.id) M("");
+        else choose(r.id, "general");
         notify("Proyecto guardado");
         return;
       }
@@ -360,28 +369,7 @@ export default function Page() {
       if (v.steps && !v.steps.some((s: Row) => s.enabled !== false))
         throw Error("Agrega un paso habilitado.");
       if (v.items && !v.items.length) throw Error("Elige al menos una prueba.");
-      const { draftId, loginUser, ...entry } = v;
-      if (loginUser) {
-        if (!loginUsers.has(loginUser) || !hasLogin)
-          throw Error(
-            "Revisa el usuario y el paso de contraseña antes de guardar.",
-          );
-        if (
-          loginEnv.hasPassword &&
-          !confirm(
-            "¿Reemplazar las credenciales de " +
-              loginEnv.name +
-              " para todas sus pruebas?",
-          )
-        )
-          return;
-        entry.steps = entry.steps.map((step: Row) =>
-          ["Escribir", "Valor"].includes(step.action) &&
-          step.value === loginUser
-            ? { ...step, value: "{{EMAIL}}" }
-            : step,
-        );
-      }
+      const { draftId, ...entry } = v;
       const savedId = v.id || id();
       const resume = draftId && draft?.result.resume;
       if (
@@ -400,7 +388,6 @@ export default function Page() {
             : [...d[modal], { ...entry, id: savedId }],
         },
         draftId,
-        loginUser,
       );
       if (draftId) {
         clearReview(draftId);
@@ -412,7 +399,7 @@ export default function Page() {
   function remove(x: Row) {
     task(async () => {
       if (tab === "envs" && rows.length === 1)
-        throw Error("Debes conservar un ambiente.");
+        throw Error("Debes conservar un entorno.");
       if (
         [...d.flows, ...d.cases].some((c) =>
           c.steps.some((s: Row) => s.target === x.id),
@@ -489,6 +476,7 @@ export default function Page() {
     );
   }
   const library = ["cases", "flows", "suites"].includes(tab);
+  const projectDetail = tab === "general" || tab === "envs";
   const config = ["projects", "envs", "files"].includes(tab);
   const history = jobs.filter(
     (j) =>
@@ -512,40 +500,25 @@ export default function Page() {
       {error}
     </div>
   );
-  const envSelect = (label = "Ambiente") => (
+  const envSelect = (label = "Entorno") => (
     <select
       aria-label={label}
       disabled={recording}
       value={env?.id || ""}
-      onChange={(e) => E(e.target.value)}
+      onChange={(e) =>
+        e.target.value === "__manage" ? go("envs") : E(e.target.value)
+      }
     >
       {d.envs.map((x: Row) => (
         <option key={x.id} value={x.id}>
           {x.name}
         </option>
       ))}
+      <optgroup label="Proyecto">
+        <option value="__manage">Gestionar entornos</option>
+      </optgroup>
     </select>
   );
-  const loginEnv = d.envs.find((e: Row) => e.id === draft?.result.envId);
-  const hasLogin =
-    v.draftId &&
-    loginEnv &&
-    draft?.result.loginCaptured &&
-    v.steps.some(
-      (s: Row) => s.action === "Escribir" && s.value === "{{SECRET_PASSWORD}}",
-    );
-  const loginUsers = new Set<string>();
-  if (hasLogin) {
-    for (const s of v.steps) {
-      if (s.action !== "Escribir") continue;
-      const value =
-        s.value === "{{EMAIL}}"
-          ? loginEnv.email || loginEnv.vars.match(/^EMAIL=(.*)$/m)?.[1]
-          : s.value;
-      if (value && value.length <= 320 && !value.includes("{{"))
-        loginUsers.add(value);
-    }
-  }
   const form = modal && modal !== "detail" && (
     <form
       className="form"
@@ -561,35 +534,6 @@ export default function Page() {
         <div className="reviewNote">
           <Check />
           Grabación terminada. Puedes corregir cualquier paso.
-        </div>
-      )}
-      {v.draftId && draft?.result.loginCaptured === false && (
-        <p>
-          No se detectó una única contraseña de inicio de sesión. Puedes
-          guardarla en Ambientes.
-        </p>
-      )}
-      {hasLogin && (
-        <div className="card">
-          <label>
-            Credenciales de prueba · {loginEnv.name}
-            <select
-              value={v.loginUser || ""}
-              onChange={(e) => V({ ...v, loginUser: e.target.value })}
-            >
-              <option value="">No cambiar las credenciales del ambiente</option>
-              {Array.from(loginUsers, (user) => (
-                <option key={user} value={user}>
-                  {user}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p>
-            {loginUsers.size
-              ? "Elige el correo o usuario para guardar la contraseña cifrada y reutilizar ambos en las pruebas de este ambiente."
-              : "No se encontró un usuario. Configura las credenciales en Ambientes."}
-          </p>
         </div>
       )}
       <Fields
@@ -684,7 +628,7 @@ export default function Page() {
           tab={tab}
           projects={projects}
           project={p}
-          environment={envSelect("Ambiente activo")}
+          environment={envSelect("Entorno activo")}
           recording={recording}
           running={jobs.some(active)}
           dark={dark}
@@ -702,6 +646,11 @@ export default function Page() {
                   ← {nav[origin][0]}
                 </button>
               )}
+              {projectDetail && (
+                <button className="back" onClick={() => go("projects")}>
+                  ← Proyectos
+                </button>
+              )}
               <div className="heading">
                 <div>
                   <h1>
@@ -711,9 +660,11 @@ export default function Page() {
                         : origin === "flows"
                           ? "Nuevo flujo"
                           : "¿Qué quieres probar?"
-                      : title}
+                      : projectDetail
+                        ? p.name
+                        : title}
                   </h1>
-                  {config && <p>{subtitle}</p>}
+                  {config && !projectDetail && <p>{subtitle}</p>}
                 </div>
                 {library && (
                   <div className="actions">
@@ -749,7 +700,7 @@ export default function Page() {
                     </Button>
                   </div>
                 )}
-                {config && (
+                {config && !projectDetail && (
                   <Button
                     onClick={() =>
                       tab === "files" ? setFileEdit({}) : edit(tab)
@@ -791,7 +742,7 @@ export default function Page() {
               <h2>Configura tu primer proyecto</h2>
               <p>
                 Solo necesitas un nombre y la URL del sitio que quieres probar.
-                Crearemos el ambiente Local para tu primera grabación.
+                Crearemos el entorno Local para tu primera grabación.
               </p>
               <Button onClick={() => edit("projects")}>Crear proyecto</Button>
             </section>
@@ -820,7 +771,19 @@ export default function Page() {
                   }}
                 />
               )}
-              {config && noun && (
+              {projectDetail && (
+                <ProjectDetails
+                  project={p}
+                  tab={tab}
+                  go={go}
+                  env={env}
+                  recording={recording}
+                  useEnv={E}
+                  edit={edit}
+                  remove={remove}
+                />
+              )}
+              {tab === "projects" && (
                 <section className="card flush">
                   <div className="sectionline">
                     {search}
@@ -834,45 +797,35 @@ export default function Page() {
                       <span className="tile">
                         <Icon />
                       </span>
-                      <div className="grow">
+                      <button
+                        className="grow projectName"
+                        disabled={recording}
+                        onClick={() =>
+                          p.id === x.id
+                            ? go("general")
+                            : choose(x.id, "general")
+                        }
+                      >
                         <b>{x.name}</b>
                         <p>
-                          {tab === "projects"
-                            ? x.data.envs[0].url
-                            : x.url +
-                              (x.hasPassword ? " · Contraseña guardada" : "")}
+                          {x.data.envs.length}{" "}
+                          {x.data.envs.length === 1 ? "entorno" : "entornos"} ·{" "}
+                          {x.data.envs[0].url}
                         </p>
-                      </div>
+                      </button>
                       <div className="tools">
-                        {tab === "projects" &&
-                          tool(ArrowRight, "Abrir proyecto", () =>
-                            choose(x.id),
-                          )}
-                        {tab === "envs" &&
-                          (env.id === x.id ? (
-                            <Status value="Activo" />
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => E(x.id)}
-                            >
-                              Usar
-                            </Button>
-                          ))}
-                        {tool(Pencil, "Editar", () => edit(tab, x))}
-                        {tab !== "projects" && (
-                          <>
-                            {tool(Copy, "Duplicar", () =>
-                              edit(tab, {
-                                ...x,
-                                id: undefined,
-                                name: x.name + " (copia)",
-                              }),
-                            )}
-                            {tool(Trash2, "Eliminar", () => remove(x))}
-                          </>
-                        )}
+                        <button
+                          disabled={recording}
+                          title="Abrir proyecto"
+                          aria-label={"Abrir " + x.name}
+                          onClick={() =>
+                            p.id === x.id
+                              ? go("general")
+                              : choose(x.id, "general")
+                          }
+                        >
+                          <ArrowRight />
+                        </button>
                       </div>
                     </div>
                   ))}

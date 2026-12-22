@@ -1,7 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const { record } = require("../lib/recorder.cjs");
 const { PrismaClient } = require("@prisma/client");
-const { readPassword } = require("../lib/credentials.cjs");
+const { readPassword, protectPassword } = require("../lib/credentials.cjs");
 const http = require("node:http");
 const { stepLocator } = require("../lib/step-locator.cjs");
 
@@ -71,12 +71,12 @@ test("Pide la contraseña que falta antes de ejecutar", async ({ page }) => {
       .fill("fake-test-secret");
     await page.getByRole("button", { name: "Guardar", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
-    const saved = await db.project.findUniqueOrThrow({
+    const knownAccount = await db.project.findUniqueOrThrow({
       where: { id: project.id },
     });
-    expect(await readPassword(saved.data.envs[0].protectedPassword)).toBe(
-      "fake-test-secret",
-    );
+    expect(
+      await readPassword(knownAccount.data.envs[0].protectedPassword),
+    ).toBe("fake-test-secret");
     expect(await db.job.count({ where: { projectId: project.id } })).toBe(0);
   } finally {
     await db.job.deleteMany({ where: { projectId: project.id } });
@@ -96,7 +96,7 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     res.end(
       req.url === "/"
         ? `<form action="/productos"><label>Correo<input type="email" id="correo" name="correo" required></label><input type="password"><input type="checkbox" id="remember"><button>Entrar</button></form>`
-        : `<button onclick="document.querySelector('dialog').showModal()">Nuevo</button><dialog><label>Producto<input name="producto"></label><button onclick="document.querySelector('output').textContent=document.querySelector('dialog input').value">Guardar</button><output></output></dialog>`,
+        : `<a href="/logout">Cerrar sesión</a><button onclick="document.querySelector('dialog').showModal()">Nuevo</button><dialog><label>Producto<input name="producto"></label><button onclick="document.querySelector('output').textContent=document.querySelector('dialog input').value">Guardar</button><output></output></dialog>`,
     );
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -105,6 +105,7 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
   try {
     const env = {
       id: "local",
+      email: "ana@example.org",
       url: origin,
       name: "Local",
       vars: "",
@@ -113,7 +114,6 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     let state = "play";
     await page.goto(origin);
     const recording = record(page, {
-      remember: true,
       origin,
       env,
       files: [],
@@ -160,8 +160,8 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await page.getByText("Es visible", { exact: true }).click();
 
     await page.getByText("Detener", { exact: true }).click();
-    const loginPassword = await recording;
-    expect(await readPassword(loginPassword)).toBe("fake-test-secret");
+    expect(await recording).toBeUndefined();
+    const loginPassword = await protectPassword("fake-test-secret");
     expect(steps.map((s) => s.action)).toEqual([
       "Navegar",
       "Escribir",
@@ -172,13 +172,13 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
       "Clic",
       "Visible",
     ]);
-    expect(steps[1].value).toBe(email);
+    expect(steps[1].value).toBe("{{EMAIL}}");
     expect(steps[2].value).toBe("{{SECRET_PASSWORD}}");
     expect(JSON.stringify(steps)).not.toContain("fake-test-secret");
     expect(steps[1].locator.alternatives).toContain('input[name="correo"]');
     steps[1].locator.value = "#anterior";
     const data = {
-      envs: [env],
+      envs: [{ ...env, protectedPassword: loginPassword }],
       cases: [],
       flows: [],
       suites: [],
@@ -202,10 +202,10 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
         kind: "record",
         name: "Grabación",
         status: "Lista",
-        payload: { env, remember: true, loginPassword },
+        payload: { env },
         result: {
           envId: env.id,
-          loginCaptured: true,
+
           steps: [],
           captured: steps,
           env: "Local",
@@ -221,9 +221,9 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await ui.goto("http://127.0.0.1:3000");
     const click = (name) =>
       ui.getByRole("button", { name, exact: true }).first().click();
-    await expect(ui.getByLabel("Proyecto", { exact: true })).toHaveValue(
-      String(projectId),
-    );
+    await expect(
+      ui.getByRole("combobox", { name: "Proyecto", exact: true }),
+    ).toHaveValue(String(projectId));
     await click("Revisar borrador");
     const response = await ui.request.get(
       "http://127.0.0.1:3000/api?project=" + projectId,
@@ -231,8 +231,7 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     const body = await response.text();
     expect(body).not.toContain(loginPassword);
     expect(body).not.toContain("fake-test-secret");
-    await ui.getByLabel(/Credenciales de prueba/).selectOption(email);
-
+    await expect(ui.getByText(/Guardar credenciales en/)).toHaveCount(0);
     await ui.locator(".stepPanel > summary").nth(7).click();
     await ui.getByLabel("Nombre", { exact: true }).fill("Alta de producto");
     await ui
@@ -306,6 +305,7 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await expect(original).toContainText("9 pasos");
     await click("Crear prueba");
     await ui.getByLabel("Nombre de la prueba").fill("Visitar inicio");
+    await expect(ui.getByRole("checkbox", { name: /Recordar/ })).toHaveCount(0);
     const startUrl = ui.getByLabel("URL de inicio");
     await expect(startUrl).toHaveValue("");
     await expect(startUrl).toHaveAttribute(
@@ -342,5 +342,73 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     }
     await db.$disconnect();
     server.close();
+  }
+});
+
+test("Crear proyecto con credenciales y gestionar entornos independientes", async ({
+  page,
+}) => {
+  const db = new PrismaClient();
+  const name = "QA Entornos " + crypto.randomUUID();
+  const button = (label) =>
+    page.getByRole("button", { name: label, exact: true });
+  const dialog = page.getByRole("dialog");
+  try {
+    await page.goto("http://127.0.0.1:3000");
+    await page
+      .getByRole("button", { name: /^(Proyectos|Crear proyecto)$/ })
+      .click();
+    if (!(await dialog.isVisible())) await button("Nuevo proyecto").click();
+    await dialog.getByLabel("Nombre", { exact: true }).fill(name);
+    await dialog.getByLabel("URL base").fill("https://local.example.org");
+    await dialog.getByText("Credenciales de prueba", { exact: false }).click();
+    await dialog.getByLabel("Correo o usuario").fill("qa@example.org");
+    await dialog
+      .getByPlaceholder("Contraseña de prueba")
+      .fill("fake-test-secret");
+    const created = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().includes("/api"),
+    );
+    await button("Guardar").click();
+    expect(Object.keys(await (await created).json())).toEqual(["id"]);
+    await expect(
+      page.getByRole("heading", { name, exact: true, level: 1 }),
+    ).toBeVisible();
+    await button("Gestionar entornos").click();
+    await expect(page.getByText("qa@example.org")).toBeVisible();
+    await button("Nuevo entorno").click();
+    await dialog.getByLabel("Nombre", { exact: true }).fill("Desarrollo");
+    await dialog.getByLabel("URL base").fill("https://dev.example.org");
+    await button("Guardar").click();
+    await button("Usar").click();
+    const picker = page.getByRole("combobox", { name: "Entorno activo" });
+    await expect(picker.locator("option:checked")).toHaveText("Desarrollo");
+    await button("Mis pruebas").click();
+    await picker.selectOption({ label: "Gestionar entornos" });
+    await expect(button("Nuevo entorno")).toBeVisible();
+    await button("General").click();
+    await expect(
+      page.getByText("https://dev.example.org", { exact: true }),
+    ).toBeVisible();
+    await button("Proyectos").click();
+    await button("Abrir " + name).click();
+    await page.getByRole("button", { name: /^Entornos/ }).click();
+    await expect(page.getByText("Sin credenciales")).toBeVisible();
+    const project = await db.project.findFirstOrThrow({ where: { name } });
+    const [local, dev] = project.data.envs;
+    expect(local.email).toBe("qa@example.org");
+    expect(await readPassword(local.protectedPassword)).toBe(
+      "fake-test-secret",
+    );
+    expect(dev.protectedPassword).toBeUndefined();
+    expect(JSON.stringify(project.data)).not.toContain("fake-test-secret");
+    await page.setViewportSize({ width: 375, height: 740 });
+    await expect(button("Nuevo entorno")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(375);
+  } finally {
+    await db.project.deleteMany({ where: { name } });
+    await db.$disconnect();
   }
 });

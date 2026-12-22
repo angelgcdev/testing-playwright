@@ -19,7 +19,7 @@ import type { Row } from "./dashboard";
 const groups = [
   { title: "Pruebas", items: ["cases", "suites", "flows"] },
   { title: "Ejecuciones", items: ["jobs"] },
-  { title: "Recursos", items: ["files", "envs", "projects"] },
+  { title: "Recursos", items: ["files", "projects"] },
 ];
 
 export function Navigation({
@@ -80,7 +80,11 @@ export function Navigation({
         className="navItem"
         aria-label={label}
         title={label}
-        aria-current={tab === key ? "page" : undefined}
+        aria-current={
+          (["general", "envs"].includes(tab) ? "projects" : tab) === key
+            ? "page"
+            : undefined
+        }
         onClick={() => visit(key)}
       >
         <Icon />
