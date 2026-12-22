@@ -11,6 +11,7 @@ const bound = (v, min, max) => Math.max(min, Math.min(max, Number(v) || 0));
 function focusBrowserWindow() {
   if (process.platform !== "win32") return;
   const script = `
+Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -20,14 +21,24 @@ public class TestoraWin {
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 }
 "@
+$area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$leftW = [int][Math]::Floor($area.Width * 0.35)
+$rightX = $area.X + $leftW
+$rightW = $area.Width - $leftW
 for ($i = 0; $i -lt 6; $i++) {
   $procs = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -like '*ms-playwright*' }
   if ($procs) {
+    $hostWins = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -notlike '*ms-playwright*' -and $_.MainWindowTitle -like '*Testora*' }
+    foreach ($hw in $hostWins) {
+      $hh = $hw.MainWindowHandle
+      [TestoraWin]::ShowWindow($hh, 9) | Out-Null
+      [TestoraWin]::SetWindowPos($hh, [IntPtr]::Zero, $area.X, $area.Y, $leftW, $area.Height, 0x0040) | Out-Null
+    }
     foreach ($p in $procs) {
       $h = $p.MainWindowHandle
       [TestoraWin]::ShowWindow($h, 9) | Out-Null
-      [TestoraWin]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x0043) | Out-Null
-      [TestoraWin]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x0043) | Out-Null
+      [TestoraWin]::SetWindowPos($h, [IntPtr](-1), $rightX, $area.Y, $rightW, $area.Height, 0x0040) | Out-Null
+      [TestoraWin]::SetWindowPos($h, [IntPtr](-2), $rightX, $area.Y, $rightW, $area.Height, 0x0040) | Out-Null
       [TestoraWin]::SetForegroundWindow($h) | Out-Null
     }
     break
@@ -127,10 +138,12 @@ async function execute(job) {
   }, 500);
   async function run(item, attempt) {
     const ctx = await browser.newContext({
-      viewport: {
-        width: bound(s.width, 320, 2560),
-        height: bound(s.height, 400, 1600),
-      },
+      viewport: recording
+        ? null
+        : {
+            width: bound(s.width, 320, 2560),
+            height: bound(s.height, 400, 1600),
+          },
       serviceWorkers: "block",
       recordVideo: s.video ? { dir: "storage" } : undefined,
     });
