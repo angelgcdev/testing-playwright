@@ -31,7 +31,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Recorder } from "@/components/recorder";
+import { Recorder, Progress } from "@/components/recorder";
 import { Fields } from "@/components/editor";
 import {
   Dashboard,
@@ -44,28 +44,47 @@ import {
 
 const nav: Record<string, [string, typeof Sun, string?, string?]> = {
   home: [
-    "Panel general",
+    "Inicio",
     LayoutDashboard,
     "",
     "Resumen de tus pruebas y ejecuciones recientes.",
   ],
-  projects: ["Proyectos", FolderKanban, "proyecto"],
-  envs: ["Ambientes", Globe2, "ambiente"],
+  projects: [
+    "Proyectos",
+    FolderKanban,
+    "proyecto",
+    "Abre un proyecto para trabajar con sus pruebas y ambientes.",
+  ],
+  envs: [
+    "Ambientes",
+    Globe2,
+    "ambiente",
+    "Elige el sitio y las credenciales que se usarán al grabar y ejecutar.",
+  ],
   record: [
     "Grabador",
     CircleDot,
     "",
     "Graba un recorrido para crear un caso de prueba o un flujo reutilizable.",
   ],
-  files: [
-    "Archivos de prueba",
-    FolderOpen,
-    "",
-    "Reutiliza los archivos de este proyecto en casos y flujos.",
+  cases: [
+    "Casos de prueba",
+    FlaskConical,
+    "caso",
+    "Graba un recorrido y añade validaciones para comprobar el resultado.",
   ],
-  cases: ["Casos de prueba", FlaskConical, "caso"],
-  flows: ["Flujos", Workflow, "flujo"],
-  suites: ["Suites", Layers, "suite"],
+  flows: [
+    "Flujos",
+    Workflow,
+    "flujo",
+    "Reutiliza pasos frecuentes, como iniciar sesión, en distintas pruebas.",
+  ],
+  suites: [
+    "Suites",
+    Layers,
+    "suite",
+    "Agrupa varios casos para ejecutarlos juntos.",
+  ],
   jobs: [
     "Ejecuciones",
     History,
@@ -77,6 +96,12 @@ const nav: Record<string, [string, typeof Sun, string?, string?]> = {
     ChartNoAxesCombined,
     "",
     "Consulta resultados, tiempos y evidencias.",
+  ],
+  files: [
+    "Archivos de prueba",
+    FolderOpen,
+    "",
+    "Reutiliza los archivos de este proyecto en casos y flujos.",
   ],
   settings: ["Configuración", Settings2],
 };
@@ -128,6 +153,45 @@ export default function Page() {
     [job, J] = useState(0),
     [busy, B] = useState(false),
     [filter, Filter] = useState("");
+  const reviews = useRef(new Map<string, Row>());
+  function clearReview(id: number) {
+    reviews.current.delete("cases" + id);
+    reviews.current.delete("flows" + id);
+  }
+  const initial = useRef("");
+  const [notice, notify] = useState("");
+  const dirty =
+    !!modal &&
+    !["run", "detail"].includes(modal) &&
+    JSON.stringify(v) !== initial.current;
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => notify(""), 3000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  function dismiss() {
+    if (v.draftId) {
+      reviews.current.set(modal + v.draftId, v);
+      notify("Borrador conservado en esta pestaña");
+    } else if (dirty && !confirm("¿Cerrar sin guardar los cambios?")) return;
+    M("");
+    Err("");
+  }
+  useEffect(() => {
+    if (error)
+      document
+        .querySelector('[role="alert"]')
+        ?.scrollIntoView({ block: "center" });
+  }, [error, modal]);
   const dialog = useRef<HTMLDialogElement>(null);
   const current = useRef(0);
   const projects: Row[] = data.projects,
@@ -204,20 +268,21 @@ export default function Page() {
   }
   function edit(k: string, x?: Row) {
     Err("");
+    Menu(false);
     M(k);
-    V(
-      x
-        ? structuredClone(x)
-        : {
-            name: "",
-            ...(
-              {
-                suites: { items: [] },
-                envs: { vars: "" },
-              } as Row
-            )[k],
-          },
-    );
+    const next = x
+      ? structuredClone(x)
+      : {
+          name: "",
+          ...(
+            {
+              suites: { items: [] },
+              envs: { vars: "" },
+            } as Row
+          )[k],
+        };
+    initial.current = JSON.stringify(next);
+    V(x?.draftId ? (reviews.current.get(k + x.draftId) ?? next) : next);
   }
   async function save(patch: Row, draftId?: number) {
     await request({
@@ -230,6 +295,7 @@ export default function Page() {
     });
     await refresh();
     M("");
+    notify("Cambios guardados");
   }
   function commit() {
     task(async () => {
@@ -246,6 +312,7 @@ export default function Page() {
         });
         await refresh();
         choose(v.id || r.id);
+        notify("Proyecto guardado");
         return;
       }
       if (modal === "settings") {
@@ -274,7 +341,10 @@ export default function Page() {
         },
         draftId,
       );
-      if (draftId) go(modal);
+      if (draftId) {
+        clearReview(draftId);
+        go(modal);
+      }
     });
   }
   function remove(x: Row) {
@@ -311,7 +381,8 @@ export default function Page() {
     });
   }
   function enqueue() {
-    V({ kind: "cases", id: d.cases[0]?.id });
+    const kind = d.cases.length ? "cases" : "flows";
+    V({ kind, id: d[kind][0]?.id });
     M("run");
   }
   function theme() {
@@ -348,9 +419,10 @@ export default function Page() {
       {error}
     </div>
   );
-  const envSelect = (
+  const envSelect = (label = "Ambiente") => (
     <select
-      aria-label="Ambiente"
+      aria-label={label}
+      disabled={recording}
       value={env?.id || ""}
       onChange={(e) => E(e.target.value)}
     >
@@ -366,7 +438,7 @@ export default function Page() {
       <aside>
         <div className="brand">
           <svg viewBox="0 0 36 36" fill="none">
-            <rect width="36" height="36" rx="11" fill="#6846ed" />
+            <rect width="36" height="36" rx="11" fill="#4f46e5" />
             <path
               d="m8 18 7 7 13-15M9 10h8"
               stroke="white"
@@ -380,11 +452,12 @@ export default function Page() {
         <nav>
           {Object.entries(nav).map(([key, [label, I]]) => (
             <div key={key}>
-              {["home", "record", "jobs"].includes(key) && (
+              {["projects", "record", "jobs", "files"].includes(key) && (
                 <h4>
                   {
                     {
-                      home: "General",
+                      projects: "Organización",
+                      files: "Recursos",
                       record: "Automatización",
                       jobs: "Resultados",
                     }[key]
@@ -392,6 +465,8 @@ export default function Page() {
                 </h4>
               )}
               <button
+                aria-current={key === tab ? "page" : undefined}
+                disabled={key === "settings" && !p}
                 className={key === tab ? "selected" : ""}
                 onClick={() =>
                   key === "settings" ? edit(key, d.settings) : go(key)
@@ -426,47 +501,59 @@ export default function Page() {
             {tool(PanelLeft, "Alternar menú", () => Menu(!menu))}
           </div>
           <div className="crumb">
-            Espacio de trabajo <ChevronRight />
+            Testora <ChevronRight />
             <b>{title}</b>
           </div>
           <div className="push" />
-          <label className="picker">
-            <FolderKanban />
-            <select
-              aria-label="Proyecto"
-              disabled={recording}
-              value={p?.id || ""}
-              onChange={(e) => choose(+e.target.value)}
-            >
-              {projects.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown />
-          </label>
+          {p && (
+            <>
+              <label className="picker">
+                <FolderKanban />
+                <select
+                  aria-label="Proyecto"
+                  disabled={recording}
+                  value={p?.id || ""}
+                  onChange={(e) => choose(+e.target.value)}
+                >
+                  {projects.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown />
+              </label>
+              <label className="picker environment">
+                <Globe2 />
+                {envSelect("Ambiente activo")}
+                <ChevronDown />
+              </label>
+            </>
+          )}
           <div className="tools">
             {tool(dark ? Sun : Moon, "Cambiar tema", theme)}
           </div>
         </header>
         <main>
-          <div className="heading">
+          <div className={tab === "home" ? "heading hero" : "heading"}>
             <div>
-              <h1>{title}</h1>
-              <p>
-                {tab === "home" && p
-                  ? projects.length +
-                    " " +
-                    (projects.length === 1 ? "proyecto" : "proyectos") +
-                    " · " +
-                    d.cases.length +
-                    " casos de prueba · " +
-                    d.suites.length +
-                    " " +
-                    (d.suites.length === 1 ? "suite" : "suites")
-                  : subtitle || p?.name}
-              </p>
+              <h1>{tab === "home" ? "Panel general" : title}</h1>
+              {tab === "home" && p ? (
+                <div className="inventory">
+                  {(["cases", "flows", "suites"] as const).map((k) => {
+                    const count = d[k].length,
+                      I = nav[k][1];
+                    return (
+                      <button key={k} onClick={() => go(k)}>
+                        <I />
+                        {count} {count === 1 ? nav[k][2] : nav[k][2] + "s"}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p>{subtitle}</p>
+              )}
             </div>
             <div className="actions">
               {tab === "files" && p && (
@@ -478,23 +565,33 @@ export default function Page() {
               {["cases", "flows", "home"].includes(tab) && p && (
                 <Button onClick={() => go("record")}>
                   <CircleDot />
-                  {draft ? "Ver grabación" : "Grabar"}
+                  {draft ? "Ver grabación" : "Grabar prueba"}
                 </Button>
               )}
-              {noun && !["cases", "flows"].includes(tab) && (
-                <Button onClick={() => edit(tab)}>
+              {noun && p && !["cases", "flows"].includes(tab) && (
+                <Button
+                  onClick={() =>
+                    tab === "suites" && !d.cases.length
+                      ? go("record")
+                      : edit(tab)
+                  }
+                >
                   <Plus />
-                  {tab === "suites" ? "Nueva suite" : "Nuevo " + noun}
+                  {tab === "suites"
+                    ? d.cases.length
+                      ? "Nueva suite"
+                      : "Grabar primer caso"
+                    : "Nuevo " + noun}
                 </Button>
               )}
               {["home", "jobs"].includes(tab) &&
                 d.cases.length + d.flows.length > 0 && (
                   <>
-                    <label className="period">
-                      <Globe2 />
-                      {envSelect}
-                    </label>
-                    <Button disabled={!p} onClick={enqueue}>
+                    <Button
+                      variant={tab === "home" ? "outline" : "default"}
+                      disabled={!p}
+                      onClick={enqueue}
+                    >
                       <Play fill="currentColor" />
                       Ejecutar prueba
                     </Button>
@@ -503,10 +600,23 @@ export default function Page() {
             </div>
           </div>
           {!modal && message}
+          {!modal && notice && (
+            <div className="toast" role="status">
+              <Check />
+              {notice}
+            </div>
+          )}
           {!data.loaded ? (
             <p>Cargando datos…</p>
           ) : !p ? (
-            <Button onClick={() => edit("projects")}>Crear proyecto</Button>
+            <section className="card form">
+              <h2>Configura tu primer proyecto</h2>
+              <p>
+                Solo necesitas un nombre y la URL del sitio que quieres probar.
+                Crearemos el ambiente Local para tu primera grabación.
+              </p>
+              <Button onClick={() => edit("projects")}>Crear proyecto</Button>
+            </section>
           ) : (
             <>
               {tab === "files" && (
@@ -524,8 +634,8 @@ export default function Page() {
                       {query
                         ? "Sin coincidencias."
                         : ["cases", "flows"].includes(tab)
-                          ? "Pulsa Grabar para registrar tus pasos."
-                          : "Crea tu primer registro para comenzar."}
+                          ? "Graba una prueba y elige cómo guardarla al terminar."
+                          : "Agrupa casos de prueba para ejecutarlos en una sola sesión."}
                     </p>
                   )}
                   {visible.map((x) => (
@@ -605,15 +715,44 @@ export default function Page() {
                           "En curso",
                           "Detenida",
                           "Interrumpida",
-                        ].map((x) => (
-                          <option key={x}>{x}</option>
-                        ))}
+                        ]
+                          .filter(
+                            (x) => tab === "jobs" || !active({ status: x }),
+                          )
+                          .map((x) => (
+                            <option key={x}>{x}</option>
+                          ))}
                       </select>
                       {tool(RefreshCw, "Actualizar", () =>
                         task(() => refresh()),
                       )}
                     </div>
                   </div>
+                  {tab === "reports" && (
+                    <div className="entry reportTotals">
+                      <b>{history.length} resultados</b>
+                      {["Exitosa", "Fallida"].map((status) => (
+                        <button
+                          key={status}
+                          onClick={() =>
+                            Filter(filter === status ? "" : status)
+                          }
+                          aria-pressed={filter === status}
+                        >
+                          {status === "Exitosa" ? "Exitosas" : "Fallidas"} ·{" "}
+                          {
+                            jobs.filter(
+                              (j) =>
+                                j.status === status &&
+                                j.name
+                                  .toLowerCase()
+                                  .includes(query.toLowerCase()),
+                            ).length
+                          }
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <Runs jobs={history} open={open} />
                 </section>
               )}
@@ -623,12 +762,13 @@ export default function Page() {
                   key={p.id}
                   d={d}
                   env={env}
-                  envSelect={envSelect}
+                  envSelect={envSelect()}
                   draft={draft}
                   busy={busy}
                   send={(body) =>
                     task(async () => {
                       await request({ id: p.id, ...body });
+                      if (body.command === "discard") clearReview(body.id);
                       await refresh();
                     })
                   }
@@ -644,7 +784,10 @@ export default function Page() {
       <dialog
         ref={dialog}
         className={["cases", "flows", "detail"].includes(modal) ? "wide" : ""}
-        onCancel={() => M("")}
+        onCancel={(e) => {
+          e.preventDefault();
+          dismiss();
+        }}
         aria-label="Editor"
       >
         <div className="sectionline">
@@ -657,12 +800,7 @@ export default function Page() {
                   ? "Configuración del proyecto"
                   : (v.id ? "Editar " : "Crear ") + nav[modal]?.[2]}
           </h2>
-          <div className="tools">
-            {tool(X, "Cerrar", () => {
-              M("");
-              Err("");
-            })}
-          </div>
+          <div className="tools">{tool(X, "Cerrar", dismiss)}</div>
         </div>
         {message}
         {modal === "detail" && detail ? (
@@ -691,6 +829,26 @@ export default function Page() {
                   <Button variant="outline" onClick={() => window.print()}>
                     Imprimir / PDF
                   </Button>
+                  {detail.status === "Fallida" &&
+                    ["cases", "flows"].includes(detail.kind) &&
+                    d[detail.kind].some(
+                      (x: Row) => x.id === detail.result.itemId,
+                    ) && (
+                      <Button
+                        variant="outline"
+                        onClick={() =>
+                          edit(
+                            detail.kind,
+                            d[detail.kind].find(
+                              (x: Row) => x.id === detail.result.itemId,
+                            ),
+                          )
+                        }
+                      >
+                        <Pencil />
+                        Editar {nav[detail.kind][2]}
+                      </Button>
+                    )}
                   {d[detail.kind]?.some?.((x: Row) =>
                     detail.result.itemId
                       ? x.id === detail.result.itemId
@@ -754,14 +912,29 @@ export default function Page() {
                         ),
                     )}
                   </div>
-                  {s.error && <div className="error">{s.error}</div>}
+                  {s.error && (
+                    <div className="error">
+                      <b>
+                        Paso {i + 1} · {s.action} {s.target}
+                      </b>
+                      <div>
+                        {/timeout|tiempo de espera/i.test(s.error)
+                          ? "Se agotó el tiempo de espera. Comprueba que el elemento esté disponible y que el sitio haya terminado de cargar."
+                          : "Revisa los datos y el resultado esperado de este paso antes de repetir la prueba."}
+                      </div>
+                      <details>
+                        <summary>Detalles técnicos</summary>
+                        {s.error}
+                      </details>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
           </div>
         ) : modal === "run" ? (
           <div className="form">
-            <label>Ambiente{envSelect}</label>
+            <label>Ambiente{envSelect()}</label>
             <label>
               Tipo
               <select
@@ -808,6 +981,16 @@ export default function Page() {
                 commit();
               }}
             >
+              {v.draftId && (
+                <>
+                  <Progress stage={3} />
+                  <small>
+                    Al volver al borrador, tus cambios se conservarán hasta que
+                    recargues o cierres esta pestaña. La grabación original
+                    seguirá guardada.
+                  </small>
+                </>
+              )}
               <Fields
                 showFiles={setFileEdit}
                 kind={modal}
@@ -816,12 +999,12 @@ export default function Page() {
                 d={d}
               />
               <div className="actions end">
-                <Button variant="outline" type="button" onClick={() => M("")}>
-                  Cancelar
+                <Button variant="outline" type="button" onClick={dismiss}>
+                  {v.draftId ? "Volver al borrador" : "Cancelar"}
                 </Button>
                 <Button disabled={busy}>
                   <Check />
-                  Guardar
+                  {busy ? "Guardando…" : "Guardar"}
                 </Button>
               </div>
             </form>

@@ -8,10 +8,10 @@
   --bg: #f7f8fc;
   --card: #fff;
   --ink: #192036;
-  --muted: #657088;
+  --muted: #606c83;
   --line: #e4e7ef;
-  --purple: #6544df;
-  --wash: #efebff;
+  --purple: #4f46e5;
+  --wash: #eeefff;
   --green: #13ac86;
   --red: #f16376;
   --track: #f2f3fa;
@@ -62,7 +62,7 @@ select:focus-visible {
 }
 .primary,
 .danger {
-  background: #6646de;
+  background: #4f46e5;
   color: white;
   box-shadow: 0 2px 3px #4732a22a;
   border: 1px solid #583acf;
@@ -414,7 +414,7 @@ p {
 .bars b {
   display: block;
   height: 100%;
-  background: #8264ed;
+  background: #6964ed;
   border-radius: 5px;
 }
 .bars button:hover b {
@@ -658,7 +658,9 @@ section + section.flush {
 }
 .step {
   display: grid;
-  grid-template-columns: 38px 18px 1fr 1.45fr 1.25fr auto;
+  grid-template-columns:
+    38px 18px minmax(110px, 1fr) minmax(0, 1.35fr) minmax(0, 1.3fr)
+    auto;
   gap: 8px;
   align-items: center;
 }
@@ -963,5 +965,458 @@ section + section.flush {
 @media (max-width: 800px) {
   .loc {
     flex: 1 1 145px;
+  }
+}
+
+nav {
+  padding-top: 12px;
+}
+nav button {
+  padding-block: 9px;
+}
+nav h4 {
+  margin-top: 18px;
+}
+nav button.selected {
+  box-shadow: inset 3px 0 var(--purple);
+}
+header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+.environment svg:first-child {
+  color: var(--purple);
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(112deg, #3730a3, #5046e5 52%, #7664ef);
+  color: white;
+  border-radius: 18px;
+  padding: 24px 30px;
+  display: grid;
+  gap: 17px;
+  overflow: hidden;
+  box-shadow: 0 5px 16px #332bab16;
+}
+.hero:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url(/testora.svg) no-repeat right center;
+  background-size: auto 100%;
+  z-index: -1;
+}
+.hero p {
+  color: white;
+}
+.hero .primary {
+  color: #4238bf;
+  background: white;
+  border-color: white;
+  font-weight: 650;
+}
+.hero .primary:hover {
+  background: #eef2ff;
+}
+.hero .outlineBtn {
+  color: white;
+  border-color: #ffffff60;
+  background: #ffffff12;
+}
+.hero .outlineBtn:hover {
+  background: #ffffff28;
+}
+.inventory {
+  display: flex;
+  gap: 18px;
+  margin-top: 6px;
+}
+.inventory button {
+  font-size: 13px;
+  color: #eef2ff;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.inventory button:hover {
+  text-decoration: underline;
+}
+.inventory svg {
+  width: 15px;
+}
+.metric {
+  position: relative;
+  gap: 12px;
+  padding: 19px;
+}
+.metric .tile {
+  width: 40px;
+  height: 40px;
+}
+.trend {
+  position: absolute;
+  right: 15px;
+  bottom: 20px;
+  width: 27%;
+  height: auto;
+  color: var(--purple);
+}
+.m1 .trend {
+  color: var(--green);
+}
+.m2 .trend {
+  color: var(--red);
+}
+.m3 .trend {
+  color: #478bf7;
+}
+.bars .failedBar b {
+  background: var(--red);
+}
+.bars button:hover span {
+  color: var(--purple);
+}
+.card {
+  box-shadow: 0 2px 5px #20255706;
+}
+.toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  gap: 10px;
+  background: var(--ink);
+  color: var(--card);
+  padding: 14px 20px;
+  border-radius: 10px;
+  z-index: 4;
+  box-shadow: 0 5px 24px #0002;
+}
+.toast svg {
+  color: var(--green);
+}
+.setup {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+.guide h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 22px;
+}
+.guide svg {
+  color: var(--purple);
+}
+.guide p {
+  margin-left: 26px;
+}
+.progress {
+  display: flex;
+  align-items: center;
+  margin: 0 auto 24px;
+  max-width: 850px;
+}
+.progress li,
+.progress span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.progress li {
+  font-weight: 550;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.progress li + li {
+  flex: 1;
+}
+.progress li + li:before {
+  content: "";
+  height: 1px;
+  flex: 1;
+  margin-left: 8px;
+  background: var(--line);
+}
+.progress span {
+  border: 1px solid var(--line);
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  background: var(--card);
+}
+.progress .reached {
+  color: var(--purple);
+}
+.reached span {
+  background: #4f46e5;
+  color: white;
+  border-color: transparent;
+}
+.progress [aria-current] span {
+  box-shadow: 0 0 0 4px var(--wash);
+}
+.form .progress {
+  width: 100%;
+  margin-bottom: 4px;
+}
+.onair:before {
+  content: "";
+  display: inline-block;
+  height: 10px;
+  width: 10px;
+  border-radius: 50%;
+  background: var(--red);
+  margin-right: 9px;
+}
+dialog > .sectionline,
+dialog form > .end {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--card);
+}
+dialog form > .end {
+  top: auto;
+  bottom: -1px;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  margin-bottom: -12px;
+}
+dialog.wide {
+  width: min(96vw, 1120px);
+}
+.form,
+.pair {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.stepList {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.step {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 10px;
+  border-radius: 10px;
+}
+.step:focus-within {
+  border-color: var(--purple);
+}
+.skipped {
+  border-style: dashed;
+  color: var(--muted);
+}
+.skipped > select {
+  text-decoration: line-through;
+}
+summary {
+  cursor: pointer;
+}
+.timeout {
+  font-size: 12px;
+  color: var(--muted);
+  max-width: 94px;
+}
+.timeout input {
+  display: block;
+}
+.error summary {
+  margin-top: 8px;
+  font-weight: 600;
+}
+.tools button[title="Eliminar"]:hover,
+.tools button[title="Quitar"]:hover {
+  color: var(--red);
+}
+button {
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    box-shadow 0.16s;
+}
+button:disabled {
+  opacity: 0.55;
+}
+.danger:hover {
+  background: #a3263d;
+}
+.dark .Exitosa,
+.dark .Activo,
+.dark .m1 .tile {
+  background: #143d38;
+  color: #75e6bd;
+}
+.dark .Fallida,
+.dark .error,
+.dark .m2 .tile {
+  background: #492333;
+  color: #ffaabd;
+}
+.dark .m3 .tile {
+  background: #22365d;
+  color: #93bfff;
+}
+@media (max-width: 1280px) {
+  .trend {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .setup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero:before {
+    background-size: 46% auto;
+  }
+  .step {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .step > * {
+    max-width: 100%;
+  }
+  .step .tools {
+    margin-left: auto;
+    flex-wrap: wrap;
+  }
+  .step .loc {
+    flex: 1 1 140px;
+  }
+}
+@media (max-width: 650px) {
+  .hero {
+    padding: 20px;
+  }
+  .hero:before {
+    background-size: 200px auto;
+    background-position: right -42px top -6px;
+  }
+  .hero h1 {
+    font-size: 23px;
+  }
+  .inventory {
+    gap: 13px;
+    margin-top: 14px;
+  }
+  .inventory button {
+    font-size: 12px;
+  }
+  header {
+    gap: 5px;
+    padding: 0 8px;
+  }
+  .picker {
+    min-width: 0;
+    padding: 0 6px;
+    gap: 5px;
+  }
+  .picker select {
+    max-width: 100%;
+    width: 100%;
+    padding-right: 16px;
+  }
+  .picker svg:last-child {
+    right: 4px;
+  }
+  .picker svg:first-child {
+    display: none;
+  }
+  .progress {
+    justify-content: space-between;
+  }
+  .progress li,
+  .progress li + li {
+    flex-direction: column;
+    flex: none;
+    font-size: 11px;
+  }
+  .progress li + li:before {
+    display: none;
+  }
+  .tools button {
+    min-height: 40px;
+    min-width: 38px;
+  }
+  .step .tools button {
+    min-width: 36px;
+  }
+  .hero .actions button {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+  .flush > .sectionline {
+    padding: 14px;
+  }
+  .scroll
+    tr
+    > *:is(:nth-child(3), :nth-child(4), :nth-child(5), :nth-child(6)) {
+    display: none;
+  }
+  .rowname {
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  td,
+  th,
+  td:first-child,
+  th:first-child {
+    padding: 12px 8px;
+  }
+}
+@media (max-width: 380px) {
+  .hero:before,
+  .inventory svg {
+    display: none;
+  }
+  .metric .tile {
+    display: none;
+  }
+  .hero .actions button {
+    flex: 1;
+  }
+  .donutbox {
+    gap: 6px;
+  }
+  .donut strong {
+    font-size: 18px;
+  }
+}
+
+.reportTotals button {
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.reportTotals button:hover,
+.reportTotals button[aria-pressed="true"] {
+  color: var(--purple);
+  background: var(--wash);
+}
+@media (max-width: 650px) {
+  .hero:before {
+    background-position: right -34px top 0;
+    background-size: 170px auto;
+  }
+  .step .tools {
+    margin-left: 0;
+  }
+  .actions .primary {
+    white-space: normal;
+    height: auto;
+    min-height: 38px;
   }
 }

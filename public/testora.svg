@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180" fill="none">
+<defs>
+ <pattern id="grid" width="88" height="44" patternUnits="userSpaceOnUse"><path d="M0 22 44 0 88 22 44 44Z" stroke="#fff" stroke-opacity=".13"/></pattern>
+ <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".55" stop-color="white"/></linearGradient>
+ <mask id="mask"><rect width="460" height="180" fill="url(#fade)"/></mask>
+ <linearGradient id="glass" x2="1" y2="1"><stop stop-color="#d5eeff"/><stop offset=".45" stop-color="#999bff"/><stop offset="1" stop-color="#7764fd"/></linearGradient>
+ <linearGradient id="side"><stop stop-color="#838aff"/><stop offset=".5" stop-color="#bdbfff"/><stop offset=".53" stop-color="#6658ed"/><stop offset="1" stop-color="#4532ce"/></linearGradient>
+ <path id="plate" d="M-76 -6 -12 -38 Q0 -44 12 -38 L76 -6 Q88 0 76 6 L12 38 Q0 44 -12 38 L-76 6 Q-88 0 -76 -6Z"/>
+ <g id="layer" stroke="#dbe5ff"><path fill="url(#side)" d="M-82 0V9Q-82 12 -76 15L-12 47Q0 53 12 47L76 15Q82 12 82 9V0"/><use href="#plate" fill="url(#glass)"/></g>
+ <path id="star" fill="#fff" d="M0 -9Q1 0 8 0Q1 0 0 9Q-1 0 -8 0Q-1 0 0 -9"/>
+</defs>
+<rect width="460" height="180" fill="url(#grid)" mask="url(#mask)"/>
+<g stroke="#c8d2ff"><path d="m56 126 91-46 69 35m99-10 68 34 77-39M152 0l87 44m72 11 60-30 89 44" opacity=".65"/><g fill="#fff"><circle cx="147" cy="80" r="3"/><circle cx="383" cy="139" r="3"/><circle cx="371" cy="25" r="3"/></g></g>
+<g transform="translate(264 61)">
+<use href="#layer" y="51" opacity=".48"/><use href="#layer" y="26" opacity=".78"/><use href="#layer"/>
+<path d="m-28 -1 20 11 36-19" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</g><use href="#star" x="173" y="37"/><use href="#star" x="361" y="87"/><use href="#star" x="126" y="120"/>
+</svg>

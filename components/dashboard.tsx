@@ -36,7 +36,10 @@ export function History({
   return (
     <div className="scroll">
       {!jobs.length ? (
-        <p className="empty">Aún no hay ejecuciones para mostrar.</p>
+        <p className="empty">
+          No hay ejecuciones que mostrar. Revisa los filtros o ejecuta una
+          prueba.
+        </p>
       ) : (
         <table>
           <thead>
@@ -120,6 +123,7 @@ export function Dashboard({
         0,
       ) / total
     : 0;
+  const series = runs.slice(-20).reverse();
   const recent = runs.filter((j) => j.elapsed).slice(0, 5);
   const max = Math.max(...recent.map((j) => j.elapsed), 1);
   return (
@@ -152,6 +156,7 @@ export function Dashboard({
                 {["Ejecuciones", "Exitosas", "Fallidas", "Duración media"][i]}
               </small>
               <strong>{[runs.length, ok, bad, duration(avg)][i]}</strong>
+              {series.length > 1 && <Trend jobs={series} metric={i} />}
             </div>
           </div>
         ))}
@@ -163,8 +168,15 @@ export function Dashboard({
           {recent.length ? (
             <div className="bars">
               {recent.map((j) => (
-                <button key={j.id} onClick={() => open(j)} title={j.name}>
-                  <span>{j.name}</span>
+                <button
+                  key={j.id}
+                  onClick={() => open(j)}
+                  title={"#" + j.id + " · " + j.name + " · " + j.status}
+                  className={j.status === "Fallida" ? "failedBar" : ""}
+                >
+                  <span>
+                    #{j.id} · {j.name}
+                  </span>
                   <i>
                     <b style={{ width: (100 * j.elapsed) / max + "%" }} />
                   </i>
@@ -223,5 +235,46 @@ export function Dashboard({
         <History jobs={runs.slice(0, 5)} open={open} />
       </section>
     </>
+  );
+}
+
+function Trend({ jobs, metric }: { jobs: Row[]; metric: number }) {
+  const values = jobs.map((j) =>
+    metric === 3
+      ? j.elapsed || 0
+      : metric === 0
+        ? 1
+        : Number(j.status === (metric === 1 ? "Exitosa" : "Fallida")),
+  );
+  const max = Math.max(1, ...values);
+  return (
+    <svg
+      className="trend"
+      viewBox="0 0 80 32"
+      role="img"
+      aria-label={
+        "Últimas " + jobs.length + " ejecuciones en orden cronológico"
+      }
+    >
+      {values.map((v, i) => {
+        const h = 2 + (26 * v) / max;
+        return (
+          <rect
+            key={jobs[i].id}
+            x={78 - (values.length - i) * Math.min(9, 78 / values.length)}
+            y={31 - h}
+            width={Math.min(6, 54 / values.length)}
+            height={h}
+            rx="1.5"
+            fill="currentColor"
+            opacity={v ? 0.8 : 0.25}
+          >
+            <title>
+              #{jobs[i].id} · {jobs[i].status} · {duration(jobs[i].elapsed)}
+            </title>
+          </rect>
+        );
+      })}
+    </svg>
   );
 }
