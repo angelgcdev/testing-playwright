@@ -17,6 +17,12 @@ test("Texto exacto en enlaces con iconos y etiquetas internas", async ({
     stepLocator(page, 'summary:text-is("Precio (Bs.) +")'),
   ).toHaveCount(1);
   await expect(stepLocator(page, "a span")).toHaveCount(1);
+  await page.setContent(
+    '<div><span>PRUEBA Bs. 10.00</span></div><div tabindex="0" role="button"><span>Haz clic aquí</span></div>',
+  );
+  await expect(
+    stepLocator(page, 'div[role="button"]:text-is("Haz clic aquí")'),
+  ).toHaveCount(1);
   await page.setContent("<a>Ver Tienda Online Pro</a>");
   await expect(link).toHaveCount(0);
 });
