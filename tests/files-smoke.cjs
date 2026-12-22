@@ -67,8 +67,9 @@ const server = require("http").createServer((req, res) => {
     const btn = (name) =>
       page.getByRole("button", { name, exact: true }).first().click();
     await page.getByLabel("Proyecto", { exact: true }).selectOption(String(id));
-    await btn("Casos de prueba");
-    await page.getByTitle("Editar", { exact: true }).first().click();
+    await btn("Mis pruebas");
+    await page.locator(".testName").first().click();
+    await page.locator(".stepPanel > summary").nth(1).click();
     await page
       .locator('select[aria-label="Archivo de prueba"]')
       .selectOption("upload");
@@ -108,7 +109,8 @@ const server = require("http").createServer((req, res) => {
       await btn("Cerrar");
     }
     await run();
-    await btn("Archivos de prueba");
+    await btn("Configuración");
+    await btn("Archivos");
     await page.locator(".thumbnail img").waitFor();
     await expect
       .poll(() =>
@@ -136,9 +138,10 @@ const server = require("http").createServer((req, res) => {
     expect(f.id).toBe(file.id);
     expect(f.size).toBe(0);
     expect(f.originalName).toBe("prueba.pdf");
-    await btn("Casos de prueba");
+    await btn("Mis pruebas");
     await run();
-    await btn("Archivos de prueba");
+    await btn("Configuración");
+    await btn("Archivos");
     await btn("Subir archivo");
     await choose("extra.txt", "text/plain", Buffer.from("sample"));
     await dialog.getByRole("button", { name: "Subir archivo" }).click();

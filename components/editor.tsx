@@ -1,5 +1,5 @@
 import type { ShowFiles } from "./files";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -33,17 +33,23 @@ export const actions = [
   "Habilitado",
   "Deshabilitado",
   "Marcado",
+  "Sin marcar",
+  "Obligatorio",
   "URL",
   "Título",
   "Cantidad",
 ];
 export function Fields({
+  partial,
+  busy,
   showFiles,
   kind,
   v,
   set,
   d,
 }: {
+  partial: (until: number, record: boolean) => void;
+  busy: boolean;
   showFiles: ShowFiles;
   kind: string;
   v: Row;
@@ -87,6 +93,21 @@ export function Fields({
     </label>
   );
   const steps: Row[] = v.steps || [];
+  const list = useRef<HTMLDivElement>(null);
+  function append(action: string, index = steps.length) {
+    change("steps", [
+      ...steps.slice(0, index),
+      { enabled: true, action, value: action === "Navegar" ? "/" : "" },
+      ...steps.slice(index),
+    ]);
+    requestAnimationFrame(() => {
+      const panel = list.current?.children[index] as HTMLDetailsElement | null;
+      if (!panel) return;
+      panel.open = true;
+      panel.querySelector("select")?.focus();
+      panel.scrollIntoView({ block: "center" });
+    });
+  }
   const move = (i: number, j: number) => {
     if (i < 0 || j < 0 || j >= steps.length) return;
     const a = [...steps];
@@ -100,7 +121,7 @@ export function Fields({
         <div className="pair">
           {field("timeout", "Espera por acción (ms)", "number")}
           {field("slow", "Pausa por acción (ms)", "number")}
-          {field("parallel", "Casos en paralelo (1–4)", "number")}
+          {field("parallel", "Pruebas en paralelo (1–4)", "number")}
           {field("retries", "Reintentos (0–3)", "number")}
           {field("width", "Ancho (px)", "number")}
           {field("height", "Alto (px)", "number")}
@@ -115,7 +136,7 @@ export function Fields({
           />
         </label>
         {check("visible", "Mostrar el navegador")}
-        {check("shot", "Capturar al terminar cada caso")}
+        {check("shot", "Capturar al terminar cada prueba")}
         {check("video", "Grabar video")}
         {check("trace", "Guardar traza")}
         <p>
@@ -197,8 +218,8 @@ export function Fields({
       )}
       {kind === "suites" && (
         <>
-          <h3>Casos incluidos</h3>
-          {!d.cases.length && <p>Primero crea un caso de prueba.</p>}
+          <h3>Pruebas incluidas</h3>
+          {!d.cases.length && <p>Primero crea una prueba.</p>}
           {d.cases.map((c: Row) => (
             <label className="inline" key={c.id}>
               <input
@@ -221,25 +242,28 @@ export function Fields({
       {["cases", "flows"].includes(kind) && (
         <>
           {kind === "cases" && (
-            <div className="pair">
-              {select("priority", "Prioridad", ["Media", "Alta", "Baja"])}
-              <label>
-                Descripción
-                <input
-                  value={v.description || ""}
-                  onChange={(e) => change("description", e.target.value)}
-                />
-              </label>
-            </div>
+            <details>
+              <summary>Más opciones</summary>
+              <div className="pair">
+                {select("priority", "Prioridad", ["Media", "Alta", "Baja"])}
+                <label>
+                  Descripción
+                  <input
+                    value={v.description || ""}
+                    onChange={(e) => change("description", e.target.value)}
+                  />
+                </label>
+              </div>
+            </details>
           )}
           <div className="editorTitle">
-            <h3>Pasos de ejecución ({steps.length})</h3>
+            <h3>Pasos ({steps.length})</h3>
             <small>
-              Arrastra el número para ordenar. Desmarca un paso para omitirlo.
-              Abre el nombre del elemento para ajustar su selector.
+              Abre un paso para modificarlo o arrastra su número para cambiar el
+              orden.{" "}
             </small>
           </div>
-          <div className="stepList">
+          <div className="stepList" ref={list}>
             {steps.map((s, i) => {
               const update = (patch: Row) =>
                 change(
@@ -264,207 +288,260 @@ export function Fields({
               ].includes(s.action);
               const opts = d.flows.filter((x: Row) => x.id !== v.id);
               return (
-                <div
-                  className={s.enabled === false ? "step skipped" : "step"}
+                <details
                   key={i}
+                  className="stepPanel"
+                  onInvalidCapture={(e) => (e.currentTarget.open = true)}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={() => move(drag, i)}
                 >
-                  <span
-                    title="Arrastrar para ordenar"
-                    draggable
-                    onDragStart={() => setDrag(i)}
-                    onDragEnd={() => setDrag(-1)}
-                  >
-                    <GripVertical />
-                    {i + 1}
-                  </span>
-                  <input
-                    type="checkbox"
-                    aria-label={"Habilitar paso " + (i + 1)}
-                    title="Habilitar paso"
-                    checked={s.enabled !== false}
-                    onChange={(e) => update({ enabled: e.target.checked })}
-                  />
-                  <select
-                    aria-label={"Acción " + (i + 1)}
-                    value={s.action}
-                    onChange={(e) =>
-                      update({
-                        action: e.target.value,
-                        value: "",
-                        target: "",
-                        fileId: undefined,
-                      })
-                    }
-                  >
-                    <optgroup label="Acciones">
-                      {actions.slice(0, 14).map((a) => (
-                        <option key={a}>{a}</option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="Validaciones">
-                      {actions.slice(14).map((a) => (
-                        <option key={a}>{a}</option>
-                      ))}
-                    </optgroup>
-                  </select>
-                  {target && s.action !== "Flujo" ? (
-                    <details
-                      className="loc"
-                      onInvalidCapture={(e) => (e.currentTarget.open = true)}
+                  <summary>
+                    <span
+                      draggable
+                      onDragStart={() => setDrag(i)}
+                      onDragEnd={() => setDrag(-1)}
                     >
-                      <summary title={s.locator?.value}>
-                        {s.locator?.name || "Localizador"}
-                      </summary>
-                      <input
-                        aria-label="Localizador CSS"
-                        required={s.enabled !== false}
-                        placeholder="Selector CSS"
-                        value={s.locator?.value || ""}
-                        onChange={(e) =>
-                          update({
-                            locator: {
-                              name: s.locator?.name || "Elemento",
-                              value: e.target.value,
-                            },
-                          })
-                        }
-                      />
-                    </details>
-                  ) : target ? (
+                      <GripVertical />
+                      {i + 1}
+                    </span>
+                    {s.enabled === false ? "Omitido · " : ""}
+                    {stepText(s, d)}
+                  </summary>
+                  <div
+                    className={s.enabled === false ? "step skipped" : "step"}
+                  >
+                    <span />{" "}
+                    <input
+                      type="checkbox"
+                      aria-label={"Habilitar paso " + (i + 1)}
+                      title="Habilitar paso"
+                      checked={s.enabled !== false}
+                      onChange={(e) => update({ enabled: e.target.checked })}
+                    />
                     <select
-                      required={s.enabled !== false}
-                      aria-label="Destino"
-                      value={s.target}
-                      onChange={(e) => update({ target: e.target.value })}
+                      aria-label={"Acción " + (i + 1)}
+                      value={s.action}
+                      onChange={(e) =>
+                        update({
+                          action: e.target.value,
+                          value: "",
+                          target: "",
+                          fileId: undefined,
+                        })
+                      }
                     >
-                      <option value="">
-                        {s.action === "Flujo"
-                          ? "Elegir flujo"
-                          : "Elegir elemento"}
-                      </option>
-                      {opts.map((x: Row) => (
-                        <option key={x.id} value={x.id}>
-                          {x.name} {x.path}
-                        </option>
-                      ))}
+                      <optgroup label="Acciones">
+                        {actions.slice(0, 14).map((a) => (
+                          <option key={a}>{a}</option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Validaciones">
+                        {actions.slice(14).map((a) => (
+                          <option key={a}>{a}</option>
+                        ))}
+                      </optgroup>
                     </select>
-                  ) : (
-                    <span />
-                  )}
-                  {s.action === "Archivo" ? (
-                    <div className="grid min-w-0 gap-1">
-                      <select
-                        aria-label="Archivo de prueba"
-                        required={s.enabled !== false}
-                        value={s.fileId || ""}
-                        onChange={(e) =>
-                          e.target.value === "upload"
-                            ? showFiles({ step: i })
-                            : update({ fileId: e.target.value, value: "" })
-                        }
+                    {target && s.action !== "Flujo" ? (
+                      <details
+                        className="loc"
+                        onInvalidCapture={(e) => (e.currentTarget.open = true)}
                       >
-                        <option value="">Elegir archivo</option>
-                        {(d.files || []).map((f: Row) => (
-                          <option key={f.id} value={f.id}>
-                            {f.name} · {f.originalName}
+                        <summary title={s.locator?.value}>
+                          {s.locator?.name || "Localizador"}
+                        </summary>
+                        <input
+                          aria-label="Localizador CSS"
+                          required={s.enabled !== false}
+                          placeholder="Selector CSS"
+                          value={s.locator?.value || ""}
+                          onChange={(e) =>
+                            update({
+                              locator: {
+                                name: s.locator?.name || "Elemento",
+                                value: e.target.value,
+                              },
+                            })
+                          }
+                        />
+                      </details>
+                    ) : target ? (
+                      <select
+                        required={s.enabled !== false}
+                        aria-label="Destino"
+                        value={s.target}
+                        onChange={(e) => update({ target: e.target.value })}
+                      >
+                        <option value="">
+                          {s.action === "Flujo"
+                            ? "Elegir flujo"
+                            : "Elegir elemento"}
+                        </option>
+                        {opts.map((x: Row) => (
+                          <option key={x.id} value={x.id}>
+                            {x.name} {x.path}
                           </option>
                         ))}
-                        <option value="upload">+ Subir nuevo archivo</option>
                       </select>
-                    </div>
-                  ) : s.action === "Escribir" ? (
-                    <div className="grid min-w-0 gap-1">
-                      <select
-                        aria-label="Origen del valor"
-                        value={
-                          ["{{EMAIL}}", "{{SECRET_PASSWORD}}"].includes(s.value)
-                            ? s.value
-                            : ""
-                        }
-                        onChange={(e) => update({ value: e.target.value })}
-                      >
-                        <option value="">Texto manual</option>
-                        <option value="{{EMAIL}}">Correo del ambiente</option>
-                        <option value="{{SECRET_PASSWORD}}">
-                          Contraseña del ambiente
-                        </option>
-                      </select>
-                      {!["{{EMAIL}}", "{{SECRET_PASSWORD}}"].includes(
-                        s.value,
-                      ) && (
-                        <input
-                          aria-label="Valor"
-                          value={s.value}
-                          placeholder="Texto público"
+                    ) : (
+                      <span />
+                    )}
+                    {s.action === "Archivo" ? (
+                      <div className="grid min-w-0 gap-1">
+                        <select
+                          aria-label="Archivo de prueba"
+                          required={s.enabled !== false}
+                          value={s.fileId || ""}
+                          onChange={(e) =>
+                            e.target.value === "upload"
+                              ? showFiles({ step: i })
+                              : update({ fileId: e.target.value, value: "" })
+                          }
+                        >
+                          <option value="">Elegir archivo</option>
+                          {(d.files || []).map((f: Row) => (
+                            <option key={f.id} value={f.id}>
+                              {f.name} · {f.originalName}
+                            </option>
+                          ))}
+                          <option value="upload">+ Subir nuevo archivo</option>
+                        </select>
+                      </div>
+                    ) : s.action === "Escribir" ? (
+                      <div className="grid min-w-0 gap-1">
+                        <select
+                          aria-label="Origen del valor"
+                          value={
+                            ["{{EMAIL}}", "{{SECRET_PASSWORD}}"].includes(
+                              s.value,
+                            )
+                              ? s.value
+                              : ""
+                          }
                           onChange={(e) => update({ value: e.target.value })}
-                        />
+                        >
+                          <option value="">Texto manual</option>
+                          <option value="{{EMAIL}}">Correo del ambiente</option>
+                          <option value="{{SECRET_PASSWORD}}">
+                            Contraseña del ambiente
+                          </option>
+                        </select>
+                        {!["{{EMAIL}}", "{{SECRET_PASSWORD}}"].includes(
+                          s.value,
+                        ) && (
+                          <input
+                            aria-label="Valor"
+                            value={s.value}
+                            placeholder="Texto público"
+                            onChange={(e) => update({ value: e.target.value })}
+                          />
+                        )}
+                      </div>
+                    ) : val ? (
+                      <input
+                        aria-label="Valor"
+                        placeholder={
+                          s.action === "Navegar"
+                            ? "/login"
+                            : "Valor o {{VARIABLE}}"
+                        }
+                        value={s.value}
+                        onChange={(e) => update({ value: e.target.value })}
+                      />
+                    ) : (
+                      <span />
+                    )}
+                  </div>
+                  <details
+                    className="advancedStep"
+                    onInvalidCapture={(e) => (e.currentTarget.open = true)}
+                  >
+                    <summary>Más acciones</summary>
+                    <div className="actions stepActions">
+                      <div className="tools">
+                        <details
+                          className="timeout"
+                          onInvalidCapture={(e) =>
+                            (e.currentTarget.open = true)
+                          }
+                        >
+                          <summary title="Espera personalizada">
+                            Espera{s.timeout ? " · " + s.timeout + " ms" : ""}
+                          </summary>
+                          <input
+                            type="number"
+                            min="500"
+                            max="60000"
+                            style={{ width: 74 }}
+                            title="Espera en ms"
+                            aria-label="Espera en ms"
+                            placeholder="⏱ ms"
+                            value={s.timeout || ""}
+                            onChange={(e) =>
+                              update({ timeout: +e.target.value })
+                            }
+                          />
+                        </details>
+                        {[ArrowUp, ArrowDown, Copy, Trash2].map((Icon, n) => (
+                          <button
+                            type="button"
+                            disabled={
+                              (n === 0 && i === 0) ||
+                              (n === 1 && i === steps.length - 1)
+                            }
+                            key={n}
+                            title={["Subir", "Bajar", "Duplicar", "Quitar"][n]}
+                            onClick={() =>
+                              n < 2
+                                ? move(i, i + (n ? 1 : -1))
+                                : change(
+                                    "steps",
+                                    n === 2
+                                      ? [
+                                          ...steps.slice(0, i),
+                                          { ...s },
+                                          ...steps.slice(i),
+                                        ]
+                                      : steps.filter((_, j) => i !== j),
+                                  )
+                            }
+                          >
+                            <Icon />
+                          </button>
+                        ))}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => append("Navegar", i + 1)}
+                      >
+                        + Insertar paso después
+                      </Button>
+                      {v.id && !v.draftId && (
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => partial(i + 1, false)}
+                          >
+                            Ejecutar hasta aquí
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => partial(i + 1, true)}
+                          >
+                            Grabar desde aquí
+                          </Button>
+                        </>
                       )}
                     </div>
-                  ) : val ? (
-                    <input
-                      aria-label="Valor"
-                      placeholder={
-                        s.action === "Navegar"
-                          ? "/login"
-                          : "Valor o {{VARIABLE}}"
-                      }
-                      value={s.value}
-                      onChange={(e) => update({ value: e.target.value })}
-                    />
-                  ) : (
-                    <span />
-                  )}
-                  <div className="tools">
-                    <details
-                      className="timeout"
-                      onInvalidCapture={(e) => (e.currentTarget.open = true)}
-                    >
-                      <summary title="Espera personalizada">
-                        Espera{s.timeout ? " · " + s.timeout + " ms" : ""}
-                      </summary>
-                      <input
-                        type="number"
-                        min="500"
-                        max="60000"
-                        style={{ width: 74 }}
-                        title="Espera en ms"
-                        aria-label="Espera en ms"
-                        placeholder="⏱ ms"
-                        value={s.timeout || ""}
-                        onChange={(e) => update({ timeout: +e.target.value })}
-                      />
-                    </details>
-                    {[ArrowUp, ArrowDown, Copy, Trash2].map((Icon, n) => (
-                      <button
-                        type="button"
-                        disabled={
-                          (n === 0 && i === 0) ||
-                          (n === 1 && i === steps.length - 1)
-                        }
-                        key={n}
-                        title={["Subir", "Bajar", "Duplicar", "Quitar"][n]}
-                        onClick={() =>
-                          n < 2
-                            ? move(i, i + (n ? 1 : -1))
-                            : change(
-                                "steps",
-                                n === 2
-                                  ? [
-                                      ...steps.slice(0, i),
-                                      { ...s },
-                                      ...steps.slice(i),
-                                    ]
-                                  : steps.filter((_, j) => i !== j),
-                              )
-                        }
-                      >
-                        <Icon />
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                  </details>
+                </details>
               );
             })}
           </div>
@@ -472,12 +549,7 @@ export function Fields({
             <Button
               type="button"
               variant="outline"
-              onClick={() =>
-                change("steps", [
-                  ...steps,
-                  { enabled: true, action: "Navegar", value: "/" },
-                ])
-              }
+              onClick={() => append("Navegar")}
             >
               <Plus />
               Agregar acción
@@ -485,12 +557,7 @@ export function Fields({
             <Button
               type="button"
               variant="outline"
-              onClick={() =>
-                change("steps", [
-                  ...steps,
-                  { enabled: true, action: "URL", value: "" },
-                ])
-              }
+              onClick={() => append("URL")}
             >
               <Plus />
               Agregar validación
@@ -503,5 +570,33 @@ export function Fields({
         </>
       )}
     </>
+  );
+}
+
+function stepText(s: Row, d: Row) {
+  const field = s.locator?.name || "el elemento";
+  const words: Record<string, string> = {
+    Navegar: "Abrir " + (s.value || "/"),
+    Flujo:
+      "Usar " + (d.flows.find((f: Row) => f.id === s.target)?.name || "flujo"),
+    Clic: "Hacer clic en " + field,
+    Escribir:
+      "Escribir " +
+      (s.value === "{{SECRET_PASSWORD}}"
+        ? "la contraseña"
+        : s.value === "{{EMAIL}}"
+          ? "el correo"
+          : s.value
+            ? "«" + s.value + "»"
+            : "texto") +
+      " en " +
+      field,
+    Visible: "Comprobar que se ve " + field,
+    URL: "Comprobar la URL " + s.value,
+    Captura: "Tomar una captura",
+  };
+  return (
+    words[s.action] ||
+    [s.action, s.locator?.name, s.value].filter(Boolean).join(" · ")
   );
 }

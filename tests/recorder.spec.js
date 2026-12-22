@@ -14,7 +14,7 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.end(
       req.url === "/"
-        ? `<form action="/productos"><label>Correo<input type="email" id="correo"></label><input type="password"><button>Entrar</button></form>`
+        ? `<form action="/productos"><label>Correo<input type="email" id="correo" name="correo" required></label><input type="password"><input type="checkbox" id="remember"><button>Entrar</button></form>`
         : `<button onclick="document.querySelector('dialog').showModal()">Nuevo</button><dialog><label>Producto<input name="producto"></label><button onclick="document.querySelector('output').textContent=document.querySelector('dialog input').value">Guardar</button><output></output></dialog>`,
     );
   });
@@ -50,12 +50,34 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await page
       .locator("input[type=password]")
       .pressSequentially("fake-test-secret");
+    const pick = async (selector) => {
+      await page.getByText("Validar", { exact: true }).click();
+      await page.locator(selector).click();
+      await page.getByText("Es visible", { exact: true }).waitFor();
+    };
+    await pick("input[type=password]");
+    await expect(page.getByText(/^Valor ·/)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await pick("#remember");
+    await page.getByText("Está sin marcar", { exact: true }).click();
+    await expect(page.locator("#remember")).not.toBeChecked();
+    await page.getByText("Deshacer", { exact: true }).click();
+    await pick("#correo");
+    await expect(page.getByText("Es obligatorio")).toBeVisible();
+    await page.getByText("Valor · " + env.email).click();
+    await page.getByText("Deshacer", { exact: true }).click();
     await page.getByText("Entrar").click();
     await page.getByText("Nuevo").click();
     await page.getByLabel("Producto").fill("Teclado");
     await page.getByText("Guardar").click();
     await page.getByText("Validar", { exact: true }).click();
     await page.locator("output").click();
+    await page.getByText("Texto exacto · Teclado", { exact: true }).click();
+    await page.getByText("Deshacer", { exact: true }).click();
+    await page.getByText("Validar", { exact: true }).click();
+    await page.locator("output").click();
+    await page.getByText("Es visible", { exact: true }).click();
+
     await page.getByText("Detener", { exact: true }).click();
     await recording;
     expect(steps.map((s) => s.action)).toEqual([
@@ -71,6 +93,8 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     expect(steps[1].value).toBe("{{EMAIL}}");
     expect(steps[2].value).toBe("{{SECRET_PASSWORD}}");
     expect(JSON.stringify(steps)).not.toContain("fake-test-secret");
+    expect(steps[1].locator.alternatives).toContain('input[name="correo"]');
+    steps[1].locator.value = "#anterior";
     const data = {
       envs: [env],
       cases: [],
@@ -113,8 +137,9 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await ui
       .getByLabel("Proyecto", { exact: true })
       .selectOption(String(projectId));
-    await click("Grabador");
-    await click("Guardar como caso");
+    await click("Revisar borrador");
+
+    await ui.locator(".stepPanel > summary").nth(7).click();
     await ui.getByLabel("Nombre", { exact: true }).fill("Alta de producto");
     await ui
       .getByLabel("Acción 8", { exact: true })
@@ -130,7 +155,56 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
       timeout: 15000,
     });
     await click("Cerrar");
-    await click("Grabador");
+    await ui.getByRole("button", { name: /^Alta de producto/ }).click();
+    await click("Guardar y ejecutar");
+    await expect(ui.locator("dialog .badge").first()).toHaveText("Exitosa", {
+      timeout: 15000,
+    });
+    await click("Cerrar");
+    await click("Opciones de Alta de producto");
+    await click("Duplicar");
+    await click("Guardar");
+    await expect(ui.locator(".testName")).toHaveCount(2);
+    await click("Buscar y filtrar");
+    await click("Seleccionar varias");
+    await ui.getByLabel("Seleccionar todas las pruebas visibles").check();
+    await click("Ejecutar seleccionadas");
+    await expect(ui.locator("tbody .badge")).toHaveCount(4);
+    await expect(ui.locator("tbody .badge")).toHaveText(
+      Array(4).fill("Exitosa"),
+      {
+        timeout: 15000,
+      },
+    );
+    await click("Mis pruebas");
+    ui.on("dialog", (dialog) => dialog.accept());
+    const original = ui.locator(".testName").first();
+    await original.click();
+    await ui.locator(".stepPanel > summary").nth(1).click();
+    await ui.locator(".stepPanel[open] .advancedStep > summary").click();
+    await click("Ejecutar hasta aquí");
+    await expect(ui.locator("dialog .badge").first()).toHaveText("Exitosa", {
+      timeout: 15000,
+    });
+    await expect(ui.locator("dialog .entry")).toHaveCount(2);
+    await expect(ui.getByText("Localizador alternativo")).toBeVisible();
+    await click("Cerrar");
+    await original.click();
+    await ui.locator(".stepPanel > summary").first().click();
+    await ui.locator(".stepPanel[open] .advancedStep > summary").click();
+    await click("Grabar desde aquí");
+    await ui.getByText("Grabando", { exact: true }).waitFor({ timeout: 12000 });
+    await click("Detener");
+
+    await expect(ui.locator(".stepPanel")).toHaveCount(8);
+    await ui.locator(".stepPanel > summary").first().click();
+    await ui.locator(".stepPanel[open] .advancedStep > summary").click();
+    await click("+ Insertar paso después");
+    await expect(ui.locator(".stepPanel")).toHaveCount(9);
+    await click("Guardar");
+    await expect(original).toContainText("9 pasos");
+    await click("Crear prueba");
+    await ui.getByLabel("Nombre de la prueba").fill("Visitar inicio");
     await click("Iniciar grabación");
     await expect(ui.getByText("Grabando", { exact: true })).toBeVisible({
       timeout: 12000,
@@ -138,10 +212,15 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await click("Pausar");
     await click("Reanudar");
     await click("Detener");
+    await ui.getByText("Opciones de grabación", { exact: true }).click();
     await click("Guardar como flujo");
-    await ui.getByLabel("Nombre", { exact: true }).fill("Visitar inicio");
+    await expect(ui.getByLabel("Nombre", { exact: true })).toHaveValue(
+      "Visitar inicio",
+    );
     await click("Guardar");
-    await expect(ui.getByText("Visitar inicio", { exact: true })).toBeVisible();
+    await expect(
+      ui.getByRole("button", { name: /^Visitar inicio/ }),
+    ).toBeVisible();
   } finally {
     if (project) {
       await db.job.deleteMany({ where: { projectId: project.id } });

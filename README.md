@@ -5,12 +5,16 @@ Aplicación personal de pruebas web. El panel y el motor se ejecutan en el mismo
 ## Grabar una prueba
 
 1. Inicia MySQL en Laragon. Ejecuta `npm run dev` y abre [Testora](http://127.0.0.1:3000). Mantén la aplicación bajo prueba en otro puerto.
-2. En Proyectos elige tu sistema y en Ambientes configura el correo y la contraseña de una cuenta de prueba.
-3. Abre **Grabador**. Elige el ambiente y la ruta inicial, por ejemplo /login. Si seleccionas un flujo previo y dejas la ruta en blanco, continuarás donde termine el flujo.
+2. Abre **Configuración** para gestionar proyectos, ambientes y archivos. Elige el proyecto y el ambiente en la barra superior.
+3. En **Mis pruebas**, pulsa **Crear prueba** y escribe un nombre. La dirección inicial usa el ambiente activo. Puedes indicar otra ruta del mismo sitio, por ejemplo /login. En **Opciones avanzadas** puedes elegir pasos previos si ya guardaste un flujo. Deja la dirección vacía para continuar donde termine ese flujo.
 4. Inicia la grabación. Trabaja en la ventana de Playwright, utilizando solo datos de prueba. Los clics producen acciones reales en el sitio. Para pausar y reanudar vuelve a Testora.
 5. Para verificar un resultado, pulsa **Validar** en la barra flotante y selecciona el elemento esperado. Pulsa **Detener** para revisar el borrador. La sesión termina a los 30 minutos o al cerrar la ventana.
-6. Selecciona **Guardar como caso** o **Guardar como flujo**. Pon un nombre, edita o reordena pasos, añade validaciones y guarda. Cada paso conserva su propio localizador. Modificarlo no cambia otros pasos.
-7. Ejecuta desde Casos de prueba o Flujos. Revisa el resultado y las evidencias en Reportes. Para usar un login en grabaciones futuras, guárdalo como flujo y selecciónalo como flujo previo.
+6. El editor se abre al terminar. Pulsa un paso para cambiarlo o arrastra su número para reordenarlo. Pulsa **Guardar** o **Guardar y ejecutar**. Para reutilizar el recorrido, abre **Opciones de grabación**, elige **Guardar como flujo** y guarda los cambios.
+7. En **Mis pruebas**, pulsa **Ejecutar** o abre la lupa y elige **Seleccionar varias**. Pulsa el título **Mis pruebas** para cambiar a **Grupos** o **Pasos reutilizables**. El reloj de la barra superior abre el historial con los resultados y evidencias.
+
+En una prueba o flujo guardado, abre un paso y despliega **Más acciones** para **Insertar paso después**, **Ejecutar hasta aquí** o **Grabar desde aquí**. Las dos últimas opciones reproducen el recorrido desde el inicio hasta el paso elegido, inclusive. Pueden repetir operaciones reales. Guarda tus cambios antes de usarlas. Las ejecuciones parciales aparecen en el historial sin cambiar el último resultado completo. Al reanudar, los pasos nuevos se insertan antes del resto del recorrido. Revisa el borrador antes de guardar.
+
+Durante la grabación, **Validar** resalta el elemento y ofrece comprobaciones según el campo. **Deshacer** retira la última acción nueva del borrador sin revertirla en el sitio. Al reproducir pasos nuevos, Testora puede utilizar un selector alternativo único si falta el principal. El resultado indica cuándo se utilizó. Las pruebas antiguas conservan sus selectores.
 
 Cada proyecto permite un borrador pendiente. Guárdalo o descártalo antes de volver a grabar. La grabación funciona en la pestaña principal del origen configurado, incluidos los modales del mismo documento. No incluye iframes, otras pestañas ni cambios directos desde la barra de direcciones.
 

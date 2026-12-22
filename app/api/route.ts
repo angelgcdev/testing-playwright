@@ -41,7 +41,13 @@ export async function GET(r: Request) {
     ? await db.job.findFirst({
         where: { projectId, kind: "record" },
         orderBy: { id: "desc" },
-        select: { id: true, status: true, result: true, created: true },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          result: true,
+          created: true,
+        },
       })
     : null;
   const jobs = projectId
@@ -247,6 +253,29 @@ export async function POST(r: Request) {
       const env = d.envs.find((e) => e.id === b.env);
       const kind = z.enum(["cases", "flows", "suites", "record"]).parse(b.kind);
       let item;
+      let resume;
+      if (b.until !== undefined) {
+        if (p.version !== b.version)
+          return err("El proyecto cambió. Actualiza antes de continuar.");
+        const source = z.enum(["cases", "flows"]).parse(b.source);
+        const original = d[source].find((x) => x.id === b.item);
+        const until = z.number().int().positive().parse(b.until);
+        if (
+          !original ||
+          until > original.steps.length ||
+          ![source, "record"].includes(kind)
+        )
+          return err("Revisa el paso seleccionado.");
+        const steps = original.steps.slice(0, until);
+        if (!steps.some((s: { enabled?: boolean }) => s.enabled !== false))
+          return err("No hay pasos activos hasta aquí.");
+        item = {
+          ...original,
+          steps,
+          name: original.name.slice(0, 180) + " · hasta " + until,
+        };
+        if (kind === "record") resume = { source, original, until };
+      }
       if (kind === "record" && env) {
         if (
           await db.job.count({
@@ -264,23 +293,35 @@ export async function POST(r: Request) {
           })
         )
           return err("Ya hay una grabación. Revísala antes de empezar otra.");
-        const steps = [];
-        if (b.flow) {
-          if (!d.flows.some((f) => f.id === b.flow))
-            return err("Elige un flujo existente.");
-          steps.push({ action: "Flujo", target: b.flow });
+        if (!resume) {
+          const steps = [];
+          if (b.flow) {
+            if (!d.flows.some((f) => f.id === b.flow))
+              return err("Elige un flujo existente.");
+            steps.push({ action: "Flujo", target: b.flow });
+          }
+          if (b.path || !b.flow) {
+            const u = new URL(b.path || "/", env.url);
+            if (
+              u.origin !== new URL(env.url).origin ||
+              u.username ||
+              u.password
+            )
+              return err("Utiliza una ruta del ambiente seleccionado.");
+            steps.push({
+              action: "Navegar",
+              value: u.pathname + u.search + u.hash,
+            });
+          }
+          item = {
+            name:
+              z.string().trim().max(100).optional().parse(b.name) ||
+              "Grabación",
+            steps,
+          };
         }
-        if (b.path || !b.flow) {
-          const u = new URL(b.path || "/", env.url);
-          if (u.origin !== new URL(env.url).origin || u.username || u.password)
-            return err("Utiliza una ruta del ambiente seleccionado.");
-          steps.push({
-            action: "Navegar",
-            value: u.pathname + u.search + u.hash,
-          });
-        }
-        item = { name: "Grabación", steps };
-      } else if (kind !== "record") item = d[kind].find((x) => x.id === b.item);
+      } else if (kind !== "record" && !item)
+        item = d[kind].find((x) => x.id === b.item);
       if (!env || !item) return err("Revisa el ambiente y el caso");
       return Response.json(
         await db.job.create({
@@ -297,6 +338,8 @@ export async function POST(r: Request) {
               only: b.only || [],
             },
             result: {
+              ...(resume ? { resume } : {}),
+              ...(b.until ? { until: b.until } : {}),
               itemId: b.item || "",
               envId: env.id,
               env: env.name,

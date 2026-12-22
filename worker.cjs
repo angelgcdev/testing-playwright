@@ -48,7 +48,14 @@ for ($i = 0; $i -lt 6; $i++) {
   const encoded = Buffer.from(script, "utf16le").toString("base64");
   execFile(
     "powershell.exe",
-    ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", encoded],
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-WindowStyle",
+      "Hidden",
+      "-EncodedCommand",
+      encoded,
+    ],
     { windowsHide: true, timeout: 6000 },
     () => {},
   );
@@ -60,6 +67,7 @@ async function execute(job) {
     base = new URL(d.env.url),
     timeout = bound(s.timeout, 500, 60000);
   const recording = kind === "record";
+  if (result.until) s.retries = 0;
   if (recording) {
     s.video = false;
     s.trace = false;
@@ -216,7 +224,38 @@ async function execute(job) {
               "La contraseña se usa al escribir en el sitio del ambiente.",
             );
           const v = resolve(step.value);
-          const l = () => page.locator("css=" + e.value);
+          let selector = e?.value;
+          // Resolve before executing. Never retry a click that may already have fired.
+          if (
+            selector &&
+            e.alternatives?.length &&
+            !["Cantidad", "Oculto"].includes(a) &&
+            !String(step.value).includes("{{SECRET_")
+          ) {
+            const primary = page.locator("css=" + selector);
+            await primary
+              .first()
+              .waitFor({
+                state: "attached",
+                timeout: Math.min(700, stepTimeout),
+              })
+              .catch(() => {});
+            if ((await primary.count()) === 0) {
+              let candidate;
+              for (const alternative of e.alternatives) {
+                const alt = page.locator("css=" + alternative);
+                if ((await alt.count()) !== 1) continue;
+                if (candidate && (await alt.and(candidate).count()) !== 1)
+                  throw Error(
+                    "Los localizadores alternativos apuntan a elementos distintos. Revisa el paso.",
+                  );
+                candidate = alt;
+                selector = alternative;
+              }
+              if (candidate) row.alternative = true;
+            }
+          }
+          const l = () => page.locator("css=" + selector);
           switch (a) {
             case "Flujo": {
               const f = d.flows.find((x) => x.id === step.target);
@@ -299,6 +338,12 @@ async function execute(job) {
               break;
             case "Deshabilitado":
               await check(l()).toBeDisabled();
+              break;
+            case "Obligatorio":
+              await check(l()).toHaveJSProperty("required", true);
+              break;
+            case "Sin marcar":
+              await check(l()).not.toBeChecked();
               break;
             case "Marcado":
               await check(l()).toBeChecked();
