@@ -9,6 +9,18 @@ import {
 } from "lucide-react";
 import { Button } from "./ui/button";
 import type { Row } from "./dashboard";
+
+function startUrlError(value: string, env: Row) {
+  if (!/^https?:\/\/[^/\\\s]/i.test(value) || !URL.canParse(value))
+    return "Pega la URL completa, incluido http:// o https://.";
+  const url = new URL(value);
+  if (url.username || url.password)
+    return "Quita el usuario y la contraseña de la URL.";
+  const origin = new URL(env.url).origin;
+  return url.origin === origin
+    ? ""
+    : `Esta URL no corresponde a ${env.name}. Usa ${origin} o cambia de ambiente.`;
+}
 type Props = {
   env: Row;
   flowMode: boolean;
@@ -30,8 +42,15 @@ export function Recorder({
   const [name, setName] = useState(""),
     [remember, setRemember] = useState(false),
     [flow, F] = useState(""),
-    [customPath, P] = useState<string>();
-  const path = customPath ?? (flow ? "" : env.url);
+    [customUrl, setCustomUrl] = useState<{ envId: string; value: string }>();
+  const touched = !!customUrl && customUrl.envId === env.id;
+  const path = touched ? customUrl.value : "";
+  const urlError = path.trim()
+    ? startUrlError(path.trim(), env)
+    : flow
+      ? ""
+      : "Introduce la URL de inicio.";
+  const visibleError = touched ? urlError : "";
   const result = draft?.result;
   const steps: Row[] = result?.captured || [];
   const status = draft?.status;
@@ -62,13 +81,14 @@ export function Recorder({
           className="card form setup"
           onSubmit={(e) => {
             e.preventDefault();
+            if (urlError) return;
             send({
               action: "run",
               kind: "record",
               remember,
               env: env.id,
               name: name.trim(),
-              path: path.trim() || (flow ? "" : env.url),
+              path: path.trim(),
               flow,
             });
           }}
@@ -86,16 +106,33 @@ export function Recorder({
               }
             />
           </label>
-          <label>
-            ¿Dónde quieres comenzar?
+          <div className="startUrl">
+            <label htmlFor="start-url">URL de inicio</label>
             <input
+              id="start-url"
+              type="url"
+              required={!flow}
+              spellCheck={false}
+              aria-invalid={!!visibleError}
+              aria-describedby="start-url-help start-url-error"
               value={path}
-              onChange={(e) => P(e.target.value)}
-              placeholder={
-                flow ? "Continuar al terminar los pasos previos" : env.url
+              onChange={(e) =>
+                setCustomUrl({ envId: env.id, value: e.target.value })
               }
+              onBlur={() => {
+                if (!touched) setCustomUrl({ envId: env.id, value: "" });
+              }}
+              placeholder={`Ej. ${new URL("/login", env.url).href}`}
             />
-          </label>
+            <span id="start-url-help">
+              Pega la URL completa de la página donde quieres iniciar la
+              grabación.
+              {flow && " Déjala vacía para continuar donde termine el flujo."}
+            </span>
+            <span id="start-url-error" role="alert">
+              {visibleError}
+            </span>
+          </div>
           {!!d.flows.length && (
             <details>
               <summary>Opciones avanzadas</summary>
@@ -128,7 +165,7 @@ export function Recorder({
             </p>
           )}
           <p>Usa datos de prueba. Las acciones se realizan en el sitio real.</p>
-          <Button disabled={busy || !name.trim()}>
+          <Button disabled={busy || !name.trim() || !!urlError}>
             <CircleDot />
             {busy ? "Abriendo navegador…" : "Iniciar grabación"}
           </Button>

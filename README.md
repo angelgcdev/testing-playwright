@@ -6,7 +6,7 @@ Aplicación personal de pruebas web. El panel y el motor se ejecutan en el mismo
 
 1. Inicia MySQL en Laragon. Ejecuta `npm run dev` y abre [Testora](http://127.0.0.1:3000). Mantén la aplicación bajo prueba en otro puerto.
 2. Elige el proyecto en el menú lateral y el ambiente en la barra superior. En **Recursos** puedes gestionar proyectos, ambientes y archivos.
-3. En **Mis pruebas**, pulsa **Crear prueba** y escribe un nombre. La dirección inicial usa el ambiente activo. Puedes indicar otra ruta del mismo sitio, por ejemplo /login. En **Opciones avanzadas** puedes elegir pasos previos si ya guardaste un flujo. Deja la dirección vacía para continuar donde termine ese flujo.
+3. En **Mis pruebas**, pulsa **Crear prueba** y escribe un nombre. En **URL de inicio**, pega la URL completa de la página del mismo ambiente, por ejemplo `https://ejemplo.com/login`. En **Opciones avanzadas** puedes elegir pasos previos si ya guardaste un flujo. Deja la dirección vacía para continuar donde termine ese flujo.
 4. Inicia la grabación. Trabaja en la ventana de Playwright, utilizando solo datos de prueba. Los clics producen acciones reales en el sitio. Para pausar y reanudar vuelve a Testora.
 5. Para verificar un resultado, pulsa **Validar** en la barra flotante y selecciona el elemento esperado. Pulsa **Detener** para revisar el borrador. La sesión termina a los 30 minutos o al cerrar la ventana.
 6. El editor se abre al terminar. Pulsa un paso para cambiarlo o arrastra su número para reordenarlo. Pulsa **Guardar** o **Guardar y ejecutar**. Para reutilizar el recorrido, abre **Opciones de grabación**, elige **Guardar como flujo** y guarda los cambios.

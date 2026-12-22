@@ -306,6 +306,19 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await expect(original).toContainText("9 pasos");
     await click("Crear prueba");
     await ui.getByLabel("Nombre de la prueba").fill("Visitar inicio");
+    const startUrl = ui.getByLabel("URL de inicio");
+    await expect(startUrl).toHaveValue("");
+    await expect(startUrl).toHaveAttribute(
+      "placeholder",
+      "Ej. " + origin + "/login",
+    );
+    await expect(startUrl).toHaveAttribute("aria-invalid", "false");
+    const recordButton = ui.getByRole("button", { name: "Iniciar grabación" });
+    await expect(recordButton).toBeDisabled();
+    await startUrl.fill("/login");
+    await expect(startUrl).toHaveAttribute("aria-invalid", "true");
+    await expect(recordButton).toBeDisabled();
+    await startUrl.fill(origin);
     await click("Iniciar grabación");
     await expect(ui.getByText("Grabando", { exact: true })).toBeVisible({
       timeout: 12000,

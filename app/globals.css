@@ -1698,3 +1698,27 @@ dialog.sideDrawer {
     height: 44px;
   }
 }
+
+.startUrl {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.startUrl > span {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.startUrl input[aria-invalid="true"] {
+  border-color: var(--red);
+}
+#start-url-error {
+  color: #bb2343;
+}
+.dark #start-url-error {
+  color: #ff95a8;
+}
+#start-url-error:empty {
+  display: none;
+}
