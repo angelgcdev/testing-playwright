@@ -28,6 +28,7 @@ export function Recorder({
   review,
 }: Props) {
   const [name, setName] = useState(""),
+    [remember, setRemember] = useState(false),
     [flow, F] = useState(""),
     [customPath, P] = useState<string>();
   const path = customPath ?? (flow ? "" : env.url);
@@ -64,6 +65,7 @@ export function Recorder({
             send({
               action: "run",
               kind: "record",
+              remember,
               env: env.id,
               name: name.trim(),
               path: path.trim() || (flow ? "" : env.url),
@@ -109,6 +111,21 @@ export function Recorder({
                 </select>
               </label>
             </details>
+          )}
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+            />
+            Recordar credenciales de prueba en {env.name}
+          </label>
+          {remember && (
+            <p>
+              Graba un solo inicio de sesión. Testora cifrará la contraseña en
+              el borrador. Al terminar podrás elegir el usuario y confirmar el
+              guardado.
+            </p>
           )}
           <p>Usa datos de prueba. Las acciones se realizan en el sitio real.</p>
           <Button disabled={busy || !name.trim()}>

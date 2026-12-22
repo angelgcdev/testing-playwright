@@ -18,6 +18,12 @@ Durante la grabación, **Validar** resalta el elemento y ofrece comprobaciones s
 
 Cada proyecto permite un borrador pendiente. Guárdalo o descártalo antes de volver a grabar. La grabación funciona en la pestaña principal del origen configurado, incluidos los modales del mismo documento. No incluye iframes, otras pestañas ni cambios directos desde la barra de direcciones.
 
+## Recordar un inicio de sesión
+
+En **Crear prueba**, marca **Recordar credenciales de prueba** antes de iniciar la grabación. Escribe el usuario y la contraseña en el sitio de prueba y detén la grabación. En **Credenciales de prueba**, selecciona el usuario que escribiste y pulsa **Guardar**. Si ya hay una contraseña, confirma el reemplazo. Cada ambiente tiene una cuenta compartida por sus pruebas.
+
+Graba un único inicio de sesión con un campo de contraseña. La contraseña queda cifrada en el borrador hasta que lo guardes o descartes. Si dejas **No cambiar las credenciales del ambiente**, se conserva la cuenta anterior. Para una grabación previa, configura la cuenta en **Configuración → Ambientes → Editar** y elige **Correo del ambiente** y **Contraseña del ambiente** en los pasos de escritura.
+
 ## Datos y seguridad
 
 - Solo uso local en el puerto 3000, sin cuentas de acceso. Evita exponer el servidor a la red. Elige un puerto distinto para la aplicación bajo prueba si también usa el 3000.

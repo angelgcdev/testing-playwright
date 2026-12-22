@@ -2,6 +2,7 @@ const { readPassword } = require("./lib/credentials.cjs");
 const { PrismaClient } = require("@prisma/client");
 const { chromium, firefox, webkit, expect } = require("@playwright/test");
 const { record } = require("./lib/recorder.cjs");
+const { stepLocator } = require("./lib/step-locator.cjs");
 const fs = require("node:fs/promises");
 const { randomUUID } = require("node:crypto");
 const { execFile } = require("node:child_process");
@@ -232,7 +233,7 @@ async function execute(job) {
             !["Cantidad", "Oculto"].includes(a) &&
             !String(step.value).includes("{{SECRET_")
           ) {
-            const primary = page.locator("css=" + selector);
+            const primary = stepLocator(page, selector);
             await primary
               .first()
               .waitFor({
@@ -243,7 +244,7 @@ async function execute(job) {
             if ((await primary.count()) === 0) {
               let candidate;
               for (const alternative of e.alternatives) {
-                const alt = page.locator("css=" + alternative);
+                const alt = stepLocator(page, alternative);
                 if ((await alt.count()) !== 1) continue;
                 if (candidate && (await alt.and(candidate).count()) !== 1)
                   throw Error(
@@ -255,7 +256,7 @@ async function execute(job) {
               if (candidate) row.alternative = true;
             }
           }
-          const l = () => page.locator("css=" + selector);
+          const l = () => stepLocator(page, selector);
           switch (a) {
             case "Flujo": {
               const f = d.flows.find((x) => x.id === step.target);
@@ -373,7 +374,8 @@ async function execute(job) {
         result.captured = structuredClone(item.steps);
         result.ready = true;
         await update();
-        await record(page, {
+        const loginPassword = await record(page, {
+          remember: d.remember,
           origin: base.origin,
           env: d.env,
           files: d.files,
@@ -391,6 +393,15 @@ async function execute(job) {
                 : "stop";
           },
         });
+        if (d.remember) {
+          result.loginCaptured = !!loginPassword;
+          if (loginPassword) {
+            await db.job.update({
+              where: { id },
+              data: { payload: { ...d, loginPassword } },
+            });
+          }
+        }
       }
     } catch (e) {
       ok = false;

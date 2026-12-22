@@ -1,8 +1,89 @@
 const { test, expect } = require("@playwright/test");
 const { record } = require("../lib/recorder.cjs");
 const { PrismaClient } = require("@prisma/client");
-const { protectPassword } = require("../lib/credentials.cjs");
+const { readPassword } = require("../lib/credentials.cjs");
 const http = require("node:http");
+const { stepLocator } = require("../lib/step-locator.cjs");
+
+test("Texto exacto en enlaces con iconos y etiquetas internas", async ({
+  page,
+}) => {
+  await page.setContent(
+    "<a>Ver Tienda</a><a>Ver Tienda Online Pro</a><a><svg></svg><span> Ver  Tienda Online </span></a><button>Ver Tienda Online</button><summary>Precio (Bs.) +</summary>",
+  );
+  const link = stepLocator(page, 'a:text-is("Ver Tienda Online")');
+  await expect(link).toHaveText("Ver Tienda Online");
+  await expect(
+    stepLocator(page, 'summary:text-is("Precio (Bs.) +")'),
+  ).toHaveCount(1);
+  await expect(stepLocator(page, "a span")).toHaveCount(1);
+  await page.setContent("<a>Ver Tienda Online Pro</a>");
+  await expect(link).toHaveCount(0);
+});
+test("Pide la contraseña que falta antes de ejecutar", async ({ page }) => {
+  const db = new PrismaClient();
+  const project = await db.project.create({
+    data: {
+      name: "Testora QA sin contraseña",
+      data: {
+        envs: [
+          { id: "local", name: "Local", url: "http://127.0.0.1:1", vars: "" },
+        ],
+        cases: [
+          {
+            id: "login",
+            name: "Login",
+            steps: [
+              {
+                action: "Escribir",
+                value: "{{SECRET_PASSWORD}}",
+                locator: { value: "#clave" },
+              },
+            ],
+          },
+        ],
+        flows: [],
+        suites: [],
+        settings: {
+          browser: "chromium",
+          width: 1200,
+          height: 750,
+          timeout: 4000,
+          parallel: 1,
+          slow: 0,
+          retries: 0,
+          shot: false,
+        },
+      },
+    },
+  });
+  try {
+    await page.addInitScript((id) => {
+      localStorage.project = String(id);
+    }, project.id);
+    await page.goto("http://127.0.0.1:3000");
+    await page.getByTitle("Ejecutar", { exact: true }).first().click();
+    await expect(page.locator("dialog [role=alert]")).toContainText(
+      "Falta la contraseña",
+    );
+    await page
+      .getByPlaceholder("Contraseña de prueba")
+      .fill("fake-test-secret");
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    const saved = await db.project.findUniqueOrThrow({
+      where: { id: project.id },
+    });
+    expect(await readPassword(saved.data.envs[0].protectedPassword)).toBe(
+      "fake-test-secret",
+    );
+    expect(await db.job.count({ where: { projectId: project.id } })).toBe(0);
+  } finally {
+    await db.job.deleteMany({ where: { projectId: project.id } });
+    await db.project.delete({ where: { id: project.id } });
+    await db.$disconnect();
+  }
+});
 test("Grabar, validar un modal, guardar y reproducir", async ({
   page,
   context,
@@ -26,14 +107,13 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
       id: "local",
       url: origin,
       name: "Local",
-      email: "ana@example.org",
       vars: "",
-      protectedPassword: await protectPassword("fake-test-secret"),
     };
     const steps = [{ action: "Navegar", value: "/" }];
     let state = "play";
     await page.goto(origin);
     const recording = record(page, {
+      remember: true,
       origin,
       env,
       files: [],
@@ -46,7 +126,8 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await page.locator("#correo").fill("ignorar");
     state = "play";
     await page.getByText("● Testora").waitFor();
-    await page.locator("#correo").fill(env.email);
+    const email = "ana@example.org";
+    await page.locator("#correo").fill(email);
     await page
       .locator("input[type=password]")
       .pressSequentially("fake-test-secret");
@@ -64,7 +145,7 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await page.getByText("Deshacer", { exact: true }).click();
     await pick("#correo");
     await expect(page.getByText("Es obligatorio")).toBeVisible();
-    await page.getByText("Valor · " + env.email).click();
+    await page.getByText("Valor · " + email).click();
     await page.getByText("Deshacer", { exact: true }).click();
     await page.getByText("Entrar").click();
     await page.getByText("Nuevo").click();
@@ -79,7 +160,8 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await page.getByText("Es visible", { exact: true }).click();
 
     await page.getByText("Detener", { exact: true }).click();
-    await recording;
+    const loginPassword = await recording;
+    expect(await readPassword(loginPassword)).toBe("fake-test-secret");
     expect(steps.map((s) => s.action)).toEqual([
       "Navegar",
       "Escribir",
@@ -90,7 +172,7 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
       "Clic",
       "Visible",
     ]);
-    expect(steps[1].value).toBe("{{EMAIL}}");
+    expect(steps[1].value).toBe(email);
     expect(steps[2].value).toBe("{{SECRET_PASSWORD}}");
     expect(JSON.stringify(steps)).not.toContain("fake-test-secret");
     expect(steps[1].locator.alternatives).toContain('input[name="correo"]');
@@ -120,8 +202,10 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
         kind: "record",
         name: "Grabación",
         status: "Lista",
-        payload: {},
+        payload: { env, remember: true, loginPassword },
         result: {
+          envId: env.id,
+          loginCaptured: true,
           steps: [],
           captured: steps,
           env: "Local",
@@ -130,14 +214,24 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
       },
     });
     const ui = await context.newPage();
+    await ui.addInitScript((id) => {
+      localStorage.project = String(id);
+    }, projectId);
     ui.setDefaultTimeout(7000);
     await ui.goto("http://127.0.0.1:3000");
     const click = (name) =>
       ui.getByRole("button", { name, exact: true }).first().click();
-    await ui
-      .getByLabel("Proyecto", { exact: true })
-      .selectOption(String(projectId));
+    await expect(ui.getByLabel("Proyecto", { exact: true })).toHaveValue(
+      String(projectId),
+    );
     await click("Revisar borrador");
+    const response = await ui.request.get(
+      "http://127.0.0.1:3000/api?project=" + projectId,
+    );
+    const body = await response.text();
+    expect(body).not.toContain(loginPassword);
+    expect(body).not.toContain("fake-test-secret");
+    await ui.getByLabel(/Credenciales de prueba/).selectOption(email);
 
     await ui.locator(".stepPanel > summary").nth(7).click();
     await ui.getByLabel("Nombre", { exact: true }).fill("Alta de producto");
@@ -150,6 +244,13 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
       .getByLabel("Valor", { exact: true })
       .fill("Teclado");
     await click("Guardar");
+    await expect(ui.locator(".testName")).toHaveCount(1);
+    const saved = await db.project.findUniqueOrThrow({
+      where: { id: projectId },
+    });
+    expect(saved.data.envs[0].email).toBe(email);
+    expect(saved.data.envs[0].protectedPassword).toBe(loginPassword);
+    expect(saved.data.cases[0].steps[1].value).toBe("{{EMAIL}}");
     await ui.getByTitle("Ejecutar", { exact: true }).first().click();
     await expect(ui.locator("dialog .badge").first()).toHaveText("Exitosa", {
       timeout: 15000,

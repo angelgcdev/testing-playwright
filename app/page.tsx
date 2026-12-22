@@ -104,7 +104,10 @@ async function request(body?: Row, pid = 0) {
         }
       : { cache: "no-store" },
   );
-  if (!res.ok) throw Error((await res.json()).error);
+  if (!res.ok) {
+    const { error, code } = await res.json();
+    throw Object.assign(Error(error), { code });
+  }
   return res.json();
 }
 export default function Page() {
@@ -267,7 +270,7 @@ export default function Page() {
         : cached || next,
     );
   }
-  async function save(patch: Row, draftId?: number) {
+  async function save(patch: Row, draftId?: number, loginUser?: string) {
     await request({
       action: "save",
       id: p.id,
@@ -275,6 +278,7 @@ export default function Page() {
       name: p.name,
       data: { ...d, ...patch },
       draft: draftId,
+      loginUser,
     });
     await refresh();
     M("");
@@ -357,7 +361,28 @@ export default function Page() {
       if (v.steps && !v.steps.some((s: Row) => s.enabled !== false))
         throw Error("Agrega un paso habilitado.");
       if (v.items && !v.items.length) throw Error("Elige al menos una prueba.");
-      const { draftId, ...entry } = v;
+      const { draftId, loginUser, ...entry } = v;
+      if (loginUser) {
+        if (!loginUsers.has(loginUser) || !hasLogin)
+          throw Error(
+            "Revisa el usuario y el paso de contraseña antes de guardar.",
+          );
+        if (
+          loginEnv.hasPassword &&
+          !confirm(
+            "¿Reemplazar las credenciales de " +
+              loginEnv.name +
+              " para todas sus pruebas?",
+          )
+        )
+          return;
+        entry.steps = entry.steps.map((step: Row) =>
+          ["Escribir", "Valor"].includes(step.action) &&
+          step.value === loginUser
+            ? { ...step, value: "{{EMAIL}}" }
+            : step,
+        );
+      }
       const savedId = v.id || id();
       const resume = draftId && draft?.result.resume;
       if (
@@ -376,6 +401,7 @@ export default function Page() {
             : [...d[modal], { ...entry, id: savedId }],
         },
         draftId,
+        loginUser,
       );
       if (draftId) {
         clearReview(draftId);
@@ -404,13 +430,18 @@ export default function Page() {
     M("detail");
   }
   async function launch(k: string, x: Row, only?: string[]) {
+    const envId = (modal === "detail" && detail?.result.envId) || env.id;
     const r = await request({
       action: "run",
       kind: k,
       id: p.id,
-      env: (modal === "detail" && detail?.result.envId) || env.id,
+      env: envId,
       item: x.id,
       only,
+    }).catch((error) => {
+      const target = d.envs.find((e: Row) => e.id === envId);
+      if (error.code === "MISSING_PASSWORD" && target) edit("envs", target);
+      throw error;
     });
     await refresh();
     open(r);
@@ -496,6 +527,26 @@ export default function Page() {
       ))}
     </select>
   );
+  const loginEnv = d.envs.find((e: Row) => e.id === draft?.result.envId);
+  const hasLogin =
+    v.draftId &&
+    loginEnv &&
+    draft?.result.loginCaptured &&
+    v.steps.some(
+      (s: Row) => s.action === "Escribir" && s.value === "{{SECRET_PASSWORD}}",
+    );
+  const loginUsers = new Set<string>();
+  if (hasLogin) {
+    for (const s of v.steps) {
+      if (s.action !== "Escribir") continue;
+      const value =
+        s.value === "{{EMAIL}}"
+          ? loginEnv.email || loginEnv.vars.match(/^EMAIL=(.*)$/m)?.[1]
+          : s.value;
+      if (value && value.length <= 320 && !value.includes("{{"))
+        loginUsers.add(value);
+    }
+  }
   const form = modal && modal !== "detail" && (
     <form
       className="form"
@@ -511,6 +562,35 @@ export default function Page() {
         <div className="reviewNote">
           <Check />
           Grabación terminada. Puedes corregir cualquier paso.
+        </div>
+      )}
+      {v.draftId && draft?.result.loginCaptured === false && (
+        <p>
+          No se detectó una única contraseña de inicio de sesión. Puedes
+          guardarla en Configuración → Ambientes.
+        </p>
+      )}
+      {hasLogin && (
+        <div className="card">
+          <label>
+            Credenciales de prueba · {loginEnv.name}
+            <select
+              value={v.loginUser || ""}
+              onChange={(e) => V({ ...v, loginUser: e.target.value })}
+            >
+              <option value="">No cambiar las credenciales del ambiente</option>
+              {Array.from(loginUsers, (user) => (
+                <option key={user} value={user}>
+                  {user}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>
+            {loginUsers.size
+              ? "Elige el correo o usuario para guardar la contraseña cifrada y reutilizar ambos en las pruebas de este ambiente."
+              : "No se encontró un usuario. Configura las credenciales en Ambientes."}
+          </p>
         </div>
       )}
       <Fields

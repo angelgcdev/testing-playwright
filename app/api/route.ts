@@ -167,11 +167,59 @@ export async function POST(r: Request) {
         return err("El archivo debe pertenecer al proyecto.");
       if (!id) return Response.json(await db.project.create({ data }));
       const previous = await db.project.findUniqueOrThrow({ where: { id } });
+      let login: { id: string; encrypted: string; user: string } | undefined;
+      if (b.loginUser) {
+        const draft = await db.job.findFirstOrThrow({
+          where: {
+            id: Number(b.draft),
+            projectId: id,
+            kind: "record",
+            status: "Lista",
+          },
+          select: { payload: true },
+        });
+        const saved = z
+          .object({
+            remember: z.literal(true),
+            loginPassword: z.string().min(1),
+            env: z.object({ id: z.string(), url: z.string() }),
+          })
+          .parse(draft.payload);
+        const target = data.data.envs.find((e) => e.id === saved.env.id);
+        const original = config
+          .parse(previous.data)
+          .envs.find((e) => e.id === saved.env.id);
+        if (
+          !target ||
+          !original ||
+          [target, original].some(
+            (e) => new URL(e.url).origin !== new URL(saved.env.url).origin,
+          )
+        )
+          return err(
+            "El sitio del ambiente cambió. Vuelve a grabar el inicio de sesión.",
+          );
+        login = {
+          id: target.id,
+          encrypted: saved.loginPassword,
+          user: z.string().min(1).max(320).parse(b.loginUser),
+        };
+      }
       const files = assets(previous.data);
       if (linked.some((k) => !files.some((f) => f.id === k)))
         return err("El archivo seleccionado ya no está disponible.");
       const envs = await Promise.all(
         data.data.envs.map(async (env) => {
+          if (login && env.id === login.id)
+            return {
+              ...env,
+              email: login.user,
+              vars: env.vars
+                .split("\n")
+                .filter((line) => !/^\s*EMAIL\s*=/.test(line))
+                .join("\n"),
+              protectedPassword: login.encrypted,
+            };
           const input = b.data.envs.find(
             (x: { id: string }) => x.id === env.id,
           );
@@ -323,6 +371,23 @@ export async function POST(r: Request) {
       } else if (kind !== "record" && !item)
         item = d[kind].find((x) => x.id === b.item);
       if (!env || !item) return err("Revisa el ambiente y el caso");
+      if (
+        item.steps?.some(
+          (step: { action: string; enabled?: boolean; value?: string }) =>
+            step.enabled !== false &&
+            step.action === "Escribir" &&
+            step.value?.includes("{{SECRET_PASSWORD}}"),
+        ) &&
+        !storedPassword(p.data, env) &&
+        !process.env.TESTORA_SECRET_PASSWORD
+      )
+        return Response.json(
+          {
+            code: "MISSING_PASSWORD",
+            error: `Falta la contraseña de prueba de ${env.name}. Escríbela en Credenciales de prueba, guarda el ambiente y vuelve a ejecutar.`,
+          },
+          { status: 400 },
+        );
       return Response.json(
         await db.job.create({
           data: {
@@ -332,6 +397,7 @@ export async function POST(r: Request) {
             status: "Pendiente",
             payload: {
               ...d,
+              remember: kind === "record" && !resume && b.remember === true,
               files: assets(p.data),
               env,
               item,
