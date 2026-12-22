@@ -4,9 +4,44 @@ const { chromium, firefox, webkit, expect } = require("@playwright/test");
 const { record } = require("./lib/recorder.cjs");
 const fs = require("node:fs/promises");
 const { randomUUID } = require("node:crypto");
+const { execFile } = require("node:child_process");
 const db = new PrismaClient();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const bound = (v, min, max) => Math.max(min, Math.min(max, Number(v) || 0));
+function focusBrowserWindow() {
+  if (process.platform !== "win32") return;
+  const script = `
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class TestoraWin {
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+}
+"@
+for ($i = 0; $i -lt 6; $i++) {
+  $procs = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -like '*ms-playwright*' }
+  if ($procs) {
+    foreach ($p in $procs) {
+      $h = $p.MainWindowHandle
+      [TestoraWin]::ShowWindow($h, 9) | Out-Null
+      [TestoraWin]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x0043) | Out-Null
+      [TestoraWin]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x0043) | Out-Null
+      [TestoraWin]::SetForegroundWindow($h) | Out-Null
+    }
+    break
+  }
+  Start-Sleep -Milliseconds 150
+}`;
+  const encoded = Buffer.from(script, "utf16le").toString("base64");
+  execFile(
+    "powershell.exe",
+    ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", encoded],
+    { windowsHide: true, timeout: 6000 },
+    () => {},
+  );
+}
 async function execute(job) {
   const { id, kind, payload: d, result } = job;
   const start = Date.now(),
@@ -121,6 +156,20 @@ async function execute(job) {
       if (s.trace)
         await ctx.tracing.start({ screenshots: true, snapshots: true });
       page = await ctx.newPage();
+      if (recording || s.visible) {
+        if (s.browser === "chromium") {
+          try {
+            const cdp = await ctx.newCDPSession(page);
+            const { windowId } = await cdp.send("Browser.getWindowForTarget");
+            await cdp.send("Browser.setWindowBounds", {
+              windowId,
+              bounds: { windowState: "normal" },
+            });
+          } catch {}
+        }
+        await page.bringToFront().catch(() => {});
+        focusBrowserWindow();
+      }
       page.setDefaultTimeout(timeout);
 
       async function steps(list, depth = 0) {
@@ -331,9 +380,17 @@ async function execute(job) {
         password = await readPassword(current.protectedPassword);
       s.trace = false;
     }
+    const showWindow = recording || s.visible;
     browser = await { chromium, firefox, webkit }[s.browser].launch({
-      headless: !recording && !s.visible,
+      headless: !showWindow,
       slowMo: bound(s.slow, 0, 2000),
+      args:
+        s.browser === "chromium" && showWindow
+          ? [
+              "--window-position=60,40",
+              `--window-size=${bound(s.width, 320, 2560)},${bound(s.height, 400, 1600)}`,
+            ]
+          : [],
     });
     const queue =
       kind === "suites"
