@@ -18,6 +18,14 @@ Durante la grabación, **Validar** resalta el elemento y ofrece comprobaciones s
 
 Cada proyecto permite un borrador pendiente. Guárdalo o descártalo antes de volver a grabar. La grabación funciona en la pestaña principal del origen configurado, incluidos los modales del mismo documento. No incluye iframes, otras pestañas ni cambios directos desde la barra de direcciones.
 
+## Datos aleatorios
+
+Graba con datos de ejemplo. En un paso **Escribir**, abre **Origen del valor → Dato aleatorio** y revisa el tipo sugerido. Para volver al valor original elige **Texto manual**. Los generadores están desactivados por defecto y no se ofrecen para credenciales del entorno.
+
+Para confirmar un correo o buscar el cliente creado, selecciona **Reutilizar dato** en un paso posterior y elige el paso de origen. También puedes reutilizarlo en **Valor**, **Texto exacto** y **Contiene**. El origen debe estar habilitado y aparecer antes en la misma prueba o flujo. Si grabaste una validación con texto fijo, cambia su origen para que compruebe el nuevo valor.
+
+El motor carga Faker en español al ejecutar un generador. Cada intento y cada llamada a un flujo utiliza sus propios datos. Los correos usan identificadores aleatorios en el dominio de ejemplo `example.com`. Los teléfonos tienen nueve dígitos por defecto, ajustables entre 1 y 15. Los demás valores pueden repetirse.
+
 ## Proyectos y entornos
 
 En **Proyectos**, abre un proyecto para ver **General** y **Entornos**. Al crear un proyecto se crea el entorno Local con la URL indicada. Puedes desplegar **Credenciales de prueba** para añadir una cuenta opcional. Para crear otro entorno, abre **Entornos → Nuevo entorno**. El selector superior permite cambiar el entorno activo o abrir **Gestionar entornos**.

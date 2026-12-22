@@ -1,3 +1,10 @@
+import {
+  StepValue,
+  generatedSummary,
+  RandomSwitch,
+  QuickSource,
+} from "./step-value";
+import { canReuse } from "@/lib/value-sources.cjs";
 import type { ShowFiles } from "./files";
 import { useState, useRef } from "react";
 import {
@@ -262,7 +269,13 @@ export function Fields({
             </details>
           )}
           <div className="editorTitle">
-            <h3>Pasos ({steps.length})</h3>
+            <div className="stepHeading">
+              <h3>Pasos ({steps.length})</h3>
+              <RandomSwitch
+                steps={steps}
+                apply={(next) => change("steps", next)}
+              />
+            </div>
             <small>
               Abre un paso para modificarlo o arrastra su número para cambiar el
               orden.{" "}
@@ -273,7 +286,17 @@ export function Fields({
               const update = (patch: Row) =>
                 change(
                   "steps",
-                  steps.map((x, j) => (i === j ? { ...x, ...patch } : x)),
+                  steps.map((x, j) => {
+                    if (i !== j) return x;
+                    const next = { ...x, ...patch };
+                    if (
+                      "value" in patch ||
+                      "generate" in patch ||
+                      "reuse" in patch
+                    )
+                      delete next.preset;
+                    return next;
+                  }),
                 );
               const target = !["Navegar", "Captura", "URL", "Título"].includes(
                 s.action,
@@ -309,8 +332,16 @@ export function Fields({
                       <GripVertical />
                       {i + 1}
                     </span>
-                    {s.enabled === false ? "Omitido · " : ""}
-                    {stepText(s, d)}
+                    <div className="stepLabel">
+                      {s.enabled === false ? "Omitido · " : ""}
+                      {generatedSummary(s, steps, i) || stepText(s, d)}
+                    </div>
+                    <QuickSource
+                      step={s}
+                      steps={steps}
+                      index={i}
+                      update={update}
+                    />
                   </summary>
                   <div
                     className={s.enabled === false ? "step skipped" : "step"}
@@ -329,6 +360,9 @@ export function Fields({
                       onChange={(e) =>
                         update({
                           action: e.target.value,
+                          generate: undefined,
+                          reuse: undefined,
+                          digits: undefined,
                           value: "",
                           target: "",
                           fileId: undefined,
@@ -411,36 +445,13 @@ export function Fields({
                           <option value="upload">+ Subir nuevo archivo</option>
                         </select>
                       </div>
-                    ) : s.action === "Escribir" ? (
-                      <div className="grid min-w-0 gap-1">
-                        <select
-                          aria-label="Origen del valor"
-                          value={
-                            ["{{EMAIL}}", "{{SECRET_PASSWORD}}"].includes(
-                              s.value,
-                            )
-                              ? s.value
-                              : ""
-                          }
-                          onChange={(e) => update({ value: e.target.value })}
-                        >
-                          <option value="">Texto manual</option>
-                          <option value="{{EMAIL}}">Correo del entorno</option>
-                          <option value="{{SECRET_PASSWORD}}">
-                            Contraseña del entorno
-                          </option>
-                        </select>
-                        {!["{{EMAIL}}", "{{SECRET_PASSWORD}}"].includes(
-                          s.value,
-                        ) && (
-                          <input
-                            aria-label="Valor"
-                            value={s.value}
-                            placeholder="Texto público"
-                            onChange={(e) => update({ value: e.target.value })}
-                          />
-                        )}
-                      </div>
+                    ) : canReuse(s.action) ? (
+                      <StepValue
+                        step={s}
+                        steps={steps}
+                        index={i}
+                        update={update}
+                      />
                     ) : val ? (
                       <input
                         aria-label="Valor"
@@ -503,7 +514,12 @@ export function Fields({
                                     n === 2
                                       ? [
                                           ...steps.slice(0, i),
-                                          { ...s },
+                                          {
+                                            ...s,
+                                            dataId: s.dataId
+                                              ? crypto.randomUUID()
+                                              : undefined,
+                                          },
                                           ...steps.slice(i),
                                         ]
                                       : steps.filter((_, j) => i !== j),

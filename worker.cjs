@@ -1,3 +1,4 @@
+const { createValueResolver } = require("./lib/generated-values.cjs");
 const { readPassword } = require("./lib/credentials.cjs");
 const { PrismaClient } = require("@prisma/client");
 const { chromium, firefox, webkit, expect } = require("@playwright/test");
@@ -196,6 +197,7 @@ async function execute(job) {
 
       async function steps(list, depth = 0) {
         if (depth > 5) throw Error("Revisa las referencias entre flujos");
+        const resolveValue = createValueResolver(resolve);
         for (const step of list) {
           if (stopped) throw Error("Detenida");
           if (step.enabled === false) continue;
@@ -224,7 +226,7 @@ async function execute(job) {
             throw Error(
               "La contraseña se usa al escribir en el sitio del entorno.",
             );
-          const v = resolve(step.value);
+          const v = await resolveValue(step);
           let selector = e?.value;
           // Resolve before executing. Never retry a click that may already have fired.
           if (
@@ -278,6 +280,19 @@ async function execute(job) {
             case "Escribir":
               if (String(step.value).includes("{{SECRET_PASSWORD}}")) {
                 const input = l().and(page.locator('input[type="password"]'));
+                await input.fill(v);
+              } else if (step.generate || step.reuse) {
+                const input = l();
+                if (
+                  await input.evaluate((el) =>
+                    el.matches(
+                      'input[type=password], [autocomplete*="password"], [autocomplete="one-time-code"]',
+                    ),
+                  )
+                )
+                  throw Error(
+                    "No se permite generar datos en un campo de contraseña.",
+                  );
                 await input.fill(v);
               } else await l().fill(v);
               break;

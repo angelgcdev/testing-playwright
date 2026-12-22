@@ -28,6 +28,7 @@ import { TestList } from "@/components/test-list";
 import { ProjectDetails } from "@/components/project-details";
 import { Recorder } from "@/components/recorder";
 import { Fields } from "@/components/editor";
+import { applyAutomaticRandom } from "@/components/step-value";
 import {
   History as Runs,
   Status,
@@ -896,7 +897,7 @@ export default function Page() {
                           : {}),
                         draftId: draft.id,
                         steps: [
-                          ...steps,
+                          ...applyAutomaticRandom(steps, resume.until),
                           ...original.steps.slice(resume.until),
                         ],
                       });
@@ -904,7 +905,7 @@ export default function Page() {
                       edit(kind, {
                         draftId: draft.id,
                         name: draft.name === "Grabación" ? "" : draft.name,
-                        steps,
+                        steps: applyAutomaticRandom(steps),
                       });
                   }}
                 />

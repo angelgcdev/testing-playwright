@@ -1825,3 +1825,164 @@ dialog.sideDrawer {
     gap: 2px;
   }
 }
+
+.stepValue {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.stepValue small {
+  color: var(--muted);
+  line-height: 1.45;
+}
+.stepValue small[role="alert"] {
+  color: var(--red);
+}
+.stepValue select {
+  text-overflow: ellipsis;
+}
+.stepPanel .valueIcon {
+  color: var(--purple);
+  width: 16px;
+}
+@media (max-width: 900px) {
+  .stepValue {
+    flex: 1 1 220px;
+  }
+}
+
+.stepHeading,
+.randomControl,
+.randomControl button,
+.quickSource,
+.credentialSource {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stepHeading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.randomControl {
+  flex-wrap: wrap-reverse;
+  gap: 12px;
+}
+.randomControl button {
+  min-height: 34px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.randomControl button:disabled {
+  color: var(--muted);
+  opacity: 0.7;
+}
+.randomControl svg,
+.credentialSource svg,
+.quickSource svg {
+  width: 15px;
+  height: 15px;
+}
+.randomControl i {
+  display: block;
+  width: 36px;
+  height: 21px;
+  border-radius: 20px;
+  padding: 3px;
+  background: var(--muted);
+}
+.randomControl i::before {
+  content: "";
+  display: block;
+  height: 15px;
+  width: 15px;
+  background: white;
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+.randomControl [aria-checked="true"] {
+  color: var(--purple);
+}
+.randomControl [aria-checked="true"] i {
+  background: var(--purple);
+}
+.randomControl [aria-checked="true"] i::before {
+  transform: translateX(15px);
+}
+.stepLabel {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.quickSource,
+.credentialSource {
+  position: relative;
+  color: var(--muted);
+  flex: none;
+  font-size: 12px;
+  font-weight: 550;
+  font-style: normal;
+}
+.credentialSource {
+  padding: 6px 10px;
+}
+.quickSource svg {
+  position: absolute;
+  left: 9px;
+  pointer-events: none;
+}
+.quickSource select {
+  color: inherit;
+  font: inherit;
+  background: var(--card);
+  width: 122px;
+  min-height: 31px;
+  padding: 4px 3px 4px 28px;
+  text-overflow: ellipsis;
+}
+.quickSource option,
+.quickSource optgroup {
+  color: var(--ink);
+  background: var(--card);
+}
+.quickSource.generate,
+.quickSource.reuse {
+  color: var(--purple);
+}
+.quickSource:not(.manual) select {
+  background: var(--wash);
+  border-color: transparent;
+  width: 160px;
+}
+.workspace .stepPanel > summary:has(.quickSource) {
+  padding-block: 12px;
+}
+@media (max-width: 600px) {
+  .workspace .stepPanel > summary {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .workspace .stepLabel {
+    flex-basis: calc(100% - 80px);
+  }
+  .workspace .stepPanel > summary::after {
+    order: 2;
+  }
+  .quickSource,
+  .credentialSource {
+    order: 3;
+    margin-left: 48px;
+  }
+  .randomControl {
+    gap: 3px;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .randomControl i::before {
+    transition: none;
+  }
+}

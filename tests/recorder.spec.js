@@ -232,6 +232,10 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     expect(body).not.toContain(loginPassword);
     expect(body).not.toContain("fake-test-secret");
     await expect(ui.getByText(/Guardar credenciales en/)).toHaveCount(0);
+    for (const i of [1, 2]) {
+      const panel = ui.locator(".stepPanel").nth(i);
+      await expect(panel.locator('option[value="generate"]')).toHaveCount(0);
+    }
     await ui.locator(".stepPanel > summary").nth(7).click();
     await ui.getByLabel("Nombre", { exact: true }).fill("Alta de producto");
     await ui
@@ -409,6 +413,272 @@ test("Crear proyecto con credenciales y gestionar entornos independientes", asyn
     ).toBeLessThanOrEqual(375);
   } finally {
     await db.project.deleteMany({ where: { name } });
+    await db.$disconnect();
+  }
+});
+
+test("Datos aleatorios · tipos, aislamiento y credenciales", async () => {
+  const { createValueResolver } = require("../lib/generated-values.cjs");
+  const { labels } = require("../lib/value-sources.cjs");
+  const values = createValueResolver(String);
+  for (const generate of Object.keys(labels)) {
+    const value = await values({
+      action: "Escribir",
+      dataId: generate,
+      generate,
+      digits: 8,
+    });
+    expect(value.length).toBeGreaterThan(0);
+    if (generate === "phone") expect(value).toMatch(/^\d{8}$/);
+    expect(await values({ action: "Valor", reuse: generate })).toBe(value);
+  }
+  await expect(
+    createValueResolver(String)({ action: "Escribir", reuse: "phone" }),
+  ).rejects.toThrow(/habilitado/);
+  for (const value of ["{{EMAIL}}", "{{SECRET_PASSWORD}}"]) {
+    expect(await values({ action: "Escribir", value })).toBe(value);
+    await expect(
+      values({
+        action: "Escribir",
+        generate: "text",
+        value,
+        dataId: "invalid",
+      }),
+    ).rejects.toThrow(/credenciales/);
+  }
+});
+
+test("Datos aleatorios · generar al ejecutar y reutilizar el correo", async ({
+  page,
+}) => {
+  test.setTimeout(50000);
+  const db = new PrismaClient();
+  const received = [];
+  const server = http.createServer((req, res) => {
+    if (req.url.startsWith("/check?")) {
+      const params = new URL(req.url, "http://localhost").searchParams;
+      received.push([params.get("email"), params.get("repeat")]);
+      res.end("ok");
+    } else {
+      res.setHeader("Content-Type", "text/html");
+      res.end(
+        '<form action="/check"><input id="email" name="email"><input id="repeat" name="repeat"><button>Guardar</button></form>',
+      );
+    }
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const origin = "http://127.0.0.1:" + server.address().port;
+  const manual = "original@example.org";
+  const steps = [
+    { action: "Navegar", value: "/" },
+    {
+      action: "Escribir",
+      value: manual,
+      locator: { name: "Correo", value: "#email" },
+    },
+    {
+      action: "Escribir",
+      value: manual,
+      locator: { name: "Confirmar", value: "#repeat" },
+    },
+    {
+      action: "Valor",
+      value: manual,
+      locator: { name: "Confirmar", value: "#repeat" },
+    },
+    { action: "Clic", value: "", locator: { name: "Enviar", value: "button" } },
+    {
+      action: "Texto exacto",
+      value: "ok",
+      locator: { name: "Respuesta", value: "body" },
+    },
+  ];
+  let project;
+  try {
+    project = await db.project.create({
+      data: {
+        name: "QA Generadores",
+        data: {
+          envs: [{ id: "local", name: "Local", url: origin, vars: "" }],
+          cases: [{ id: "test", name: "Cliente", steps }],
+          flows: [],
+          suites: [],
+          settings: {
+            browser: "chromium",
+            width: 1200,
+            height: 750,
+            timeout: 4000,
+            parallel: 1,
+            slow: 0,
+            retries: 0,
+            shot: false,
+          },
+        },
+      },
+    });
+    await page.addInitScript((id) => {
+      localStorage.project = String(id);
+    }, project.id);
+    await page.goto("http://127.0.0.1:3000");
+    const panel = (i) => page.locator(".stepPanel").nth(i);
+    const source = (i) => panel(i).getByLabel("Origen del valor");
+    await page.locator(".testName").click();
+    const toggle = page.getByRole("switch", { name: "Datos aleatorios" });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(
+      page.getByLabel("Datos del paso 2", { exact: true }),
+    ).toHaveValue("email");
+    await expect(
+      page.getByLabel("Datos del paso 3", { exact: true }),
+    ).toHaveValue("manual");
+    await toggle.click();
+    await panel(1).locator("summary").first().click();
+    await source(1).selectOption({ label: "Dato aleatorio" });
+    await expect(panel(1).getByLabel("Tipo de dato aleatorio")).toHaveValue(
+      "email",
+    );
+    await source(1).selectOption({ label: "Texto manual" });
+    await expect(panel(1).getByLabel("Valor", { exact: true })).toHaveValue(
+      manual,
+    );
+    await source(1).selectOption("generate");
+    for (const i of [2, 3]) {
+      await panel(i).locator("summary").first().click();
+      await source(i).selectOption({ label: "Reutilizar dato" });
+    }
+    await toggle.click();
+    await expect(panel(2).getByLabel("Valor", { exact: true })).toHaveValue(
+      manual,
+    );
+    await toggle.click();
+    await expect(source(2)).toHaveValue("reuse");
+    await expect(source(3)).toHaveValue("reuse");
+    await page.getByLabel("Habilitar paso 2").uncheck();
+    await expect(panel(2).getByRole("alert")).toBeVisible();
+    await page.getByLabel("Habilitar paso 2").check();
+    await expect(panel(2).getByRole("alert")).toHaveCount(0);
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(page.locator(".testName")).toBeVisible();
+    const stored = await db.project.findUniqueOrThrow({
+      where: { id: project.id },
+    });
+    expect(stored.data.cases[0].steps[1].value).toBe(manual);
+    expect(received).toHaveLength(0);
+    for (let i = 0; i < 2; i++) {
+      await page.getByTitle("Ejecutar", { exact: true }).click();
+      await expect(page.locator("dialog .badge").first()).toHaveText(
+        "Exitosa",
+        { timeout: 14000 },
+      );
+      await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+      expect(received[i][0]).toMatch(/^qa-.+@example\.com$/);
+      expect(received[i][1]).toBe(received[i][0]);
+    }
+    expect(received[1][0]).not.toBe(received[0][0]);
+  } finally {
+    server.close();
+    if (project) {
+      await db.job.deleteMany({ where: { projectId: project.id } });
+      await db.project.delete({ where: { id: project.id } });
+    }
+    await db.$disconnect();
+  }
+});
+
+test("Interruptor de datos · producto, precio y descripción sin modificar el acceso", async ({
+  page,
+}) => {
+  const db = new PrismaClient();
+  const write = (name, value) => ({
+    action: "Escribir",
+    locator: { name, value: "input" },
+    value,
+  });
+  const steps = [
+    write("Correo electrónico", "{{EMAIL}}"),
+    write("Contraseña", "{{SECRET_PASSWORD}}"),
+    { action: "Clic", locator: { name: "Nuevo producto", value: "button" } },
+    write("Nombre del producto *", "producto de prueba"),
+    write("Precio (Bs.) *", "10"),
+    write("Descripción (opcional)", "descripción de prueba"),
+    write("Referencia", "ABC123"),
+    { ...write("Ciudad", "La Paz"), enabled: false },
+    {
+      action: "Texto exacto",
+      value: "producto de prueba",
+      locator: { name: "Resultado", value: "output" },
+    },
+  ];
+  const project = await db.project.create({
+    data: {
+      name: "QA Shop",
+      data: {
+        envs: [
+          {
+            id: "local",
+            name: "Local",
+            url: "http://127.0.0.1:8000",
+            vars: "",
+          },
+        ],
+        cases: [{ id: "test", name: "Crear un producto", steps }],
+        flows: [],
+        suites: [],
+        settings: {
+          browser: "chromium",
+          width: 1200,
+          height: 750,
+          timeout: 4000,
+          parallel: 1,
+          slow: 0,
+          retries: 0,
+          shot: false,
+        },
+      },
+    },
+  });
+  try {
+    await page.addInitScript((id) => {
+      localStorage.project = String(id);
+    }, project.id);
+    await page.goto("http://127.0.0.1:3000");
+    await page.locator(".testName").click();
+    const toggle = page.getByRole("switch", { name: "Datos aleatorios" });
+    const quick = (i) =>
+      page.getByLabel("Datos del paso " + i, { exact: true });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(page.getByRole("status")).toHaveText("3 campos generados");
+    await expect(page.locator(".credentialSource")).toHaveCount(2);
+    await expect(quick(4)).toHaveValue("product");
+    await expect(quick(5)).toHaveValue("price");
+    await expect(quick(6)).toHaveValue("text");
+    await expect(quick(7)).toHaveValue("manual");
+    await expect(quick(8)).toBeDisabled();
+    await expect(quick(9)).toHaveCount(0);
+    await quick(5).selectOption("manual");
+    await expect(page.locator(".stepPanel[open]")).toHaveCount(0);
+    await expect(page.getByRole("status")).toHaveText("2 campos generados");
+    await page.setViewportSize({ width: 375, height: 740 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(375);
+    await toggle.click();
+    await expect(quick(4)).toHaveValue("manual");
+    await expect(page.locator(".stepPanel > summary").nth(3)).toContainText(
+      "producto de prueba",
+    );
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(page.locator(".testName")).toBeVisible();
+    const saved = await db.project.findUniqueOrThrow({
+      where: { id: project.id },
+    });
+    const actual = saved.data.cases[0].steps;
+    expect(actual.map((s) => s.value)).toEqual(steps.map((s) => s.value));
+    expect(actual.some((s) => s.generate)).toBe(false);
+  } finally {
+    await db.project.delete({ where: { id: project.id } });
     await db.$disconnect();
   }
 });
