@@ -1,0 +1,462 @@
+import type { ShowFiles } from "./files";
+import { useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  GripVertical,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { Button } from "./ui/button";
+import type { Row } from "./dashboard";
+export const actions = [
+  "Navegar",
+  "Flujo",
+  "Clic",
+  "Doble clic",
+  "Escribir",
+  "Limpiar",
+  "Seleccionar",
+  "Marcar",
+  "Desmarcar",
+  "Pasar cursor",
+  "Tecla",
+  "Archivo",
+  "Desplazar",
+  "Captura",
+  "Visible",
+  "Oculto",
+  "Texto exacto",
+  "Contiene",
+  "Valor",
+  "Habilitado",
+  "Deshabilitado",
+  "Marcado",
+  "URL",
+  "Título",
+  "Cantidad",
+];
+export function Fields({
+  showFiles,
+  kind,
+  v,
+  set,
+  d,
+}: {
+  showFiles: ShowFiles;
+  kind: string;
+  v: Row;
+  set: (v: Row) => void;
+  d: Row;
+}) {
+  const [drag, setDrag] = useState(-1);
+  const change = (k: string, value: any) => set({ ...v, [k]: value });
+  const field = (k: string, label: string, type = "text", ph = "") => (
+    <label key={k}>
+      {label}
+      <input
+        required
+        type={type}
+        placeholder={ph}
+        value={v[k] ?? ""}
+        onChange={(e) =>
+          change(k, type === "number" ? +e.target.value : e.target.value)
+        }
+      />
+    </label>
+  );
+  const select = (k: string, label: string, values: string[]) => (
+    <label>
+      {label}
+      <select value={v[k]} onChange={(e) => change(k, e.target.value)}>
+        {values.map((x) => (
+          <option key={x}>{x}</option>
+        ))}
+      </select>
+    </label>
+  );
+  const check = (k: string, label: string) => (
+    <label key={k} className="inline">
+      <input
+        type="checkbox"
+        checked={!!v[k]}
+        onChange={(e) => change(k, e.target.checked)}
+      />
+      {label}
+    </label>
+  );
+  const steps: Row[] = v.steps || [];
+  const move = (i: number, j: number) => {
+    if (i < 0 || j < 0 || j >= steps.length) return;
+    const a = [...steps];
+    a.splice(j, 0, ...a.splice(i, 1));
+    change("steps", a);
+  };
+  if (kind === "settings")
+    return (
+      <>
+        {select("browser", "Navegador", ["chromium", "firefox", "webkit"])}
+        <div className="pair">
+          {field("timeout", "Espera por acción (ms)", "number")}
+          {field("slow", "Pausa por acción (ms)", "number")}
+          {field("parallel", "Casos en paralelo (1–4)", "number")}
+          {field("retries", "Reintentos (0–3)", "number")}
+          {field("width", "Ancho (px)", "number")}
+          {field("height", "Alto (px)", "number")}
+        </div>
+        <label>
+          Conservar evidencias (días, 0 para siempre)
+          <input
+            type="number"
+            min="0"
+            value={v.retention || 0}
+            onChange={(e) => change("retention", +e.target.value)}
+          />
+        </label>
+        {check("visible", "Mostrar el navegador")}
+        {check("shot", "Capturar al terminar cada caso")}
+        {check("video", "Grabar video")}
+        {check("trace", "Guardar traza")}
+        <p>
+          Las evidencias pueden incluir datos privados. Firefox y WebKit
+          requieren instalar sus navegadores con Playwright.
+        </p>
+      </>
+    );
+  return (
+    <>
+      {field("name", "Nombre")}
+      {(kind === "envs" || (kind === "projects" && !v.id)) &&
+        field("url", "URL base", "url", "https://ejemplo.com")}
+      {kind === "envs" && (
+        <>
+          <h3>Credenciales de prueba</h3>
+          <label>
+            Correo o usuario
+            <input
+              autoComplete="off"
+              value={v.email ?? v.vars.match(/^EMAIL=(.*)$/m)?.[1] ?? ""}
+              onChange={(e) =>
+                set({
+                  ...v,
+                  email: e.target.value,
+                  vars: v.vars
+                    .split("\n")
+                    .filter((line: string) => !line.startsWith("EMAIL="))
+                    .join("\n"),
+                })
+              }
+            />
+          </label>
+          <label>
+            Contraseña
+            <input
+              type="password"
+              autoComplete="new-password"
+              disabled={!!v.removePassword}
+              maxLength={1024}
+              placeholder={
+                v.id && v.hasPassword
+                  ? "Guardada · escribe para reemplazarla"
+                  : "Contraseña de prueba"
+              }
+              value={v.password || ""}
+              onChange={(e) => change("password", e.target.value)}
+            />
+          </label>
+          {v.id &&
+            v.hasPassword &&
+            check("removePassword", "Eliminar la contraseña guardada")}
+          <small>
+            Testora guarda la contraseña cifrada. Si cambias el sitio o el
+            puerto, vuelve a ingresarla.
+          </small>
+          <details>
+            <summary>Otras variables públicas</summary>
+            <label>
+              Una por línea
+              <textarea
+                rows={3}
+                value={v.vars
+                  .split("\n")
+                  .filter((line: string) => !line.startsWith("EMAIL="))
+                  .join("\n")}
+                onChange={(e) =>
+                  set({
+                    ...v,
+                    email: v.email ?? v.vars.match(/^EMAIL=(.*)$/m)?.[1] ?? "",
+                    vars: e.target.value,
+                  })
+                }
+                placeholder="CIUDAD=Lima"
+              />
+            </label>
+          </details>
+        </>
+      )}
+      {kind === "suites" && (
+        <>
+          <h3>Casos incluidos</h3>
+          {!d.cases.length && <p>Primero crea un caso de prueba.</p>}
+          {d.cases.map((c: Row) => (
+            <label className="inline" key={c.id}>
+              <input
+                type="checkbox"
+                checked={v.items.includes(c.id)}
+                onChange={(e) =>
+                  change(
+                    "items",
+                    e.target.checked
+                      ? [...v.items, c.id]
+                      : v.items.filter((id: string) => id !== c.id),
+                  )
+                }
+              />
+              {c.name}
+            </label>
+          ))}
+        </>
+      )}
+      {["cases", "flows"].includes(kind) && (
+        <>
+          {kind === "cases" && (
+            <div className="pair">
+              {select("priority", "Prioridad", ["Media", "Alta", "Baja"])}
+              <label>
+                Descripción
+                <input
+                  value={v.description || ""}
+                  onChange={(e) => change("description", e.target.value)}
+                />
+              </label>
+            </div>
+          )}
+          <h3>Pasos de ejecución</h3>
+          <small>
+            Elige una acción para editarla. Despliega el nombre del elemento
+            para ajustar su selector. El reloj indica la espera en milisegundos.
+          </small>
+          {steps.map((s, i) => {
+            const update = (patch: Row) =>
+              change(
+                "steps",
+                steps.map((x, j) => (i === j ? { ...x, ...patch } : x)),
+              );
+            const target = !["Navegar", "Captura", "URL", "Título"].includes(
+              s.action,
+            );
+            const val = [
+              "Navegar",
+              "Escribir",
+              "Seleccionar",
+              "Tecla",
+              "Archivo",
+              "Texto exacto",
+              "Contiene",
+              "Valor",
+              "URL",
+              "Título",
+              "Cantidad",
+            ].includes(s.action);
+            const opts = d.flows.filter((x: Row) => x.id !== v.id);
+            return (
+              <div
+                className="step"
+                key={i}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => move(drag, i)}
+              >
+                <span
+                  draggable
+                  onDragStart={() => setDrag(i)}
+                  onDragEnd={() => setDrag(-1)}
+                >
+                  <GripVertical />
+                  {i + 1}
+                </span>
+                <input
+                  type="checkbox"
+                  title="Habilitar paso"
+                  checked={s.enabled !== false}
+                  onChange={(e) => update({ enabled: e.target.checked })}
+                />
+                <select
+                  aria-label={"Acción " + (i + 1)}
+                  value={s.action}
+                  onChange={(e) =>
+                    update({
+                      action: e.target.value,
+                      value: "",
+                      target: "",
+                      fileId: undefined,
+                    })
+                  }
+                >
+                  {actions.map((a) => (
+                    <option key={a}>{a}</option>
+                  ))}
+                </select>
+                {target && s.action !== "Flujo" ? (
+                  <details className="loc">
+                    <summary title={s.locator?.value}>
+                      {s.locator?.name || "Localizador"}
+                    </summary>
+                    <input
+                      aria-label="Localizador CSS"
+                      required={s.enabled !== false}
+                      placeholder="Selector CSS"
+                      value={s.locator?.value || ""}
+                      onChange={(e) =>
+                        update({
+                          locator: {
+                            name: s.locator?.name || "Elemento",
+                            value: e.target.value,
+                          },
+                        })
+                      }
+                    />
+                  </details>
+                ) : target ? (
+                  <select
+                    required={s.enabled !== false}
+                    aria-label="Destino"
+                    value={s.target}
+                    onChange={(e) => update({ target: e.target.value })}
+                  >
+                    <option value="">
+                      {s.action === "Flujo"
+                        ? "Elegir flujo"
+                        : "Elegir elemento"}
+                    </option>
+                    {opts.map((x: Row) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name} {x.path}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span />
+                )}
+                {s.action === "Archivo" ? (
+                  <div className="grid min-w-0 gap-1">
+                    <select
+                      aria-label="Archivo de prueba"
+                      required={s.enabled !== false}
+                      value={s.fileId || ""}
+                      onChange={(e) =>
+                        e.target.value === "upload"
+                          ? showFiles({ step: i })
+                          : update({ fileId: e.target.value, value: "" })
+                      }
+                    >
+                      <option value="">Elegir archivo</option>
+                      {(d.files || []).map((f: Row) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name} · {f.originalName}
+                        </option>
+                      ))}
+                      <option value="upload">+ Subir nuevo archivo</option>
+                    </select>
+                  </div>
+                ) : s.action === "Escribir" ? (
+                  <div className="grid min-w-0 gap-1">
+                    <select
+                      aria-label="Origen del valor"
+                      value={
+                        ["{{EMAIL}}", "{{SECRET_PASSWORD}}"].includes(s.value)
+                          ? s.value
+                          : ""
+                      }
+                      onChange={(e) => update({ value: e.target.value })}
+                    >
+                      <option value="">Texto manual</option>
+                      <option value="{{EMAIL}}">Correo del ambiente</option>
+                      <option value="{{SECRET_PASSWORD}}">
+                        Contraseña del ambiente
+                      </option>
+                    </select>
+                    {!["{{EMAIL}}", "{{SECRET_PASSWORD}}"].includes(
+                      s.value,
+                    ) && (
+                      <input
+                        aria-label="Valor"
+                        value={s.value}
+                        placeholder="Texto público"
+                        onChange={(e) => update({ value: e.target.value })}
+                      />
+                    )}
+                  </div>
+                ) : val ? (
+                  <input
+                    aria-label="Valor"
+                    placeholder={
+                      s.action === "Navegar" ? "/login" : "Valor o {{VARIABLE}}"
+                    }
+                    value={s.value}
+                    onChange={(e) => update({ value: e.target.value })}
+                  />
+                ) : (
+                  <span />
+                )}
+                <div className="tools">
+                  <input
+                    type="number"
+                    min="500"
+                    max="60000"
+                    style={{ width: 74 }}
+                    title="Espera en ms"
+                    aria-label="Espera en ms"
+                    placeholder="⏱ ms"
+                    value={s.timeout || ""}
+                    onChange={(e) => update({ timeout: +e.target.value })}
+                  />
+                  {[ArrowUp, ArrowDown, Copy, Trash2].map((Icon, n) => (
+                    <button
+                      type="button"
+                      key={n}
+                      title={["Subir", "Bajar", "Duplicar", "Quitar"][n]}
+                      onClick={() =>
+                        n < 2
+                          ? move(i, i + (n ? 1 : -1))
+                          : change(
+                              "steps",
+                              n === 2
+                                ? [
+                                    ...steps.slice(0, i),
+                                    { ...s },
+                                    ...steps.slice(i),
+                                  ]
+                                : steps.filter((_, j) => i !== j),
+                            )
+                      }
+                    >
+                      <Icon />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              change("steps", [
+                ...steps,
+                { enabled: true, action: "URL", value: "" },
+              ])
+            }
+          >
+            <Plus />
+            Agregar validación
+          </Button>
+          <small>
+            Usa variables para datos sensibles. Los valores escritos
+            directamente se guardan en el proyecto.
+          </small>
+        </>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,214 @@
+import { useState } from "react";
+import {
+  CircleDot,
+  Pause,
+  Play,
+  Square,
+  Trash2,
+  Workflow,
+  FlaskConical,
+  MousePointerClick,
+  MonitorPlay,
+} from "lucide-react";
+import { Button } from "./ui/button";
+import type { Row } from "./dashboard";
+type Props = {
+  env: Row;
+  envSelect: React.ReactNode;
+  d: Row;
+  draft?: Row;
+  busy: boolean;
+  send: (body: Row) => void;
+  review: (kind: string, steps: Row[]) => void;
+};
+export function Recorder({
+  env,
+  envSelect,
+  d,
+  draft,
+  busy,
+  send,
+  review,
+}: Props) {
+  const [flow, F] = useState(""),
+    [path, P] = useState("");
+  const result = draft?.result;
+  const steps: Row[] = result?.captured || [];
+  const status = draft?.status;
+  const paused = status === "Pausada",
+    ready = status === "Lista";
+  const control = (command: string) =>
+    send({ action: "control", id: draft?.id, command });
+  if (!draft)
+    return (
+      <section className="card form">
+        <div className="actions">
+          <span className="tile">
+            <MonitorPlay />
+          </span>
+          <div>
+            <h2>Nueva grabación</h2>
+            <p>
+              Se abrirá una ventana de {d.settings.browser} para registrar tus
+              acciones.
+            </p>
+          </div>
+        </div>
+        <div className="pair">
+          <label>Ambiente{envSelect}</label>
+          <label>
+            Flujo previo
+            <select value={flow} onChange={(e) => F(e.target.value)}>
+              <option value="">Ninguno</option>
+              {d.flows.map((f: Row) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <label>
+          Ruta inicial
+          <input
+            value={path}
+            onChange={(e) => P(e.target.value)}
+            placeholder={flow ? "Continuar donde termina el flujo" : "/"}
+          />
+          <small>{env.url}</small>
+        </label>
+        <p>
+          Las acciones se realizan en el sitio real. Usa datos de prueba. Los
+          textos comunes se guardan y los campos de contraseña usan la clave del
+          ambiente.
+        </p>
+        <div className="actions">
+          <Button
+            disabled={busy}
+            onClick={() =>
+              send({
+                action: "run",
+                kind: "record",
+                env: env.id,
+                path: path.trim(),
+                flow,
+              })
+            }
+          >
+            <CircleDot />
+            Iniciar grabación
+          </Button>
+        </div>
+      </section>
+    );
+  return (
+    <section className="card flush">
+      <div className="sectionline">
+        <div>
+          <h2>
+            {ready
+              ? "Revisa tu grabación"
+              : status === "En curso"
+                ? result.ready
+                  ? "Grabando"
+                  : "Preparando navegador…"
+                : status}
+          </h2>
+          <p>
+            {result.env} · {result.browser} · {steps.length} pasos
+          </p>
+        </div>
+        <div className="actions">
+          {(status === "En curso" || paused) && (
+            <>
+              <Button
+                disabled={busy || !result.ready}
+                variant="outline"
+                onClick={() => control(paused ? "resume" : "pause")}
+              >
+                {paused ? <Play /> : <Pause />}
+                {paused ? "Reanudar" : "Pausar"}
+              </Button>
+              <Button
+                disabled={busy || !result.ready}
+                variant="destructive"
+                onClick={() => control("finish")}
+              >
+                <Square />
+                Detener
+              </Button>
+            </>
+          )}
+          {["Lista", "Fallida", "Interrumpida"].includes(status) && (
+            <Button
+              disabled={busy}
+              variant="outline"
+              onClick={() => {
+                if (confirm("¿Descartar esta grabación?")) control("discard");
+              }}
+            >
+              <Trash2 />
+              Descartar
+            </Button>
+          )}
+          {ready && (
+            <>
+              <Button variant="outline" onClick={() => review("flows", steps)}>
+                <Workflow />
+                Guardar como flujo
+              </Button>
+              <Button onClick={() => review("cases", steps)}>
+                <FlaskConical />
+                Guardar como caso
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+      {result.error && <div className="error">{result.error}</div>}
+      {result.ready && !ready && (
+        <div className="entry">
+          <MousePointerClick />
+          <p>
+            Interactúa con la ventana de prueba. Pulsa Validar y elige un
+            elemento para comprobar que está visible. La grabación termina a los
+            30 minutos.
+          </p>
+        </div>
+      )}
+      {ready && !steps.some((s) => ["URL", "Visible"].includes(s.action)) && (
+        <div className="entry">
+          <p>
+            Al guardar podrás añadir una validación para comprobar el resultado.
+          </p>
+        </div>
+      )}
+      {steps.map((s, i) => (
+        <div key={i} className="entry">
+          <span className="tile">{i + 1}</span>
+          <div className="grow">
+            <b>
+              {s.action} ·{" "}
+              {s.locator?.name ||
+                d.flows.find((f: Row) => f.id === s.target)?.name ||
+                s.value}
+            </b>
+            <p>
+              {s.fileName
+                ? s.fileId
+                  ? s.fileName
+                  : "Selecciona un archivo al guardar · " + s.fileName
+                : s.action === "Escribir"
+                  ? s.value === "{{SECRET_PASSWORD}}"
+                    ? "Contraseña del ambiente"
+                    : s.value === "{{EMAIL}}"
+                      ? "Correo del ambiente"
+                      : "Texto registrado"
+                  : ""}
+            </p>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}

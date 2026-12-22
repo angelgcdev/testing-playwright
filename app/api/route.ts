@@ -1,0 +1,317 @@
+import { manage, preview, assets } from "@/lib/file-store";
+import { protectPassword } from "@/lib/credentials.cjs";
+import { db } from "@/lib/db";
+import { readFile } from "node:fs/promises";
+import { z } from "zod";
+export const dynamic = "force-dynamic";
+function local(r: Request) {
+  const host = r.headers.get("host") || "";
+  return (
+    /^(localhost|127\.0\.0\.1):3000$/.test(host) &&
+    (!r.headers.get("origin") ||
+      r.headers.get("origin") === "http://" + host) &&
+    ["same-origin", "none", null].includes(r.headers.get("sec-fetch-site"))
+  );
+}
+const err = (error: string) => Response.json({ error }, { status: 400 });
+export async function GET(r: Request) {
+  if (!local(r)) return err("Solo acceso local");
+  const q = new URL(r.url).searchParams;
+  if (q.has("asset")) return preview(q);
+  const file = q.get("file");
+  if (file) {
+    if (!/^\d+-[\da-f-]+\.(png|zip|webm)$/.test(file))
+      return err("Archivo inválido");
+    return new Response(await readFile("storage/" + file), {
+      headers: {
+        "Content-Type": file.endsWith(".png")
+          ? "image/png"
+          : file.endsWith(".zip")
+            ? "application/zip"
+            : "video/webm",
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+  const projects = await db.project.findMany({ orderBy: { id: "asc" } });
+  const projectId =
+    projects.find((p) => p.id === Number(q.get("project")))?.id ||
+    projects[0]?.id;
+  const draft = projectId
+    ? await db.job.findFirst({
+        where: { projectId, kind: "record" },
+        orderBy: { id: "desc" },
+        select: { id: true, status: true, result: true, created: true },
+      })
+    : null;
+  const jobs = projectId
+    ? await db.job.findMany({
+        where: { projectId, kind: { not: "record" } },
+        orderBy: { id: "desc" },
+        take: 200,
+        select: {
+          id: true,
+          name: true,
+          kind: true,
+          status: true,
+          elapsed: true,
+          result: true,
+          created: true,
+        },
+      })
+    : [];
+  return Response.json(
+    {
+      projects: projects.map((p) => ({
+        ...p,
+        data: {
+          ...config.parse(p.data),
+          files: assets(p.data),
+          envs: config.parse(p.data).envs.map((e) => ({
+            ...e,
+            hasPassword: !!storedPassword(p.data, e),
+          })),
+        },
+      })),
+      jobs,
+      draft,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+function storedPassword(data: unknown, env: { id: string; url: string }) {
+  const previous = (
+    data as { envs: { id: string; url: string; protectedPassword?: string }[] }
+  ).envs.find((x) => x.id === env.id);
+  return previous && new URL(previous.url).origin === new URL(env.url).origin
+    ? previous.protectedPassword
+    : undefined;
+}
+const config = z.object({
+  envs: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        url: z
+          .string()
+          .url()
+          .regex(/^https?:\/\//),
+        vars: z.string(),
+        email: z.string().max(320).optional(),
+      }),
+    )
+    .min(1),
+
+  cases: z.array(z.any()),
+  flows: z.array(z.any()),
+  suites: z.array(z.any()),
+  settings: z.object({
+    browser: z.enum(["chromium", "webkit", "firefox"]),
+    parallel: z.number().int().min(1).max(4),
+    timeout: z.number().int().min(500).max(60000),
+    retries: z.number().int().min(0).max(3),
+    slow: z.number().min(0).max(2000),
+    width: z.number().min(320).max(2560),
+    height: z.number().min(400).max(1600),
+    retention: z.number().int().min(0).optional(),
+    shot: z.boolean(),
+    visible: z.boolean().optional(),
+    video: z.boolean().optional(),
+    trace: z.boolean().optional(),
+  }),
+});
+export async function POST(r: Request) {
+  if (
+    local(r) &&
+    r.headers.get("x-testora") === "files" &&
+    r.headers.get("content-type")?.startsWith("multipart/form-data")
+  ) {
+    try {
+      return await manage(r);
+    } catch {
+      return err(
+        "No se pudo guardar el cambio. Comprueba el archivo y el almacenamiento.",
+      );
+    }
+  }
+
+  if (
+    !local(r) ||
+    !r.headers.get("content-type")?.startsWith("application/json")
+  )
+    return err("Petición no autorizada");
+  try {
+    const b = await r.json();
+    const id = Number(b.id);
+    if (b.action === "save") {
+      const data = {
+        name: z.string().trim().min(1).max(160).parse(b.name),
+        data: config.parse(b.data),
+      };
+      const linked = [...data.data.cases, ...data.data.flows].flatMap((c) =>
+        c.steps
+          .filter(
+            (s: { action: string; fileId?: string }) =>
+              s.action === "Archivo" && s.fileId,
+          )
+          .map((s: { fileId: string }) => s.fileId),
+      );
+      if (!id && linked.length)
+        return err("El archivo debe pertenecer al proyecto.");
+      if (!id) return Response.json(await db.project.create({ data }));
+      const previous = await db.project.findUniqueOrThrow({ where: { id } });
+      const files = assets(previous.data);
+      if (linked.some((k) => !files.some((f) => f.id === k)))
+        return err("El archivo seleccionado ya no está disponible.");
+      const envs = await Promise.all(
+        data.data.envs.map(async (env) => {
+          const input = b.data.envs.find(
+            (x: { id: string }) => x.id === env.id,
+          );
+          const password = z
+            .string()
+            .max(1024)
+            .optional()
+            .parse(input.password);
+          const protectedPassword = input.removePassword
+            ? undefined
+            : password
+              ? await protectPassword(password)
+              : storedPassword(previous.data, env);
+          return protectedPassword ? { ...env, protectedPassword } : env;
+        }),
+      );
+      data.data.envs = envs;
+      const changed = await db.project.updateMany({
+        where: { id, version: Number(b.version) },
+        data: {
+          ...data,
+          data: { ...data.data, files },
+          version: { increment: 1 },
+        },
+      });
+      if (!changed.count)
+        return err(
+          "El proyecto cambió en otra pestaña. Recarga para ver la última versión.",
+        );
+      if (b.draft)
+        await db.job.deleteMany({
+          where: {
+            id: Number(b.draft),
+            kind: "record",
+            projectId: id,
+            status: "Lista",
+          },
+        });
+    } else if (b.action === "control") {
+      if (b.command === "discard")
+        await db.job.deleteMany({
+          where: {
+            id,
+            kind: "record",
+            status: { in: ["Lista", "Fallida", "Interrumpida"] },
+          },
+        });
+      else {
+        const cmd = z.enum(["pause", "resume", "finish"]).parse(b.command);
+        const next = {
+          pause: "Pausada",
+          resume: "En curso",
+          finish: "Finalizando",
+        }[cmd];
+        await db.job.updateMany({
+          where: {
+            id,
+            kind: "record",
+            status: {
+              in:
+                cmd === "finish"
+                  ? ["En curso", "Pausada"]
+                  : cmd === "pause"
+                    ? ["En curso"]
+                    : ["Pausada"],
+            },
+          },
+          data: { status: next },
+        });
+      }
+    } else if (b.action === "stop") {
+      await db.job.updateMany({
+        where: { id, status: { in: ["Pendiente", "En curso"] } },
+        data: { status: "Detenida" },
+      });
+    } else if (b.action === "run") {
+      const p = await db.project.findUniqueOrThrow({ where: { id } });
+      const d = config.parse(p.data);
+      const env = d.envs.find((e) => e.id === b.env);
+      const kind = z.enum(["cases", "flows", "suites", "record"]).parse(b.kind);
+      let item;
+      if (kind === "record" && env) {
+        if (
+          await db.job.count({
+            where: {
+              kind: "record",
+              OR: [
+                { projectId: id },
+                {
+                  status: {
+                    in: ["Pendiente", "En curso", "Pausada", "Finalizando"],
+                  },
+                },
+              ],
+            },
+          })
+        )
+          return err("Ya hay una grabación. Revísala antes de empezar otra.");
+        const steps = [];
+        if (b.flow) {
+          if (!d.flows.some((f) => f.id === b.flow))
+            return err("Elige un flujo existente.");
+          steps.push({ action: "Flujo", target: b.flow });
+        }
+        if (b.path || !b.flow) {
+          const u = new URL(b.path || "/", env.url);
+          if (u.origin !== new URL(env.url).origin || u.username || u.password)
+            return err("Utiliza una ruta del ambiente seleccionado.");
+          steps.push({
+            action: "Navegar",
+            value: u.pathname + u.search + u.hash,
+          });
+        }
+        item = { name: "Grabación", steps };
+      } else if (kind !== "record") item = d[kind].find((x) => x.id === b.item);
+      if (!env || !item) return err("Revisa el ambiente y el caso");
+      return Response.json(
+        await db.job.create({
+          data: {
+            projectId: id,
+            kind,
+            name: item.name,
+            status: "Pendiente",
+            payload: {
+              ...d,
+              files: assets(p.data),
+              env,
+              item,
+              only: b.only || [],
+            },
+            result: {
+              itemId: b.item || "",
+              envId: env.id,
+              env: env.name,
+              browser: d.settings.browser,
+              steps: [],
+              captured: [],
+            },
+          },
+          select: { id: true },
+        }),
+      );
+    } else return err("Acción inválida");
+    return Response.json({ ok: true });
+  } catch (e) {
+    console.error(e instanceof Error ? e.name : "Error");
+    return err("Revisa los campos, la URL y la conexión a MySQL.");
+  }
+}

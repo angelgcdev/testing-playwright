@@ -1,0 +1,433 @@
+const { readPassword } = require("./lib/credentials.cjs");
+const { PrismaClient } = require("@prisma/client");
+const { chromium, firefox, webkit, expect } = require("@playwright/test");
+const { record } = require("./lib/recorder.cjs");
+const fs = require("node:fs/promises");
+const { randomUUID } = require("node:crypto");
+const db = new PrismaClient();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const bound = (v, min, max) => Math.max(min, Math.min(max, Number(v) || 0));
+async function execute(job) {
+  const { id, kind, payload: d, result } = job;
+  const start = Date.now(),
+    s = d.settings,
+    base = new URL(d.env.url),
+    timeout = bound(s.timeout, 500, 60000);
+  const recording = kind === "record";
+  if (recording) {
+    s.video = false;
+    s.trace = false;
+    s.shot = false;
+    s.retries = 0;
+  }
+  const vars = Object.fromEntries(
+    d.env.vars
+      .split("\n")
+      .filter((l) => l.includes("="))
+      .map((l) => [
+        l.slice(0, l.indexOf("=")).trim(),
+        l.slice(l.indexOf("=") + 1).trim(),
+      ]),
+  );
+  vars.BASE_URL = d.env.url;
+  if (d.env.email) vars.EMAIL = d.env.email;
+  let password;
+  const secrets = [];
+  function resolve(value) {
+    return String(value || "").replace(/{{([\w]+)}}/g, (_, key) => {
+      const v =
+        key === "SECRET_PASSWORD" && password
+          ? password
+          : key.startsWith("SECRET_")
+            ? process.env["TESTORA_" + key]
+            : vars[key];
+      if (typeof v !== "string") throw Error("Variable sin definir: " + key);
+      if (key.startsWith("SECRET_")) secrets.push(v);
+      return v;
+    });
+  }
+  function url(path) {
+    const u = new URL(resolve(path), base);
+    if (u.origin !== base.origin || u.username || u.password)
+      throw Error("Utiliza una ruta del ambiente seleccionado");
+    return u.href;
+  }
+  const file = (ext) => id + "-" + randomUUID() + "." + ext;
+  const message = (e) =>
+    secrets.reduce(
+      (m, v) => m.replaceAll(v, "***"),
+      e.message
+        .split("Call log:")[0]
+        .replace(/\x1b\[[0-9;]*m/g, "")
+        .slice(0, 500),
+    );
+  let browser,
+    stopped = false,
+    failed = false;
+  const update = async (status = "En curso") =>
+    db.job.updateMany({
+      where: {
+        id,
+        status:
+          recording && status !== "En curso"
+            ? { in: ["En curso", "Pausada", "Finalizando"] }
+            : "En curso",
+      },
+      data: {
+        status,
+        result: structuredClone(result),
+        elapsed: Date.now() - start,
+      },
+    });
+  const timer = setInterval(async () => {
+    try {
+      if (
+        (await db.job.findUnique({ where: { id }, select: { status: true } }))
+          ?.status === "Detenida"
+      ) {
+        stopped = true;
+        await browser?.close();
+      }
+    } catch {}
+  }, 500);
+  async function run(item, attempt) {
+    const ctx = await browser.newContext({
+      viewport: {
+        width: bound(s.width, 320, 2560),
+        height: bound(s.height, 400, 1600),
+      },
+      serviceWorkers: "block",
+      recordVideo: s.video ? { dir: "storage" } : undefined,
+    });
+    let page,
+      row,
+      ok = true;
+    try {
+      await ctx.route("**/*", (r) => {
+        const req = r.request();
+        if (
+          req.isNavigationRequest() &&
+          new URL(req.url()).origin !== base.origin
+        )
+          return r.abort();
+        if (
+          new URL(req.url()).port === "3000" &&
+          new URL(req.url()).pathname.startsWith("/api") &&
+          ["localhost", "127.0.0.1"].includes(new URL(req.url()).hostname)
+        )
+          return r.abort();
+        return r.continue();
+      });
+      if (s.trace)
+        await ctx.tracing.start({ screenshots: true, snapshots: true });
+      page = await ctx.newPage();
+      page.setDefaultTimeout(timeout);
+
+      async function steps(list, depth = 0) {
+        if (depth > 5) throw Error("Revisa las referencias entre flujos");
+        for (const step of list) {
+          if (stopped) throw Error("Detenida");
+          if (step.enabled === false) continue;
+          const stepTimeout = step.timeout
+            ? bound(step.timeout, 500, 60000)
+            : timeout;
+          page.setDefaultTimeout(stepTimeout);
+          const check = expect.configure({ timeout: stepTimeout });
+          const a = step.action,
+            e = step.locator;
+          const t = Date.now();
+          row = {
+            caseId: item.id || "",
+            name: item.name,
+            attempt,
+            action: a,
+            target: e?.name || "",
+            status: "En curso",
+          };
+          result.steps.push(row);
+          await update();
+          if (
+            String(step.value).includes("{{SECRET_PASSWORD}}") &&
+            (a !== "Escribir" || new URL(page.url()).origin !== base.origin)
+          )
+            throw Error(
+              "La contraseña se usa al escribir en el sitio del ambiente.",
+            );
+          const v = resolve(step.value);
+          const l = () => page.locator("css=" + e.value);
+          switch (a) {
+            case "Flujo": {
+              const f = d.flows.find((x) => x.id === step.target);
+              if (!f) throw Error("Flujo inexistente");
+              row.target = f.name;
+              row.status = "Incluido";
+              await steps(f.steps, depth + 1);
+              continue;
+            }
+            case "Navegar":
+              await page.goto(url(v), { waitUntil: "domcontentloaded" });
+              break;
+            case "Clic":
+              await l().click();
+              break;
+            case "Doble clic":
+              await l().dblclick();
+              break;
+            case "Escribir":
+              if (String(step.value).includes("{{SECRET_PASSWORD}}")) {
+                const input = l().and(page.locator('input[type="password"]'));
+                await input.fill(v);
+              } else await l().fill(v);
+              break;
+            case "Limpiar":
+              await l().clear();
+              break;
+            case "Seleccionar":
+              await l().selectOption(v);
+              break;
+            case "Marcar":
+              await l().check();
+              break;
+            case "Desmarcar":
+              await l().uncheck();
+              break;
+            case "Pasar cursor":
+              await l().hover();
+              break;
+            case "Tecla":
+              await l().press(v);
+              break;
+            case "Desplazar":
+              await l().scrollIntoViewIfNeeded();
+              break;
+            case "Archivo":
+              if (step.fileId) {
+                const file = d.files?.find((f) => f.id === step.fileId);
+                if (!file || !/^[a-f0-9-]{36}$/.test(file.key))
+                  throw Error("Archivo de prueba no disponible");
+                row.target += " · " + file.name;
+                const buffer = await fs.readFile(
+                  "storage/uploads/" + job.projectId + "/" + file.key,
+                );
+                await l().setInputFiles({
+                  name: file.originalName,
+                  mimeType: file.mimeType,
+                  buffer,
+                });
+                break;
+              }
+              throw Error("Selecciona un archivo de prueba");
+            case "Visible":
+              await check(l()).toBeVisible();
+              break;
+            case "Oculto":
+              await check(l()).toBeHidden();
+              break;
+            case "Texto exacto":
+              await check(l()).toHaveText(v);
+              break;
+            case "Contiene":
+              await check(l()).toContainText(v);
+              break;
+            case "Valor":
+              await check(l()).toHaveValue(v);
+              break;
+            case "Habilitado":
+              await check(l()).toBeEnabled();
+              break;
+            case "Deshabilitado":
+              await check(l()).toBeDisabled();
+              break;
+            case "Marcado":
+              await check(l()).toBeChecked();
+              break;
+            case "Cantidad":
+              await check(l()).toHaveCount(Number(v));
+              break;
+            case "URL":
+              await check(page).toHaveURL(url(v));
+              break;
+            case "Título":
+              await check(page).toHaveTitle(v);
+              break;
+            case "Captura":
+              row.shot = file("png");
+              await page.screenshot({ path: "storage/" + row.shot });
+              break;
+            default:
+              throw Error("Acción desconocida");
+          }
+          row.ms = Date.now() - t;
+          row.status = "Exitosa";
+        }
+      }
+      await steps(item.steps);
+      if (recording) {
+        result.captured = structuredClone(item.steps);
+        result.ready = true;
+        await update();
+        await record(page, {
+          origin: base.origin,
+          env: d.env,
+          files: d.files,
+          steps: result.captured,
+          control: async (changed) => {
+            if (changed) await update();
+            const jobState = await db.job.findUnique({
+              where: { id },
+              select: { status: true },
+            });
+            return jobState?.status === "Pausada"
+              ? "pause"
+              : jobState?.status === "En curso"
+                ? "play"
+                : "stop";
+          },
+        });
+      }
+    } catch (e) {
+      ok = false;
+      if (recording) result.error = message(e);
+      if (row) {
+        row.status = "Fallida";
+        row.error = message(e);
+      } else throw e;
+    } finally {
+      try {
+        if (row && page && !page.isClosed() && !stopped) {
+          if (s.shot && !row.shot) {
+            const shot = file("png");
+            await page.screenshot({ path: "storage/" + shot, timeout: 3000 });
+            row.shot = shot;
+          }
+          if (s.trace) {
+            const trace = file("zip");
+            await ctx.tracing.stop({ path: "storage/" + trace });
+            row.trace = trace;
+          }
+        }
+      } finally {
+        await ctx.close().catch(() => {});
+      }
+      if (row && s.video && !stopped && page?.video()) {
+        const video = file("webm");
+        await fs.rename(await page.video().path(), "storage/" + video);
+        row.video = video;
+      }
+    }
+    return ok;
+  }
+  try {
+    if (
+      JSON.stringify([d.item, d.flows, d.cases]).includes("{{SECRET_PASSWORD}}")
+    ) {
+      const p = await db.project.findUniqueOrThrow({
+        where: { id: job.projectId },
+      });
+      const current = p.data.envs.find((e) => e.id === d.env.id);
+      if (!current || new URL(current.url).origin !== base.origin)
+        throw Error("El ambiente ha cambiado. Vuelve a ejecutar la prueba.");
+      if (current.protectedPassword)
+        password = await readPassword(current.protectedPassword);
+      s.trace = false;
+    }
+    browser = await { chromium, firefox, webkit }[s.browser].launch({
+      headless: !recording && !s.visible,
+      slowMo: bound(s.slow, 0, 2000),
+    });
+    const queue =
+      kind === "suites"
+        ? d.item.items
+            .filter((k) => !d.only.length || d.only.includes(k))
+            .map((k) => d.cases.find((c) => c.id === k))
+        : [d.item];
+    if (!queue.length) throw Error("Suite vacía");
+    await Promise.all(
+      Array.from({ length: bound(s.parallel, 1, 4) }, async () => {
+        while (queue.length && !stopped) {
+          const item = queue.shift();
+          if (!item?.steps.some((x) => x.enabled !== false))
+            throw Error("Caso vacío o eliminado");
+          for (let n = 0; n <= bound(s.retries, 0, 3) && !stopped; n++) {
+            if (await run(item, n + 1)) break;
+            if (n + 1 > bound(s.retries, 0, 3)) failed = true;
+          }
+        }
+      }),
+    );
+  } catch (e) {
+    failed = true;
+    result.error = message(e);
+  } finally {
+    clearInterval(timer);
+    await browser?.close().catch(() => {});
+    await update(failed ? "Fallida" : recording ? "Lista" : "Exitosa");
+  }
+}
+async function expire() {
+  for (const p of await db.project.findMany()) {
+    const days = p.data.settings.retention;
+    if (!days || days < 1) continue;
+    const old = await db.job.findMany({
+      where: {
+        projectId: p.id,
+        kind: { not: "record" },
+        created: { lt: new Date(Date.now() - days * 86400000) },
+        status: { notIn: ["Pendiente", "En curso"] },
+      },
+      select: { id: true, result: true },
+    });
+    for (const { id, result } of old) {
+      if (result.expired) continue;
+      for (const row of result.steps)
+        for (const key of ["shot", "trace", "video"]) {
+          const file = row[key];
+          if (
+            file &&
+            /^\d+-[\da-f-]+\.(png|zip|webm)$/.test(file) &&
+            file.startsWith(id + "-")
+          ) {
+            await fs.rm("storage/" + file, { force: true });
+            delete row[key];
+          }
+        }
+      result.expired = true;
+      await db.job.update({ where: { id }, data: { result } });
+    }
+  }
+}
+async function main() {
+  await fs.mkdir("storage", { recursive: true });
+  await db.job.updateMany({
+    where: { status: { in: ["En curso", "Pausada", "Finalizando"] } },
+    data: { status: "Interrumpida" },
+  });
+  let nextCleanup = 0;
+  for (;;) {
+    if (Date.now() > nextCleanup) {
+      nextCleanup = Date.now() + 3600000;
+      await expire().catch((e) => console.error(e.message));
+    }
+    try {
+      const job = await db.job.findFirst({
+        where: { status: "Pendiente" },
+        orderBy: { id: "asc" },
+      });
+      if (
+        job &&
+        (
+          await db.job.updateMany({
+            where: { id: job.id, status: "Pendiente" },
+            data: { status: "En curso" },
+          })
+        ).count
+      )
+        await execute(job);
+      else await sleep(600);
+    } catch (e) {
+      console.error(e.message);
+      await sleep(2500);
+    }
+  }
+}
+main();
