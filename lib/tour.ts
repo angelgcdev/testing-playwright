@@ -7,7 +7,7 @@ export function hasSeenTour() {
   return localStorage.getItem(TOUR_STORAGE_KEY) === "1";
 }
 
-export function markTourSeen() {
+function markTourSeen() {
   if (typeof window === "undefined") return;
   localStorage.setItem(TOUR_STORAGE_KEY, "1");
 }

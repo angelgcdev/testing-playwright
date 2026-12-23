@@ -125,7 +125,7 @@ async function execute(job, store = db, batch) {
   function resolve(value) {
     return String(value || "").replace(/{{([\w]+)}}/g, (_, key) => {
       const v =
-        key === "SECRET_PASSWORD" && password
+        key === "SECRET_PASSWORD"
           ? password
           : key.startsWith("SECRET_")
             ? process.env["TESTORA_" + key]
@@ -563,13 +563,7 @@ async function execute(job, store = db, batch) {
         ? await batch.viewer()
         : await chromium.launch({ headless: false });
     }
-    const queue =
-      kind === "suites"
-        ? d.item.items
-            .filter((k) => !d.only.length || d.only.includes(k))
-            .map((k) => d.cases.find((c) => c.id === k))
-        : [d.item];
-    if (!queue.length) throw Error("Suite vacía");
+    const queue = [d.item];
     const slots = concurrency(s, queue.length);
     await Promise.all(
       Array.from({ length: slots }, async (_, index) => {

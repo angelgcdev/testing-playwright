@@ -94,8 +94,6 @@ const empty = {
   envs: [],
   cases: [],
   flows: [],
-
-  suites: [],
   settings: {
     browser: "chromium",
     slow: 0,
@@ -342,7 +340,7 @@ export default function Page() {
     await persist(patch, draftId, name);
     M("");
   }
-  function commit(play = false) {
+  function commit() {
     task(async () => {
       if (modal === "projects") {
         const r = await request({
@@ -408,7 +406,6 @@ export default function Page() {
         clearReview(draftId);
         go(modal);
       }
-      if (play) await launch(modal, { id: savedId });
     });
   }
   function deleteProject() {
@@ -453,15 +450,7 @@ export default function Page() {
             : "¿Eliminar " + entries[0].name + "?",
         )
       ) {
-        const patch: Row = { [tab]: rows.filter((r) => !ids.has(r.id)) };
-        if (tab === "cases") {
-          // Keep archived groups, removing only links to deleted tests.
-          patch.suites = d.suites.map((suite: Row) => ({
-            ...suite,
-            items: suite.items.filter((id: string) => !ids.has(id)),
-          }));
-        }
-        await save(patch);
+        await save({ [tab]: rows.filter((r) => !ids.has(r.id)) });
       }
     });
   }
@@ -639,10 +628,7 @@ export default function Page() {
       className="form"
       onSubmit={(e) => {
         e.preventDefault();
-        commit(
-          (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
-            "play",
-        );
+        commit();
       }}
     >
       {v.draftId && (
@@ -1009,13 +995,9 @@ export default function Page() {
                           "En curso",
                           "Detenida",
                           "Interrumpida",
-                        ]
-                          .filter(
-                            (x) => tab === "jobs" || !active({ status: x }),
-                          )
-                          .map((x) => (
-                            <option key={x}>{x}</option>
-                          ))}
+                        ].map((x) => (
+                          <option key={x}>{x}</option>
+                        ))}
                       </select>
                       {tool(RefreshCw, "Actualizar", () =>
                         task(() => refresh()),

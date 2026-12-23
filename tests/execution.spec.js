@@ -343,7 +343,6 @@ test("Ajustes del proyecto y ejecución de selecciones", async ({ page }) => {
           steps: [{ action: "Navegar", value: "/" }],
         })),
         flows: [],
-        suites: [{ id: "legacy", name: "Regresión", items: ["A", "C"] }],
         settings: {
           browser: "chromium",
           width: 1280,
@@ -509,9 +508,8 @@ test("Ajustes del proyecto y ejecución de selecciones", async ({ page }) => {
     const saved = await db.project.findUniqueOrThrow({
       where: { id: project.id },
     });
-    expect(saved.data.suites).toEqual([
-      { id: "legacy", name: "Regresión", items: ["C"] },
-    ]);
+    expect(saved.data.cases.map((c) => c.id)).toEqual(["C"]);
+    expect(saved.data.suites).toBeUndefined();
   } finally {
     server.close();
     await db.job.deleteMany({ where });
@@ -648,7 +646,6 @@ test("Mis pruebas conserva el seguimiento y reintenta solo las fallidas", async 
             steps: [{ action: "Navegar", value: "/" }],
           },
         ],
-        suites: [],
         settings: {
           browser: "chromium",
           width: 1280,

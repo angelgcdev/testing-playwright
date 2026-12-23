@@ -72,7 +72,6 @@ function envCredStatus(env: Row) {
 export function ProjectSwitcher({
   projects,
   project,
-  compact,
   disabled,
   onSelect,
   onNew,
@@ -81,7 +80,6 @@ export function ProjectSwitcher({
 }: {
   projects: Row[];
   project: Row;
-  compact: boolean;
   disabled: boolean;
   onSelect: (id: number) => void;
   onNew: () => void;

@@ -221,7 +221,6 @@ export function Navigation({
             <ProjectSwitcher
               projects={projects}
               project={project}
-              compact={false}
               disabled={recording}
               onSelect={(id) => choose(id)}
               onNew={onNewProject}

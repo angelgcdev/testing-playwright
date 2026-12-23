@@ -155,7 +155,6 @@ const config = z.object({
 
   cases: z.array(z.any()),
   flows: z.array(z.any()),
-  suites: z.array(z.any()),
   settings: z.object({
     browser: z.enum(["chromium", "webkit", "firefox"]),
     parallel: z.union([z.literal("auto"), z.number().int().min(1).max(32)]),
@@ -431,7 +430,7 @@ export async function POST(r: Request) {
       const p = await db.project.findUniqueOrThrow({ where: { id } });
       const d = config.parse(p.data);
       const env = d.envs.find((e) => e.id === b.env);
-      const kind = z.enum(["cases", "flows", "suites", "record"]).parse(b.kind);
+      const kind = z.enum(["cases", "flows", "record"]).parse(b.kind);
       let item;
       let selection: string[] | undefined;
       let resume:
@@ -526,8 +525,7 @@ export async function POST(r: Request) {
               step.value?.includes("{{SECRET_PASSWORD}}"),
           ),
         ) &&
-        !storedPassword(p.data, env) &&
-        !process.env.TESTORA_SECRET_PASSWORD
+        !storedPassword(p.data, env)
       ) {
         const missingEmail = !(
           env.email?.trim() || env.vars.match(/^EMAIL=.+/m)
@@ -547,7 +545,7 @@ export async function POST(r: Request) {
       const automatic = d.settings.parallel === "auto";
       const parallel = concurrency(
         d.settings,
-        selection ? items.length : kind === "suites" ? item.items.length : 1,
+        selection ? items.length : 1,
       );
       // Count executable actions from the same snapshot the worker receives.
       const flowSizes = new Map<string, number>();
@@ -578,7 +576,6 @@ export async function POST(r: Request) {
           files,
           env,
           item: entry,
-          only: b.only || [],
         },
         result: {
           ...(batchId ? { batchId } : {}),

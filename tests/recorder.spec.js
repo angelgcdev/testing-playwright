@@ -102,7 +102,6 @@ test("Pide la contraseña que falta antes de ejecutar", async ({ page }) => {
           },
         ],
         flows: [],
-        suites: [],
         settings: {
           browser: "chromium",
           width: 1200,
@@ -240,7 +239,6 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
       envs: [{ ...env, protectedPassword: loginPassword }],
       cases: [],
       flows: [],
-      suites: [],
       files: [],
       settings: {
         browser: "chromium",
@@ -330,7 +328,8 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     });
     await click("Cerrar");
     await ui.getByRole("button", { name: /^Alta de producto/ }).click();
-    await click("Guardar y ejecutar");
+    await click("Guardar");
+    await ui.getByTitle("Ejecutar", { exact: true }).first().click();
     await ui.locator(".testRow .mark").first().click();
     await expect(ui.locator("dialog .badge").first()).toHaveText("Exitosa", {
       timeout: 15000,
@@ -439,10 +438,14 @@ test("Crear proyecto con credenciales y gestionar entornos independientes", asyn
     await dialog.getByLabel("URL base").fill("https://dev.example.org");
     await button("Guardar").click();
     await button("Usar").click();
-    const picker = page.getByRole("combobox", { name: "Entorno activo" });
-    await expect(picker.locator("option:checked")).toHaveText("Desarrollo");
     await button("Mis pruebas").click();
-    await picker.selectOption({ label: "Gestionar entornos" });
+    const picker = page.getByRole("button", { name: /^Entorno activo:/ });
+    await expect(picker).toHaveAttribute(
+      "aria-label",
+      "Entorno activo: Desarrollo",
+    );
+    await picker.click();
+    await page.getByRole("button", { name: "Gestionar entornos" }).click();
     await expect(button("Nuevo entorno")).toBeVisible();
     await expect(button("Ver pruebas")).toBeVisible();
     await expect(
@@ -584,7 +587,6 @@ test("Datos aleatorios · generar al ejecutar y reutilizar el correo", async ({
           envs: [{ id: "local", name: "Local", url: origin, vars: "" }],
           cases: [{ id: "test", name: "Cliente", steps }],
           flows: [],
-          suites: [],
           settings: {
             browser: "chromium",
             width: 1200,
@@ -704,7 +706,6 @@ test("Interruptor de datos · producto, precio y descripción sin modificar el a
         ],
         cases: [{ id: "test", name: "Crear un producto", steps }],
         flows: [],
-        suites: [],
         settings: {
           browser: "chromium",
           width: 1200,

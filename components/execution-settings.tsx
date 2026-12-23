@@ -2,7 +2,7 @@ import type { Row } from "./dashboard";
 import { ChevronDown, RotateCcw } from "lucide-react";
 import { Button } from "./ui/button";
 
-export const DEFAULT_EXECUTION_OPTIONS = {
+const DEFAULT_EXECUTION_OPTIONS = {
   timeout: 5000,
   slow: 0,
   navigationTimeout: 30000,

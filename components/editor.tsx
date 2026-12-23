@@ -108,16 +108,6 @@ export function Fields({
       </select>
     </label>
   );
-  const check = (k: string, label: string) => (
-    <label key={k} className="inline">
-      <input
-        type="checkbox"
-        checked={!!v[k]}
-        onChange={(e) => change(k, e.target.checked)}
-      />
-      {label}
-    </label>
-  );
   const steps: Row[] = v.steps || [];
   const list = useRef<HTMLDivElement>(null);
   const move = (i: number, j: number) => {
@@ -473,11 +463,7 @@ export function Fields({
                         value={s.target}
                         onChange={(e) => update({ target: e.target.value })}
                       >
-                        <option value="">
-                          {s.action === "Flujo"
-                            ? "Elegir flujo"
-                            : "Elegir elemento"}
-                        </option>
+                        <option value="">Elegir flujo</option>
                         {opts.map((x: Row) => (
                           <option key={x.id} value={x.id}>
                             {x.name} {x.path}

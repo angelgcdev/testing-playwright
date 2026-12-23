@@ -75,8 +75,6 @@ select:focus-visible {
   border-color: #bc344b;
 }
 .outlineBtn,
-.period,
-.picker,
 input:not([type="checkbox"]),
 textarea,
 select {
@@ -105,8 +103,6 @@ select {
 .heading,
 header,
 .sectionline,
-.period,
-.picker,
 .entry,
 .rowname,
 .search,
@@ -155,38 +151,6 @@ header {
   height: 34px;
   width: 34px;
   color: var(--muted);
-}
-.picker svg:last-child {
-  width: 14px;
-}
-.picker,
-.period {
-  padding: 0 12px;
-  position: relative;
-  gap: 8px;
-  box-shadow: 0 1px 2px #27355105;
-}
-.picker svg,
-.period svg {
-  color: var(--muted);
-  width: 16px;
-}
-.picker select,
-.period select {
-  border: 0;
-  padding: 0;
-  font-weight: 520;
-  max-width: 185px;
-  min-height: 35px;
-}
-.picker select {
-  appearance: none;
-  padding-right: 22px;
-}
-.picker svg:last-child {
-  position: absolute;
-  right: 10px;
-  pointer-events: none;
 }
 .push {
   flex: 1;
@@ -337,8 +301,7 @@ tbody tr:hover,
   background: currentColor;
 }
 .Exitosa,
-.Guardado,
-.Activo {
+.Guardado {
   background: #dcf8ed;
   color: #087351;
 }
@@ -498,21 +461,11 @@ section + section.flush {
   .tile svg {
     width: 16px;
   }
-  .picker select {
-    max-width: 148px;
-  }
-  .card:not(.metric, .flush) {
+  .card:not(.flush) {
     padding: 16px;
   }
   .sectionline h2 {
     font-size: 14px;
-  }
-  .period {
-    padding: 0 6px;
-  }
-  .period select {
-    font-size: 12px;
-    max-width: 120px;
   }
   header {
     gap: 7px;
@@ -667,9 +620,6 @@ header {
   top: 0;
   z-index: 3;
 }
-.environment svg:first-child {
-  color: var(--purple);
-}
 .card {
   box-shadow: 0 2px 5px #20255706;
 }
@@ -752,21 +702,14 @@ button:disabled {
 .danger:hover {
   background: #a3263d;
 }
-.dark .Exitosa,
-.dark .Activo,
-.dark .m1 .tile {
+.dark .Exitosa {
   background: #143d38;
   color: #75e6bd;
 }
 .dark .Fallida,
-.dark .error,
-.dark .m2 .tile {
+.dark .error {
   background: #492333;
   color: #ffaabd;
-}
-.dark .m3 .tile {
-  background: #22365d;
-  color: #93bfff;
 }
 @media (max-width: 900px) {
   .step {
@@ -788,22 +731,6 @@ button:disabled {
   header {
     gap: 5px;
     padding: 0 8px;
-  }
-  .picker {
-    min-width: 0;
-    padding: 0 6px;
-    gap: 5px;
-  }
-  .picker select {
-    max-width: 100%;
-    width: 100%;
-    padding-right: 16px;
-  }
-  .picker svg:last-child {
-    right: 4px;
-  }
-  .picker svg:first-child {
-    display: none;
   }
   .tools button {
     min-height: 40px;
@@ -862,7 +789,6 @@ header {
   width: 30px;
   height: 30px;
 }
-.configTabs,
 .testRow,
 .draftLink,
 .hint,
@@ -890,12 +816,6 @@ main {
 .card {
   box-shadow: none;
 }
-.configTabs {
-  gap: 8px;
-  flex-wrap: wrap;
-  margin: 0 0 32px;
-}
-.configTabs button,
 .back,
 .draftLink {
   font-size: 13px;
@@ -907,15 +827,13 @@ main {
   border-radius: 7px;
   font-weight: 500;
 }
-.configTabs button[aria-pressed="true"],
 .draftLink,
 .hint {
   background: var(--wash);
   color: var(--purple);
 }
-.configTabs button:hover,
 .popup button:hover,
-.testRow:not(.labels):hover {
+.testRow:hover {
   background: var(--track);
 }
 .testRow {
@@ -923,15 +841,6 @@ main {
   border-bottom: 1px solid var(--line);
   min-height: 76px;
   gap: 20px;
-}
-.labels {
-  background: var(--track);
-  border-radius: 9px 9px 0 0;
-  color: var(--muted);
-  font-weight: 550;
-  font-size: 12px;
-  min-height: 46px;
-  padding-block: 8px;
 }
 .testName {
   text-align: left;
@@ -1112,9 +1021,6 @@ main:has(.setup) .back {
   .brand {
     padding: 0;
   }
-  .picker select {
-    max-width: 125px;
-  }
 }
 @media (max-width: 800px) {
   header {
@@ -1122,17 +1028,6 @@ main:has(.setup) .back {
     height: auto;
     padding-top: 12px;
     gap: 6px;
-  }
-  header .picker {
-    min-width: 0;
-    max-width: 25%;
-    padding: 0 5px;
-  }
-  header .picker svg:first-child {
-    display: none;
-  }
-  header .picker select {
-    width: 100%;
   }
   .brand {
     font-size: 0;
@@ -1148,12 +1043,9 @@ main:has(.setup) .back {
   .heading h1 {
     font-size: 24px;
   }
-  .configTabs {
-    gap: 2px;
-  }
 }
 @media (max-width: 600px) {
-  .testRow:not(.labels) {
+  .testRow {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 6px 10px;
@@ -1167,13 +1059,6 @@ main:has(.setup) .back {
     grid-row: 1/3;
     width: auto;
     gap: 2px;
-  }
-  .labels .ops {
-    display: none;
-  }
-  .labels {
-    padding-inline: 6px;
-    flex-wrap: wrap;
   }
   .ops > button[title] {
     padding: 5px 8px;
@@ -1216,14 +1101,6 @@ header {
   height: 66px;
   flex-wrap: nowrap;
   padding-top: 0;
-}
-header .picker {
-  border: 0;
-  box-shadow: none;
-}
-header .environment {
-  border-left: 1px solid var(--line);
-  border-radius: 0;
 }
 header .tools button {
   position: relative;
@@ -1402,7 +1279,7 @@ main:has(.stepStream) {
   padding: 12px 16px;
 }
 @media (max-width: 600px) {
-  .testRow:not(.labels) {
+  .testRow {
     display: flex;
     gap: 9px;
   }
@@ -1521,20 +1398,6 @@ main:has(.stepStream) {
   font-size: 21px;
   height: auto;
 }
-.sideNav .projectPicker {
-  margin: 10px 0 4px;
-  padding: 2px 10px;
-  gap: 9px;
-}
-.projectPicker select {
-  width: 100%;
-  text-overflow: ellipsis;
-}
-.sideNav .projectPicker svg:first-child,
-.appBar .environment svg:first-child {
-  display: block;
-  color: var(--purple);
-}
 .navGroup {
   margin: 24px 0 4px;
 }
@@ -1604,25 +1467,14 @@ main:has(.stepStream) {
   padding-inline: 10px;
 }
 .compact .sideLogo,
-.compact .navItem,
-.compact .projectPicker {
+.compact .navItem {
   justify-content: center;
   padding-inline: 0;
 }
 .compact span,
 .compact small,
-.compact .navCaption,
-.compact .projectPicker svg:last-child {
+.compact .navCaption {
   display: none;
-}
-.compact .projectPicker select {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  height: 100%;
-}
-.compact .projectPicker:focus-within {
-  outline: 2px solid var(--purple);
 }
 .compact .navGroup {
   border-top: 1px solid var(--line);
@@ -1659,12 +1511,6 @@ main:has(.stepStream) {
 }
 .crumb svg {
   width: 14px;
-}
-.appBar .environment {
-  max-width: 36%;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 0 10px;
 }
 .appBar select {
   text-overflow: ellipsis;
@@ -1709,9 +1555,6 @@ dialog.sideDrawer {
   }
   .crumb strong {
     flex-shrink: 1;
-  }
-  .appBar .environment {
-    max-width: 41%;
   }
   .navItem {
     height: 44px;
@@ -1832,10 +1675,6 @@ dialog.envDrawer {
 }
 .accountFields > label {
   margin-block: 12px;
-}
-.appBar .environment select {
-  max-width: 145px;
-  width: 100%;
 }
 @media (max-width: 600px) {
   .projectPanel .actions {
@@ -2375,17 +2214,9 @@ dialog.envDrawer {
   color: var(--ink);
   box-shadow: 0 14px 36px #1520482b;
 }
-.popoverBelowLeft {
-  top: calc(100% + 6px);
-  left: 0;
-}
 .popoverBelowRight {
   top: calc(100% + 6px);
   right: 0;
-}
-.popoverRight {
-  top: 0;
-  left: calc(100% + 10px);
 }
 .switcherHeader {
   padding: 6px 8px 4px;

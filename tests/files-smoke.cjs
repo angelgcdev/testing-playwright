@@ -30,7 +30,6 @@ const server = require("http").createServer((req, res) => {
       height: 800,
     },
     flows: [],
-    suites: [],
     cases: [
       {
         name: "Verificar archivo",
