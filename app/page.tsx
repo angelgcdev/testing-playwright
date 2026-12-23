@@ -1002,6 +1002,7 @@ export default function Page() {
                   key={p.id}
                   d={d}
                   env={env}
+                  onSelectEnv={(id) => E(id)}
                   flowMode={origin === "flows"}
                   draft={draft}
                   busy={busy}

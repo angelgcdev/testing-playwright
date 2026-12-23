@@ -10,6 +10,14 @@ import {
 import { Button } from "./ui/button";
 import type { Row } from "./dashboard";
 
+function safeOrigin(value: string) {
+  try {
+    return new URL(value).origin;
+  } catch {
+    return "";
+  }
+}
+
 function startUrlError(value: string, env: Row) {
   if (!/^https?:\/\/[^/\\\s]/i.test(value) || !URL.canParse(value))
     return "Pega la URL completa, incluido http:// o https://.";
@@ -29,6 +37,7 @@ type Props = {
   busy: boolean;
   send: (body: Row) => void;
   review: (kind: string, steps: Row[]) => void;
+  onSelectEnv?: (id: string) => void;
 };
 export function Recorder({
   env,
@@ -38,18 +47,29 @@ export function Recorder({
   busy,
   send,
   review,
+  onSelectEnv,
 }: Props) {
   const [name, setName] = useState(""),
     [flow, F] = useState(""),
     [customUrl, setCustomUrl] = useState<{ envId: string; value: string }>();
   const touched = !!customUrl && customUrl.envId === env.id;
   const path = touched ? customUrl.value : "";
-  const urlError = path.trim()
-    ? startUrlError(path.trim(), env)
+  const baseUrl = safeOrigin(env.url) || env.url;
+  const trimmedPath = path.trim();
+  const pathOrigin = safeOrigin(trimmedPath);
+  const urlError = trimmedPath
+    ? startUrlError(trimmedPath, env)
     : flow
       ? ""
       : "Introduce la URL de inicio.";
   const visibleError = touched ? urlError : "";
+  const originMismatch = !!pathOrigin && pathOrigin !== baseUrl;
+  const matchedEnv = originMismatch
+    ? (d.envs || []).find(
+        (item: Row) => item.id !== env.id && safeOrigin(item.url) === pathOrigin,
+      )
+    : undefined;
+  const urlMatchesEnv = !!trimmedPath && !urlError;
   const result = draft?.result;
   const steps: Row[] = result?.captured || [];
   const status = draft?.status;
@@ -114,7 +134,14 @@ export function Recorder({
             />
           </label>
           <div className="startUrl">
-            <label htmlFor="start-url">URL de inicio</label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="start-url" className="m-0">
+                URL de inicio
+              </label>
+              <span className="text-xs text-[var(--muted)]">
+                Entorno: <strong className="text-[var(--ink)]">{env.name}</strong>
+              </span>
+            </div>
             <input
               id="start-url"
               type="url"
@@ -131,13 +158,51 @@ export function Recorder({
               }}
               placeholder={`Ej. ${new URL("/login", env.url).href}`}
             />
-            <span id="start-url-help">
-              Pega la URL completa de la página.
-              {flow && " Déjala vacía para continuar donde termine el flujo."}
-            </span>
-            <span id="start-url-error" role="alert">
-              {visibleError}
-            </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span id="start-url-help">
+                {urlMatchesEnv ? (
+                  <span className="text-[var(--green)] font-medium">
+                    Coincide con {env.name}.
+                  </span>
+                ) : (
+                  <>
+                    Pega la URL completa de la página.
+                    {flow &&
+                      " Déjala vacía para continuar donde termine el flujo."}
+                  </>
+                )}
+              </span>
+              {(!trimmedPath || originMismatch) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCustomUrl({ envId: env.id, value: baseUrl })
+                  }
+                  className="text-xs font-medium text-[var(--purple)] hover:underline"
+                >
+                  Usar {baseUrl}
+                </button>
+              )}
+            </div>
+            {visibleError && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span id="start-url-error" role="alert">
+                  {visibleError}
+                </span>
+                {matchedEnv && onSelectEnv && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectEnv(matchedEnv.id);
+                      setCustomUrl({ envId: matchedEnv.id, value: trimmedPath });
+                    }}
+                    className="rounded-md border border-[var(--line)] bg-[var(--card)] px-2 py-1 text-xs font-medium text-[var(--ink)] hover:bg-[var(--track)]"
+                  >
+                    Cambiar a {matchedEnv.name}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           {!!d.flows.length && (
             <details>
