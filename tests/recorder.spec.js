@@ -548,7 +548,7 @@ test("Datos aleatorios · generar al ejecutar y reutilizar el correo", async ({
     );
     await mode.click();
     for (const i of [2, 3]) {
-      await panel(i).locator("summary").first().click();
+      if (i === 3) await panel(i).locator("summary").first().click();
       await expect(panel(i).locator(".step select, .step details")).toHaveCount(
         0,
       );
@@ -699,7 +699,7 @@ test("Interruptor de datos · producto, precio y descripción sin modificar el a
     await expect(price).toHaveValue("25");
     await price.fill("10");
     await panel(5).locator("summary").first().press("Enter");
-    await expect(page.locator(".stepPanel[open]")).toHaveCount(0);
+    await expect(price).toBeHidden();
     await expect(page.getByRole("status")).toHaveText("2 campos generados");
     await page.setViewportSize({ width: 375, height: 740 });
     expect(
@@ -709,9 +709,16 @@ test("Interruptor de datos · producto, precio y descripción sin modificar el a
     await expect(
       panel(4).getByRole("radio", { name: "Generado" }),
     ).not.toBeChecked();
-    await expect(page.locator(".stepPanel > summary").nth(3)).toContainText(
+    await expect(panel(4).locator(".stepLabel")).toHaveText(
+      "Nombre del producto *",
+    );
+    const product = panel(4).getByLabel("Valor", { exact: true });
+    await expect(product).toBeVisible();
+    await expect(product).toHaveValue("producto de prueba");
+    await expect(panel(4).locator("summary")).not.toContainText(
       "producto de prueba",
     );
+    await expect(panel(9).locator(".validationIcon")).toHaveCount(1);
     await page.getByRole("button", { name: "Guardar", exact: true }).click();
     await expect(page.locator(".testName")).toBeVisible();
     const saved = await db.project.findUniqueOrThrow({

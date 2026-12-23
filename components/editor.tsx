@@ -5,10 +5,29 @@ import {
   StepSummary,
   RandomSwitch,
 } from "./step-value";
-import { canReuse } from "@/lib/value-sources.cjs";
+import { canReuse, protectedValue } from "@/lib/value-sources.cjs";
 import type { ShowFiles } from "./files";
 import { useState, useRef } from "react";
-import { GripVertical, Plus } from "lucide-react";
+import {
+  GripVertical,
+  Plus,
+  Globe,
+  Workflow,
+  MousePointerClick,
+  Pencil,
+  Paperclip,
+  CircleCheck,
+  LockKeyhole,
+  Eraser,
+  ListFilter,
+  SquareCheck,
+  Square,
+  MousePointer,
+  Keyboard,
+  ArrowDownToLine,
+  Camera,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "./ui/button";
 import type { Row } from "./dashboard";
 // Local to the editor. JSON serialization drops this marker when saving.
@@ -42,6 +61,22 @@ export const actions = [
   "Título",
   "Cantidad",
 ];
+const stepIcons: Record<string, LucideIcon> = {
+  Navegar: Globe,
+  Flujo: Workflow,
+  Clic: MousePointerClick,
+  "Doble clic": MousePointerClick,
+  Escribir: Pencil,
+  Limpiar: Eraser,
+  Seleccionar: ListFilter,
+  Marcar: SquareCheck,
+  Desmarcar: Square,
+  "Pasar cursor": MousePointer,
+  Tecla: Keyboard,
+  Archivo: Paperclip,
+  Desplazar: ArrowDownToLine,
+  Captura: Camera,
+};
 export function Fields({
   showFiles,
   kind,
@@ -311,6 +346,11 @@ export function Fields({
                 "Título",
                 "Cantidad",
               ].includes(s.action);
+              const writing = s.action === "Escribir";
+              const Icon =
+                writing && protectedValue(s)
+                  ? LockKeyhole
+                  : (stepIcons[s.action] ?? CircleCheck);
               const hasValue =
                 (val && (!canReuse(s.action) || hasEditableValue(s))) ||
                 s.action === "Flujo";
@@ -319,6 +359,7 @@ export function Fields({
                 <details
                   key={i}
                   className="stepPanel"
+                  open={writing && hasEditableValue(s) && s.enabled !== false}
                   onInvalidCapture={(e) => {
                     e.currentTarget.open = true;
                   }}
@@ -360,6 +401,16 @@ export function Fields({
                       <GripVertical />
                       {i + 1}
                     </span>
+                    <Icon
+                      aria-hidden="true"
+                      className={
+                        Icon === CircleCheck
+                          ? "stepIcon validationIcon"
+                          : "stepIcon"
+                      }
+                      size={17}
+                      strokeWidth={1.7}
+                    />
                     {s.enabled === false && (
                       <button
                         type="button"
@@ -541,17 +592,8 @@ function stepText(s: Row, d: Row) {
     Flujo:
       "Usar " + (d.flows.find((f: Row) => f.id === s.target)?.name || "flujo"),
     Clic: "Hacer clic en " + field,
-    Escribir:
-      "Escribir " +
-      (s.value === "{{SECRET_PASSWORD}}"
-        ? "la contraseña"
-        : s.value === "{{EMAIL}}"
-          ? "el correo"
-          : s.value
-            ? "«" + s.value + "»"
-            : "texto") +
-      " en " +
-      field,
+    Escribir: s.locator?.name || "Campo de texto",
+    Archivo: "Subir archivo" + (s.locator?.name ? " · " + s.locator.name : ""),
     Visible: "Comprobar que se ve " + field,
     URL: "Comprobar la URL " + s.value,
     Captura: "Tomar una captura",

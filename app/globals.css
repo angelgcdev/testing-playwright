@@ -1057,7 +1057,20 @@ main:has(.setup) .back {
 .stepPanel .step {
   display: block;
   border: 0;
-  padding: 0 12px 14px clamp(12px, 5vw, 60px);
+  padding: 0 6px 16px 83px;
+  background: transparent;
+  box-shadow: none;
+}
+.stepPanel .step > input,
+.stepPanel .step > select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.stepPanel .step > input {
+  min-height: 42px;
+  padding-inline: 13px;
+  font-weight: 400;
 }
 .stepPanel .step[hidden],
 .stepPanel .stepSettings:empty {
@@ -1080,8 +1093,44 @@ main:has(.setup) .back {
 .stepSettings .inline {
   align-self: center;
 }
-.stepPanel > summary:hover {
-  background: var(--track);
+.workspace .stepPanel:hover {
+  background: color-mix(in srgb, var(--track) 44%, var(--bg));
+}
+.stepIcon {
+  flex: none;
+  color: var(--muted);
+}
+.stepIcon.validationIcon {
+  color: #087958;
+}
+.dark .stepIcon.validationIcon {
+  color: #51d3ae;
+}
+.workspace .stepPanel[open] .stepIcon:not(.validationIcon) {
+  color: var(--purple);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stepPanel {
+    transition: background-color 0.16s ease;
+  }
+  .stepPanel .step > input {
+    animation: revealInput 0.16s ease-out;
+  }
+  .valueMode button {
+    transition:
+      background-color 0.16s ease,
+      color 0.16s ease;
+  }
+}
+@keyframes revealInput {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 .form details > .pair {
   margin-top: 12px;
@@ -1298,20 +1347,24 @@ header .live {
 }
 .workspace .stepPanel {
   border: 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 74%, transparent);
   border-radius: 0;
 }
 .workspace .stepPanel > summary {
+  gap: 10px;
+  min-height: 62px;
+  font-weight: 450;
   padding: 10px 6px;
 }
 .workspace .stepPanel > summary span {
-  min-width: 40px;
+  flex: 0 0 40px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
 }
-.workspace .stepPanel[open] > summary {
-  color: var(--purple);
-}
-.workspace .stepPanel[open] {
-  background: var(--bg);
+.workspace .stepPanel > summary span svg {
+  width: 16px;
+  opacity: 0.8;
 }
 .workspace summary,
 .setup summary {
@@ -1936,14 +1989,17 @@ dialog.sideDrawer {
     gap: 8px;
     flex-wrap: wrap;
   }
+  .workspace .stepPanel .step {
+    padding-left: 6px;
+  }
   .workspace .stepLabel {
-    flex-basis: calc(100% - 110px);
+    flex-basis: calc(100% - 88px);
   }
 
   .valueMode,
   .sourceBadge {
     order: 3;
-    margin-left: 48px;
+    margin-left: auto;
   }
   .valueMode button {
     min-height: 38px;

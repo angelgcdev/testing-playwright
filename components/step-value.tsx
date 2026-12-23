@@ -216,11 +216,7 @@ export function StepSummary({
   if (canSwitch)
     return (
       <>
-        <div className="stepLabel">
-          {step.generate
-            ? "Escribir en " + (step.locator?.name || "el campo")
-            : children}
-        </div>
+        <div className="stepLabel">{children}</div>
         <ToggleGroup
           type="single"
           className="valueMode"
@@ -266,14 +262,16 @@ export function StepSummary({
   return (
     <>
       <div className="stepLabel">
-        {step.action} en {step.locator?.name || "el campo"}
+        {step.action === "Escribir"
+          ? children
+          : step.action + " en " + (step.locator?.name || "el campo")}
       </div>
       <em
         className={"sourceBadge " + (locked ? "credentialSource" : "reuse")}
         title={hint}
         aria-description={hint}
       >
-        <Icon aria-hidden="true" />
+        {(!locked || step.action !== "Escribir") && <Icon aria-hidden="true" />}
         {missing ? (
           <small role="alert">Falta el paso de origen</small>
         ) : locked ? (
