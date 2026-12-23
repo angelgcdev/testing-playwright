@@ -283,48 +283,6 @@ export default function Page() {
     M("");
     notify("Cambios guardados");
   }
-  function partial(until: number, record: boolean) {
-    if (dirty) return Err("Guarda los cambios antes de ejecutar estos pasos.");
-    if (record && draft)
-      return Err(
-        "Guarda o descarta el borrador de grabación pendiente antes de continuar.",
-      );
-    if (
-      !confirm(
-        "Se ejecutarán los pasos activos del 1 al " +
-          until +
-          " en " +
-          env.name +
-          " (" +
-          env.url +
-          "). Esto puede repetir cambios reales." +
-          (record
-            ? " Los pasos nuevos se insertarán después del paso " +
-              until +
-              " y se conservará el resto."
-            : "") +
-          " ¿Continuar?",
-      )
-    )
-      return;
-    task(async () => {
-      const result = await request({
-        action: "run",
-        id: p.id,
-        version: p.version,
-        kind: record ? "record" : modal,
-        source: modal,
-        item: v.id,
-        env: env.id,
-        until,
-      });
-      await refresh();
-      if (record) {
-        go("record");
-        setOrigin(modal);
-      } else open(result);
-    });
-  }
   function commit(play = false) {
     task(async () => {
       if (modal === "projects") {
@@ -538,8 +496,6 @@ export default function Page() {
         </div>
       )}
       <Fields
-        partial={partial}
-        busy={busy}
         showFiles={setFileEdit}
         kind={modal}
         v={v}

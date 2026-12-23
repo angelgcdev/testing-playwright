@@ -745,14 +745,6 @@ dialog.wide {
 summary {
   cursor: pointer;
 }
-.timeout {
-  font-size: 12px;
-  color: var(--muted);
-  max-width: 94px;
-}
-.timeout input {
-  display: block;
-}
 .error summary {
   margin-top: 8px;
   font-weight: 600;
@@ -1068,26 +1060,8 @@ main:has(.setup) .back {
   padding: 0 12px 14px clamp(12px, 5vw, 60px);
 }
 .stepPanel .step[hidden],
-.stepPanel .advancedStep[hidden] {
+.stepPanel .stepSettings:empty {
   display: none;
-}
-.stepPanel .stepOptions {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  color: var(--muted);
-  border-radius: 8px;
-}
-.stepPanel .stepOptions:hover,
-.stepPanel .stepOptions[aria-expanded="true"] {
-  background: var(--wash);
-  color: var(--purple);
-}
-.stepOptions svg {
-  width: 18px;
-  height: 18px;
 }
 .stepSettings {
   display: flex;
@@ -1214,10 +1188,6 @@ main:has(.setup) .back {
   color: var(--ink);
 }
 
-.stepActions {
-  padding: 10px 14px;
-  border-top: 1px solid var(--line);
-}
 .stepStream {
   max-height: 48vh;
   overflow: auto;
@@ -1254,12 +1224,6 @@ header .live {
   gap: 8px;
 }
 
-.advancedStep > summary {
-  padding: 8px 14px 14px;
-}
-.advancedStep .tools {
-  margin-right: auto;
-}
 .listBar {
   flex-wrap: wrap;
   margin-bottom: 14px;
@@ -1977,9 +1941,7 @@ dialog.sideDrawer {
   .workspace .stepLabel {
     flex-basis: calc(100% - 110px);
   }
-  .workspace .stepPanel .stepOptions {
-    order: 2;
-  }
+
   .valueSwitch,
   .sourceBadge {
     order: 3;

@@ -8,17 +8,11 @@ import {
 import { canReuse } from "@/lib/value-sources.cjs";
 import type { ShowFiles } from "./files";
 import { useState, useRef } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  Copy,
-  GripVertical,
-  EllipsisVertical,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { GripVertical, Plus } from "lucide-react";
 import { Button } from "./ui/button";
 import type { Row } from "./dashboard";
+// Local to the editor. JSON serialization drops this marker when saving.
+const newManualStep = Symbol("newManualStep");
 export const actions = [
   "Navegar",
   "Flujo",
@@ -49,23 +43,18 @@ export const actions = [
   "Cantidad",
 ];
 export function Fields({
-  partial,
-  busy,
   showFiles,
   kind,
   v,
   set,
   d,
 }: {
-  partial: (until: number, record: boolean) => void;
-  busy: boolean;
   showFiles: ShowFiles;
   kind: string;
   v: Row;
   set: (v: Row) => void;
   d: Row;
 }) {
-  const [optionsIndex, setOptionsIndex] = useState(-1);
   const [drag, setDrag] = useState(-1);
   const change = (k: string, value: any) => set({ ...v, [k]: value });
   const field = (k: string, label: string, type = "text", ph = "") => (
@@ -104,12 +93,16 @@ export function Fields({
   );
   const steps: Row[] = v.steps || [];
   const list = useRef<HTMLDivElement>(null);
-  function append(action: string, index = steps.length) {
-    setOptionsIndex(index);
+  function append(action: string) {
+    const index = steps.length;
     change("steps", [
-      ...steps.slice(0, index),
-      { enabled: true, action, value: action === "Navegar" ? "/" : "" },
-      ...steps.slice(index),
+      ...steps,
+      {
+        [newManualStep]: true,
+        enabled: true,
+        action,
+        value: action === "Navegar" ? "/" : "",
+      },
     ]);
     requestAnimationFrame(() => {
       const panel = list.current?.children[index] as HTMLDetailsElement | null;
@@ -121,7 +114,6 @@ export function Fields({
   }
   const move = (i: number, j: number) => {
     if (i < 0 || j < 0 || j >= steps.length) return;
-    setOptionsIndex(-1);
     const a = [...steps];
     a.splice(j, 0, ...a.splice(i, 1));
     change("steps", a);
@@ -282,8 +274,7 @@ export function Fields({
               />
             </div>
             <small>
-              Usa los tres puntos para editar un paso o arrastra su número para
-              moverlo.
+              Arrastra el número de un paso o usa Alt + ↑ / ↓ para moverlo.
             </small>
           </div>
           <div className="stepList" ref={list}>
@@ -330,18 +321,35 @@ export function Fields({
                   className="stepPanel"
                   onInvalidCapture={(e) => {
                     e.currentTarget.open = true;
-                    if ((e.target as HTMLElement).closest(".advancedStep"))
-                      setOptionsIndex(i);
                   }}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={() => move(drag, i)}
                 >
                   <summary
+                    onKeyDown={(e) => {
+                      if (
+                        e.target !== e.currentTarget ||
+                        !e.altKey ||
+                        !["ArrowUp", "ArrowDown"].includes(e.key)
+                      )
+                        return;
+                      e.preventDefault();
+                      const next = i + (e.key === "ArrowUp" ? -1 : 1);
+                      move(i, next);
+                      list.current?.children[next]
+                        ?.querySelector("summary")
+                        ?.focus();
+                    }}
                     onClick={(e) => {
                       if (e.defaultPrevented) return;
                       const panel = e.currentTarget.closest("details");
-                      if (!hasValue && !panel?.open) e.preventDefault();
-                      setOptionsIndex(-1);
+                      if (
+                        !hasValue &&
+                        !s.reuse &&
+                        !(newManualStep in s) &&
+                        !panel?.open
+                      )
+                        e.preventDefault();
                     }}
                   >
                     <span
@@ -352,7 +360,18 @@ export function Fields({
                       <GripVertical />
                       {i + 1}
                     </span>
-                    {s.enabled === false && <small>Omitido</small>}
+                    {s.enabled === false && (
+                      <button
+                        type="button"
+                        title="Reactivar paso omitido"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          update({ enabled: true });
+                        }}
+                      >
+                        Reactivar
+                      </button>
+                    )}
                     <StepSummary
                       update={update}
                       step={s}
@@ -361,23 +380,6 @@ export function Fields({
                     >
                       {stepText(s, d)}
                     </StepSummary>
-                    <button
-                      className="stepOptions"
-                      type="button"
-                      title="Más acciones"
-                      aria-label={"Opciones del paso " + (i + 1)}
-                      aria-expanded={optionsIndex === i}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        const panel = e.currentTarget.closest("details");
-                        if (!panel) return;
-                        const show = !panel.open || optionsIndex !== i;
-                        panel.open = show || hasValue;
-                        setOptionsIndex(show ? i : -1);
-                      }}
-                    >
-                      <EllipsisVertical />
-                    </button>
                   </summary>
                   <div
                     hidden={!hasValue}
@@ -438,175 +440,67 @@ export function Fields({
                       />
                     ) : null}
                   </div>
-                  <div className="advancedStep" hidden={optionsIndex !== i}>
-                    <div className="stepSettings">
-                      <label className="inline">
-                        <input
-                          type="checkbox"
-                          aria-label={"Habilitar paso " + (i + 1)}
-                          title="Habilitar paso"
-                          checked={s.enabled !== false}
-                          onChange={(e) =>
-                            update({ enabled: e.target.checked })
-                          }
-                        />
-                        Habilitado
-                      </label>
-                      <label>
-                        Cambiar acción
-                        <select
-                          aria-label={"Acción " + (i + 1)}
-                          value={s.action}
-                          onChange={(e) =>
-                            update({
-                              action: e.target.value,
-                              generate: undefined,
-                              reuse: undefined,
-                              digits: undefined,
-                              value: "",
-                              target: "",
-                              fileId: undefined,
-                            })
-                          }
-                        >
-                          <optgroup label="Acciones">
-                            {actions.slice(0, 14).map((a) => (
-                              <option key={a}>{a}</option>
-                            ))}
-                          </optgroup>
-                          <optgroup label="Validaciones">
-                            {actions.slice(14).map((a) => (
-                              <option key={a}>{a}</option>
-                            ))}
-                          </optgroup>
-                        </select>
-                      </label>
-                      {target && s.action !== "Flujo" && (
+                  <div className="stepSettings">
+                    {newManualStep in s && (
+                      <>
                         <label>
-                          Editar selector
-                          <input
-                            aria-label="Localizador CSS"
-                            required={s.enabled !== false}
-                            placeholder="Selector CSS"
-                            value={s.locator?.value || ""}
+                          Acción
+                          <select
+                            aria-label={"Acción " + (i + 1)}
+                            value={s.action}
                             onChange={(e) =>
                               update({
-                                locator: {
-                                  name: s.locator?.name || "Elemento",
-                                  value: e.target.value,
-                                },
+                                action: e.target.value,
+                                generate: undefined,
+                                reuse: undefined,
+                                digits: undefined,
+                                value: "",
+                                target: "",
+                                fileId: undefined,
                               })
                             }
-                          />
+                          >
+                            <optgroup label="Acciones">
+                              {actions.slice(0, 14).map((a) => (
+                                <option key={a}>{a}</option>
+                              ))}
+                            </optgroup>
+                            <optgroup label="Validaciones">
+                              {actions.slice(14).map((a) => (
+                                <option key={a}>{a}</option>
+                              ))}
+                            </optgroup>
+                          </select>
                         </label>
-                      )}
-                      {canReuse(s.action) && (
-                        <ReuseValue
-                          step={s}
-                          steps={steps}
-                          index={i}
-                          update={update}
-                        />
-                      )}
-                    </div>
-                    <div className="actions stepActions">
-                      <div className="tools">
-                        <details
-                          className="timeout"
-                          onInvalidCapture={(e) =>
-                            (e.currentTarget.open = true)
-                          }
-                        >
-                          <summary title="Espera personalizada">
-                            Espera{s.timeout ? " · " + s.timeout + " ms" : ""}
-                          </summary>
-                          <input
-                            type="number"
-                            min="500"
-                            max="60000"
-                            style={{ width: 74 }}
-                            title="Espera en ms"
-                            aria-label="Espera en ms"
-                            placeholder="⏱ ms"
-                            value={s.timeout || ""}
-                            onChange={(e) =>
-                              update({ timeout: +e.target.value })
-                            }
-                          />
-                        </details>
-                        {[ArrowUp, ArrowDown, Copy, Trash2].map((Icon, n) => (
-                          <button
-                            type="button"
-                            disabled={
-                              (n === 0 && i === 0) ||
-                              (n === 1 && i === steps.length - 1)
-                            }
-                            key={n}
-                            title={["Subir", "Bajar", "Duplicar", "Quitar"][n]}
-                            aria-label={
-                              [
-                                "Subir paso",
-                                "Bajar paso",
-                                "Duplicar paso",
-                                "Eliminar paso",
-                              ][n]
-                            }
-                            onClickCapture={() => setOptionsIndex(-1)}
-                            onClick={() =>
-                              n < 2
-                                ? move(i, i + (n ? 1 : -1))
-                                : change(
-                                    "steps",
-                                    n === 2
-                                      ? [
-                                          ...steps.slice(0, i),
-                                          {
-                                            ...s,
-                                            dataId: s.dataId
-                                              ? crypto.randomUUID()
-                                              : undefined,
-                                          },
-                                          ...steps.slice(i),
-                                        ]
-                                      : steps.filter((_, j) => i !== j),
-                                  )
-                            }
-                          >
-                            <Icon />
-                          </button>
-                        ))}
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => append("Navegar", i + 1)}
-                      >
-                        + Insertar paso después
-                      </Button>
-                      {v.id && !v.draftId && (
-                        <>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => partial(i + 1, false)}
-                          >
-                            Ejecutar hasta aquí
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => partial(i + 1, true)}
-                          >
-                            Grabar desde aquí
-                          </Button>
-                        </>
-                      )}
-                    </div>
+                        {target && s.action !== "Flujo" && (
+                          <label>
+                            Selector CSS
+                            <input
+                              aria-label="Localizador CSS"
+                              required={s.enabled !== false}
+                              placeholder="Selector CSS"
+                              value={s.locator?.value || ""}
+                              onChange={(e) =>
+                                update({
+                                  locator: {
+                                    name: s.locator?.name || "Elemento",
+                                    value: e.target.value,
+                                  },
+                                })
+                              }
+                            />
+                          </label>
+                        )}
+                      </>
+                    )}
+                    {canReuse(s.action) && !s.generate && (
+                      <ReuseValue
+                        step={s}
+                        steps={steps}
+                        index={i}
+                        update={update}
+                      />
+                    )}
                   </div>
                 </details>
               );

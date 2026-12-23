@@ -159,11 +159,11 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await page.getByText("Guardar").click();
     await page.getByText("Validar", { exact: true }).click();
     await page.locator("output").click();
-    await page.getByText("Texto exacto · Teclado", { exact: true }).click();
+    await page.getByText("Es visible", { exact: true }).click();
     await page.getByText("Deshacer", { exact: true }).click();
     await page.getByText("Validar", { exact: true }).click();
     await page.locator("output").click();
-    await page.getByText("Es visible", { exact: true }).click();
+    await page.getByText("Texto exacto · Teclado", { exact: true }).click();
 
     await page.getByText("Detener", { exact: true }).click();
     expect(await recording).toBeUndefined();
@@ -176,7 +176,7 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
       "Clic",
       "Escribir",
       "Clic",
-      "Visible",
+      "Texto exacto",
     ]);
     expect(steps[1].value).toBe("{{EMAIL}}");
     expect(steps[2].value).toBe("{{SECRET_PASSWORD}}");
@@ -249,16 +249,16 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await expect(productMode).toBeChecked();
     await productMode.click();
     await expect(productMode).not.toBeChecked();
-    await ui.getByRole("button", { name: "Opciones del paso 8" }).click();
+    await ui.locator(".stepPanel > summary").nth(7).click();
+    const settings = ui.locator(".stepPanel").nth(7);
+    await expect(ui.locator(".stepOptions, .advancedStep")).toHaveCount(0);
+    await expect(settings.getByLabel("Acción 8")).toHaveCount(0);
+    await expect(settings.getByLabel("Localizador CSS")).toHaveCount(0);
+    await expect(settings.getByText("Configuración avanzada")).toHaveCount(0);
     await ui.getByLabel("Nombre", { exact: true }).fill("Alta de producto");
-    await ui
-      .getByLabel("Acción 8", { exact: true })
-      .selectOption("Texto exacto");
-    await ui
-      .locator(".step")
-      .nth(7)
-      .getByLabel("Valor", { exact: true })
-      .fill("Teclado");
+    await expect(settings.getByLabel("Valor", { exact: true })).toHaveValue(
+      "Teclado",
+    );
     await click("Guardar");
     await expect(ui.locator(".testName")).toHaveCount(1);
     const saved = await db.project.findUniqueOrThrow({
@@ -297,25 +297,12 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     ui.on("dialog", (dialog) => dialog.accept());
     const original = ui.locator(".testName").first();
     await original.click();
-    await ui.locator(".stepOptions").nth(1).click();
-    await click("Ejecutar hasta aquí");
-    await expect(ui.locator("dialog .badge").first()).toHaveText("Exitosa", {
-      timeout: 15000,
-    });
-    await expect(ui.locator("dialog .entry")).toHaveCount(2);
-    await expect(ui.getByText("Localizador alternativo")).toBeVisible();
-    await click("Cerrar");
-    await original.click();
-    await ui.locator(".stepOptions").first().click();
-    await click("Grabar desde aquí");
-    await ui.getByText("Grabando", { exact: true }).waitFor({ timeout: 12000 });
-    await click("Detener");
-
     await expect(ui.locator(".stepPanel")).toHaveCount(8);
-    await ui.locator(".stepOptions").first().click();
-    await click("+ Insertar paso después");
+    await click("Agregar acción");
     await expect(ui.locator(".stepPanel")).toHaveCount(9);
-    await expect(ui.getByLabel("Acción 2", { exact: true })).toBeVisible();
+    await expect(ui.getByLabel("Acción 9", { exact: true })).toBeVisible();
+    await ui.locator(".stepPanel > summary").last().press("Alt+ArrowUp");
+    await expect(ui.getByLabel("Acción 8", { exact: true })).toHaveCount(1);
     await click("Guardar");
     await expect(original).toContainText("9 pasos");
     await click("Crear prueba");
@@ -557,8 +544,7 @@ test("Datos aleatorios · generar al ejecutar y reutilizar el correo", async ({
       await expect(panel(i).locator(".step select, .step details")).toHaveCount(
         0,
       );
-      await expect(source(i)).toBeHidden();
-      await panel(i).locator(".stepOptions").click();
+      await expect(source(i)).toBeVisible();
       await source(i).selectOption({ index: 1 });
     }
     await toggle.click();
@@ -569,10 +555,9 @@ test("Datos aleatorios · generar al ejecutar y reutilizar el correo", async ({
     await expect(panel(2).locator(".sourceBadge")).toHaveText("Reutilizado");
     for (const i of [2, 3])
       await expect(source(i).locator("option:checked")).toHaveText(/Paso 2/);
-    await panel(1).locator(".stepOptions").click();
-    await page.getByLabel("Habilitar paso 2").uncheck();
-    await expect(panel(2).getByRole("alert")).toBeVisible();
-    await page.getByLabel("Habilitar paso 2").check();
+    await panel(1).locator("summary").first().press("Alt+ArrowDown");
+    await expect(panel(1).getByRole("alert")).toBeVisible();
+    await panel(2).locator("summary").first().press("Alt+ArrowUp");
     await expect(panel(2).getByRole("alert")).toHaveCount(0);
     await page.getByRole("button", { name: "Guardar", exact: true }).click();
     await expect(page.locator(".testName")).toBeVisible();
