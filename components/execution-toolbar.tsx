@@ -116,6 +116,7 @@ export function ExecutionToolbar({
   selectedCount,
   showMode,
   busy,
+  environment,
   update,
   open,
 }: {
@@ -124,6 +125,7 @@ export function ExecutionToolbar({
   selectedCount: number;
   showMode: boolean;
   busy: boolean;
+  environment?: ReactNode;
   update: (patch: Row) => void;
   open: () => void;
 }) {
@@ -223,6 +225,7 @@ export function ExecutionToolbar({
             </span>
           </Switch.Root>
         </Hint>
+        {environment}
         <Hint text="Evidencias y opciones avanzadas">
           <Button
             className="runControl runMore"

@@ -1,11 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  ChevronDown,
   ChevronRight,
-  ChevronsUpDown,
   CircleDot,
-  FolderKanban,
-  Globe2,
   Menu,
   Moon,
   PanelLeftClose,
@@ -15,6 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Row } from "./dashboard";
+import { ProjectSwitcher } from "./switcher-menu";
 
 const groups = [
   { title: "Pruebas", items: ["cases", "flows"] },
@@ -27,25 +24,27 @@ export function Navigation({
   tab,
   projects,
   project,
-  environment,
   recording,
   running,
   dark,
   theme,
   choose,
   navigate,
+  onNewProject,
+  onManageProjects,
 }: {
   nav: Record<string, [string, LucideIcon, string?, string?]>;
   tab: string;
   projects: Row[];
   project?: Row;
-  environment: ReactNode;
   recording: boolean;
   running: boolean;
   dark: boolean;
   theme: () => void;
   choose: (id: number) => void;
   navigate: (key: string) => void;
+  onNewProject: () => void;
+  onManageProjects: () => void;
 }) {
   const [compact, setCompact] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
@@ -125,25 +124,6 @@ export function Navigation({
       </div>
       {project && (
         <>
-          <label className="picker projectPicker" title={project.name}>
-            <FolderKanban />
-            <select
-              aria-label="Proyecto"
-              disabled={recording}
-              value={project.id}
-              onChange={(e) => {
-                drawer.current?.close();
-                choose(+e.target.value);
-              }}
-            >
-              {projects.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-            <ChevronsUpDown />
-          </label>
           {groups.map((group) => (
             <div className="navGroup" key={group.title}>
               <div className="navCaption">{group.title}</div>
@@ -221,11 +201,16 @@ export function Navigation({
                 <span>Grabación</span>
               </button>
             )}
-            <label className="picker environment">
-              <Globe2 />
-              {environment}
-              <ChevronDown />
-            </label>
+            <ProjectSwitcher
+              projects={projects}
+              project={project}
+              compact={false}
+              disabled={recording}
+              onSelect={(id) => choose(id)}
+              onNew={onNewProject}
+              onManage={onManageProjects}
+              onAction={() => drawer.current?.close()}
+            />
           </>
         )}
       </header>

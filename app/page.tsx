@@ -1,6 +1,7 @@
 "use client";
 import { Library, FileDialog, type FileEdit } from "@/components/files";
 import { Navigation } from "@/components/navigation";
+import { EnvironmentSwitcher } from "@/components/switcher-menu";
 import { FolderOpen } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -602,24 +603,16 @@ export default function Page() {
       {error}
     </div>
   );
-  const envSelect = (label = "Entorno") => (
-    <select
-      aria-label={label}
+  const envSwitcher = (
+    <EnvironmentSwitcher
+      environments={d.envs}
+      env={env}
       disabled={recording}
-      value={env?.id || ""}
-      onChange={(e) =>
-        e.target.value === "__manage" ? go("envs") : E(e.target.value)
-      }
-    >
-      {d.envs.map((x: Row) => (
-        <option key={x.id} value={x.id}>
-          {x.name}
-        </option>
-      ))}
-      <optgroup label="Proyecto">
-        <option value="__manage">Gestionar entornos</option>
-      </optgroup>
-    </select>
+      onSelect={(id) => E(id)}
+      onNew={() => edit("envs")}
+      onEdit={(row) => edit("envs", row)}
+      onManage={() => go("envs")}
+    />
   );
   const form = modal && modal !== "detail" && (
     <form
@@ -722,12 +715,13 @@ export default function Page() {
           tab={tab}
           projects={projects}
           project={p}
-          environment={envSelect("Entorno activo")}
           recording={recording}
           running={jobs.some(active)}
           dark={dark}
           theme={theme}
           choose={choose}
+          onNewProject={() => edit("projects")}
+          onManageProjects={() => go("projects")}
           navigate={(key) =>
             key === "settings" ? edit(key, d.settings) : go(key)
           }
@@ -873,6 +867,7 @@ export default function Page() {
                       selectedCount={selectedCount}
                       showMode={tab !== "flows"}
                       busy={busy}
+                      environment={envSwitcher}
                       open={() => edit("settings", d.settings)}
                       update={(patch) =>
                         task(() =>
