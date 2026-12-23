@@ -298,8 +298,8 @@ export function Recorder({
           <div className="entry">
             <MousePointerClick />
             <p>
-              Usa la ventana del navegador. Pulsa <b>Validar</b> allí para
-              comprobar un resultado. La sesión dura hasta 30 minutos.{" "}
+              Usa la ventana del navegador. Pulsa <b>Comprobar</b> allí para
+              revisar un resultado. La sesión dura hasta 30 minutos.{" "}
             </p>
           </div>
         )}

@@ -13,57 +13,79 @@ const { openLiveView } = require("./lib/live-view.cjs");
 const db = new PrismaClient();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const bound = (v, min, max) => Math.max(min, Math.min(max, Number(v) || 0));
-function arrangeRecordingWindows() {
+async function arrangeRecordingWindows(page) {
   if (process.platform !== "win32") return;
+  const marker = randomUUID();
+  const originalTitle = await page.title().catch(() => "");
+  await page.evaluate((title) => (document.title = title), marker).catch(() => {});
   const script = `
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
 using System;
+using System.Text;
 using System.Runtime.InteropServices;
 public class TestoraWin {
+  public delegate bool Callback(IntPtr hWnd, IntPtr data);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(Callback cb, IntPtr data);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int size);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+  public static IntPtr Find(string marker) {
+    IntPtr result = IntPtr.Zero;
+    var text = new StringBuilder(256);
+    EnumWindows((hWnd, data) => {
+      if (GetWindowText(hWnd, text, text.Capacity) == 0 || !text.ToString().Contains(marker)) return true;
+      result = hWnd;
+      return false;
+    }, IntPtr.Zero);
+    return result;
+  }
 }
 "@
 $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 $leftW = [int][Math]::Floor($area.Width * 0.35)
 $rightX = $area.X + $leftW
 $rightW = $area.Width - $leftW
-for ($i = 0; $i -lt 6; $i++) {
-  $procs = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -like '*ms-playwright*' }
-  if ($procs) {
+for ($i = 0; $i -lt 10; $i++) {
+  $h = [TestoraWin]::Find('${marker}')
+  if ($h -ne [IntPtr]::Zero) {
     $hostWins = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -notlike '*ms-playwright*' -and $_.MainWindowTitle -like '*Testora*' }
     foreach ($hw in $hostWins) {
       $hh = $hw.MainWindowHandle
       [TestoraWin]::ShowWindow($hh, 9) | Out-Null
       [TestoraWin]::SetWindowPos($hh, [IntPtr]::Zero, $area.X, $area.Y, $leftW, $area.Height, 0x0040) | Out-Null
     }
-    foreach ($p in $procs) {
-      $h = $p.MainWindowHandle
-      [TestoraWin]::ShowWindow($h, 9) | Out-Null
-      [TestoraWin]::SetWindowPos($h, [IntPtr](-1), $rightX, $area.Y, $rightW, $area.Height, 0x0040) | Out-Null
-      [TestoraWin]::SetWindowPos($h, [IntPtr](-2), $rightX, $area.Y, $rightW, $area.Height, 0x0040) | Out-Null
-      [TestoraWin]::SetForegroundWindow($h) | Out-Null
-    }
+    [TestoraWin]::ShowWindow($h, 9) | Out-Null
+    [TestoraWin]::SetWindowPos($h, [IntPtr](-1), $rightX, $area.Y, $rightW, $area.Height, 0x0040) | Out-Null
+    [TestoraWin]::SetWindowPos($h, [IntPtr](-2), $rightX, $area.Y, $rightW, $area.Height, 0x0040) | Out-Null
+    [TestoraWin]::SetForegroundWindow($h) | Out-Null
     break
   }
-  Start-Sleep -Milliseconds 150
+  Start-Sleep -Milliseconds 50
 }`;
   const encoded = Buffer.from(script, "utf16le").toString("base64");
-  execFile(
-    "powershell.exe",
-    [
-      "-NoProfile",
-      "-NonInteractive",
-      "-WindowStyle",
-      "Hidden",
-      "-EncodedCommand",
-      encoded,
-    ],
-    { windowsHide: true, timeout: 6000 },
-    () => {},
-  );
+  try {
+    await new Promise((resolve) => {
+      execFile(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-WindowStyle",
+          "Hidden",
+          "-EncodedCommand",
+          encoded,
+        ],
+        { windowsHide: true, timeout: 5000 },
+        () => resolve(),
+      );
+    });
+  } finally {
+    await page
+      .evaluate((title) => (document.title = title), originalTitle)
+      .catch(() => {});
+  }
 }
 async function execute(job, store = db, batch) {
   const { id, kind, payload: d, result } = job;
@@ -214,7 +236,7 @@ async function execute(job, store = db, batch) {
           } catch {}
         }
         await page.bringToFront().catch(() => {});
-        arrangeRecordingWindows();
+        await arrangeRecordingWindows(page);
       } else if (viewer) {
         await openLiveView(viewer, page, item.name, placement).catch((error) =>
           console.warn("No se pudo abrir el visor:", error.message),
@@ -527,13 +549,7 @@ async function execute(job, store = db, batch) {
       browser = await { chromium, firefox, webkit }[s.browser].launch({
         headless: !recording,
         slowMo: bound(s.slow, 0, 2000),
-        args:
-          s.browser === "chromium" && recording
-            ? [
-                "--window-position=60,40",
-                `--window-size=${bound(s.width, 320, 2560)},${bound(s.height, 400, 1600)}`,
-              ]
-            : [],
+        args: [],
       });
     if (!recording && s.visible) {
       viewer = batch

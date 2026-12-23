@@ -49,7 +49,7 @@ test("Carga de imagen con instrucciones en dos líneas, grabación antigua y nue
       files: [{ id: "foto", originalName: "foto.png" }],
       control: async () => (stop ? "stop" : "play"),
     });
-    await page.getByText("Validar", { exact: true }).waitFor();
+    await page.getByText("Comprobar", { exact: true }).waitFor();
     const legacy =
       'div[role="button"]:text-is("Haz clic aquí o arrastra una imagen PNG, JPG o WEBP (máximo 5 MB)")';
     const file = {
@@ -179,19 +179,19 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
       steps,
       control: async () => state,
     });
-    await page.getByText("Validar", { exact: true }).waitFor();
+    await page.getByText("Comprobar", { exact: true }).waitFor();
     state = "pause";
     await page.getByText("Ⅱ En pausa").waitFor();
     await page.locator("#correo").fill("ignorar");
     state = "play";
-    await page.getByText("● Testora").waitFor();
+    await page.getByText("● 1").waitFor();
     const email = "ana@example.org";
     await page.locator("#correo").fill(email);
     await page
       .locator("input[type=password]")
       .pressSequentially("fake-test-secret");
     const pick = async (selector) => {
-      await page.getByText("Validar", { exact: true }).click();
+      await page.getByText("Comprobar", { exact: true }).click();
       await page.locator(selector).click();
       await page.getByText("Es visible", { exact: true }).waitFor();
     };
@@ -210,11 +210,11 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await page.getByText("Nuevo").click();
     await page.getByLabel("Producto").fill("Teclado");
     await page.getByText("Guardar").click();
-    await page.getByText("Validar", { exact: true }).click();
+    await page.getByText("Comprobar", { exact: true }).click();
     await page.locator("output").click();
     await page.getByText("Es visible", { exact: true }).click();
     await page.getByText("Deshacer", { exact: true }).click();
-    await page.getByText("Validar", { exact: true }).click();
+    await page.getByText("Comprobar", { exact: true }).click();
     await page.locator("output").click();
     await page.getByText("Texto exacto · Teclado", { exact: true }).click();
 
@@ -907,7 +907,7 @@ test("Grabación semántica mantiene el contexto tras reordenar filas", async ({
       files: [],
       control: async () => (stop ? "stop" : "play"),
     });
-    await page.getByText("Validar", { exact: true }).waitFor();
+    await page.getByText("Comprobar", { exact: true }).waitFor();
     await page.getByLabel("Nombre").fill("Prueba");
     await page.getByRole("button", { name: "Editar" }).last().click();
     await page.getByTestId("save").click();
