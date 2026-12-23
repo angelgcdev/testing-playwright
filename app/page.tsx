@@ -31,6 +31,8 @@ import {
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Toaster } from "@/components/ui/sonner";
+import { toast } from "sonner";
 import { ExecutionToolbar } from "@/components/execution-toolbar";
 import { TestList } from "@/components/test-list";
 
@@ -161,7 +163,6 @@ export default function Page() {
     reviews.current.delete("flows" + id);
   }
   const initial = useRef("");
-  const [notice, notify] = useState("");
   const dirty =
     !!modal &&
     modal !== "detail" &&
@@ -176,16 +177,11 @@ export default function Page() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => notify(""), 3000);
-    return () => clearTimeout(timer);
-  }, [notice]);
   function dismiss() {
     if (busy && modal === "deleteProject") return;
     if (v.draftId) {
       reviews.current.set(modal + v.draftId, v);
-      notify("Borrador conservado en esta pestaña");
+      toast.info("Borrador conservado en esta pestaña");
       go(modal);
     } else if (dirty && !confirm("¿Cerrar sin guardar los cambios?")) return;
     M("");
@@ -330,7 +326,7 @@ export default function Page() {
       draft: draftId,
     });
     await refresh();
-    notify("Cambios guardados");
+    toast.success("Cambios guardados");
   }
   async function save(patch: Row, draftId?: number, name = p.name) {
     await persist(patch, draftId, name);
@@ -361,7 +357,7 @@ export default function Page() {
         await refresh();
         if (v.id) M("");
         else choose(r.id, "envs");
-        notify("Proyecto guardado");
+        toast.success("Proyecto guardado");
         return;
       }
       if (modal === "settings") {
@@ -424,7 +420,7 @@ export default function Page() {
       go("projects");
       await refresh();
       if (result.warning) Err(result.warning);
-      else notify("Proyecto eliminado");
+      else toast.success("Proyecto eliminado");
     });
   }
   function remove(entries: Row[]) {
@@ -840,12 +836,6 @@ export default function Page() {
             </>
           )}
           {!modal && message}
-          {!modal && notice && (
-            <div className="toast" role="status">
-              <Check />
-              {notice}
-            </div>
-          )}
           {!data.loaded ? (
             <p>Cargando datos…</p>
           ) : !p ? (
@@ -1395,6 +1385,7 @@ export default function Page() {
         item={mediaPreview}
         onClose={() => setMediaPreview(undefined)}
       />
+      <Toaster theme={dark ? "dark" : "light"} position="bottom-right" />
     </div>
   );
 }

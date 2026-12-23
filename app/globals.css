@@ -673,22 +673,6 @@ header {
 .card {
   box-shadow: 0 2px 5px #20255706;
 }
-.toast {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  display: flex;
-  gap: 10px;
-  background: var(--ink);
-  color: var(--card);
-  padding: 14px 20px;
-  border-radius: 10px;
-  z-index: 4;
-  box-shadow: 0 5px 24px #0002;
-}
-.toast svg {
-  color: var(--green);
-}
 .onair:before {
   content: "";
   display: inline-block;
