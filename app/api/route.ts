@@ -324,7 +324,17 @@ export async function POST(r: Request) {
           where: {
             id,
             kind: "record",
-            status: { in: ["Lista", "Fallida", "Interrumpida"] },
+            status: {
+              in: [
+                "Pendiente",
+                "En curso",
+                "Pausada",
+                "Finalizando",
+                "Lista",
+                "Fallida",
+                "Interrumpida",
+              ],
+            },
           },
         });
       else {

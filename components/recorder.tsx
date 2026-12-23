@@ -3,9 +3,9 @@ import {
   CircleDot,
   Pause,
   Play,
-  Square,
   Trash2,
   MousePointerClick,
+  X,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import type { Row } from "./dashboard";
@@ -190,24 +190,29 @@ export function Recorder({
           </div>
           <div className="actions">
             {(status === "En curso" || paused) && (
-              <>
-                <Button
-                  disabled={busy || !result.ready}
-                  variant="outline"
-                  onClick={() => control(paused ? "resume" : "pause")}
-                >
-                  {paused ? <Play /> : <Pause />}
-                  {paused ? "Reanudar" : "Pausar"}
-                </Button>
-                <Button
-                  disabled={busy || !result.ready}
-                  variant="destructive"
-                  onClick={() => control("finish")}
-                >
-                  <Square />
-                  Detener
-                </Button>
-              </>
+              <Button
+                disabled={busy || !result.ready}
+                variant="outline"
+                onClick={() => control(paused ? "resume" : "pause")}
+              >
+                {paused ? <Play /> : <Pause />}
+                {paused ? "Reanudar" : "Pausar"}
+              </Button>
+            )}
+            {["Pendiente", "En curso", "Pausada", "Finalizando"].includes(
+              status,
+            ) && (
+              <Button
+                disabled={busy}
+                variant="outline"
+                onClick={() => {
+                  if (confirm("¿Cancelar y descartar esta grabación?"))
+                    control("discard");
+                }}
+              >
+                <X />
+                Cancelar
+              </Button>
             )}
             {["Lista", "Fallida", "Interrumpida"].includes(status) && (
               <Button

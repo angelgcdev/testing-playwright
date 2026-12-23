@@ -13,7 +13,6 @@ import {
   Settings2,
   Sun,
   Plus,
-  Play,
   X,
   Check,
   Search,
@@ -556,61 +555,53 @@ export default function Page() {
         </div>
       )}
       <Fields showFiles={setFileEdit} kind={modal} v={v} set={V} d={d} />
-      {v.draftId && (
+      {v.draftId && !draft?.result.resume && (
         <details className="draftOptions">
           <summary>Opciones de grabación</summary>
           <div className="actions">
-            {!draft?.result.resume && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => M(modal === "cases" ? "flows" : "cases")}
-              >
-                {modal === "cases"
-                  ? "Guardar como flujo"
-                  : "Guardar como prueba"}
-              </Button>
-            )}
             <Button
               type="button"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => {
-                if (confirm("¿Descartar esta grabación y sus cambios?"))
-                  task(async () => {
-                    await request({
-                      action: "control",
-                      command: "discard",
-                      id: v.draftId,
-                    });
-                    clearReview(v.draftId);
-                    await refresh();
-                    go(modal);
-                  });
-              }}
+              variant="outline"
+              onClick={() => M(modal === "cases" ? "flows" : "cases")}
             >
-              Descartar grabación
+              {modal === "cases"
+                ? "Guardar como flujo"
+                : "Guardar como prueba"}
             </Button>
           </div>
         </details>
       )}
       <div className="actions end">
+        {v.draftId && (
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={busy}
+            onClick={() => {
+              if (confirm("¿Descartar esta grabación y sus cambios?"))
+                task(async () => {
+                  await request({
+                    action: "control",
+                    command: "discard",
+                    id: v.draftId,
+                  });
+                  clearReview(v.draftId);
+                  await refresh();
+                  go(modal);
+                });
+            }}
+          >
+            <Trash2 />
+            Descartar grabación
+          </Button>
+        )}
         <Button variant="outline" type="button" onClick={dismiss}>
           {v.draftId ? "Salir del editor" : "Cancelar"}
         </Button>
-        <Button
-          disabled={busy}
-          variant={modal === "cases" ? "outline" : "default"}
-        >
+        <Button disabled={busy}>
           <Check />
           {busy ? "Guardando…" : "Guardar"}
         </Button>
-        {modal === "cases" && (
-          <Button value="play" disabled={busy}>
-            <Play />
-            Guardar y ejecutar
-          </Button>
-        )}
       </div>
     </form>
   );

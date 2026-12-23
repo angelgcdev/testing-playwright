@@ -152,14 +152,11 @@ async function execute(job, store = db, batch) {
   const timer = setInterval(async () => {
     sample();
     try {
-      if (
-        (
-          await store.job.findUnique({
-            where: { id },
-            select: { status: true },
-          })
-        )?.status === "Detenida"
-      ) {
+      const current = await store.job.findUnique({
+        where: { id },
+        select: { status: true },
+      });
+      if (current?.status === "Detenida" || (recording && !current)) {
         stopped = true;
         if (shared) await activeContext?.close();
         else await browser?.close();
