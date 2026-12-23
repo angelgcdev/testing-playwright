@@ -337,7 +337,35 @@ export async function POST(r: Request) {
             },
           },
         });
-      else {
+      else if (b.command === "removeStep") {
+        const index = z.number().int().min(0).parse(b.index);
+        await db.$transaction(
+          async (tx) => {
+            const job = await tx.job.findFirst({
+              where: {
+                id,
+                kind: "record",
+                status: { in: ["En curso", "Pausada"] },
+              },
+              select: { result: true },
+            });
+            if (!job?.result || typeof job.result !== "object") return;
+            const result = job.result as Record<string, unknown>;
+            if (!result.ready || !Array.isArray(result.captured)) return;
+            const minIndex =
+              (result.resume as { until?: number } | undefined)?.until ?? 0;
+            if (index < minIndex || index >= result.captured.length) return;
+            const captured = result.captured.filter((_, i) => i !== index);
+            const rev =
+              (typeof result.rev === "number" ? result.rev : 0) + 1;
+            await tx.job.update({
+              where: { id },
+              data: { result: { ...result, captured, rev } },
+            });
+          },
+          { isolationLevel: "Serializable" },
+        );
+      } else {
         const cmd = z.enum(["pause", "resume", "finish"]).parse(b.command);
         const next = {
           pause: "Pausada",

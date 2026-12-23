@@ -282,6 +282,29 @@ export function Recorder({
                         : ""}
                 </p>
               </div>
+              {!ready &&
+                result.ready &&
+                (status === "En curso" || paused) &&
+                i >= (resume?.until ?? 0) && (
+                  <div className="tools">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      title="Eliminar"
+                      aria-label={`Eliminar paso ${i + 1}`}
+                      onClick={() =>
+                        send({
+                          action: "control",
+                          id: draft.id,
+                          command: "removeStep",
+                          index: i,
+                        })
+                      }
+                    >
+                      <Trash2 />
+                    </button>
+                  </div>
+                )}
             </div>
           ))}
         </div>

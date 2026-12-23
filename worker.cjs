@@ -413,22 +413,45 @@ async function execute(job, store = db, batch) {
         result.captured = structuredClone(item.steps);
         result.ready = true;
         await update();
+        let localRev = result.rev || 0;
+        let syncedLength = result.captured.length;
         await record(page, {
           origin: base.origin,
           env: d.env,
           files: d.files,
           steps: result.captured,
           control: async (changed) => {
-            if (changed) await update();
             const jobState = await store.job.findUnique({
               where: { id },
-              select: { status: true },
+              select: { status: true, result: true },
             });
-            return jobState?.status === "Pausada"
-              ? "pause"
-              : jobState?.status === "En curso"
-                ? "play"
-                : "stop";
+            if (
+              !jobState ||
+              (jobState.status !== "En curso" && jobState.status !== "Pausada")
+            )
+              return "stop";
+            const remoteRev = jobState.result?.rev || 0;
+            if (remoteRev !== localRev) {
+              const remoteCaptured = Array.isArray(jobState.result?.captured)
+                ? jobState.result.captured
+                : [];
+              const unsynced = result.captured.slice(syncedLength);
+              result.captured.splice(
+                0,
+                result.captured.length,
+                ...remoteCaptured,
+                ...unsynced,
+              );
+              syncedLength = remoteCaptured.length;
+              localRev = remoteRev;
+              result.rev = localRev;
+              changed = unsynced.length > 0;
+            }
+            if (changed) {
+              await update();
+              syncedLength = result.captured.length;
+            }
+            return jobState.status === "Pausada" ? "pause" : "play";
           },
         });
       }
