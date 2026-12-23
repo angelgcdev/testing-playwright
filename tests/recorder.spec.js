@@ -301,13 +301,11 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     const original = ui.locator(".testName").first();
     await original.click();
     await expect(ui.locator(".stepPanel")).toHaveCount(8);
-    await click("Agregar acción");
-    await expect(ui.locator(".stepPanel")).toHaveCount(9);
-    await expect(ui.getByLabel("Acción 9", { exact: true })).toBeVisible();
-    await ui.locator(".stepPanel > summary").last().press("Alt+ArrowUp");
-    await expect(ui.getByLabel("Acción 8", { exact: true })).toHaveCount(1);
+    await expect(
+      ui.getByRole("button", { name: /Agregar acción|Agregar validación/ }),
+    ).toHaveCount(0);
     await click("Guardar");
-    await expect(original).toContainText("9 pasos");
+    await expect(original).toContainText("8 pasos");
     await click("Crear prueba");
     await ui.getByLabel("Nombre de la prueba").fill("Visitar inicio");
     await expect(ui.getByRole("checkbox", { name: /Recordar/ })).toHaveCount(0);
@@ -475,16 +473,20 @@ test("Datos aleatorios · generar al ejecutar y reutilizar el correo", async ({
     {
       action: "Escribir",
       value: manual,
+      dataId: "saved-email",
+      generate: "email",
       locator: { name: "Correo", value: "#email" },
     },
     {
       action: "Escribir",
       value: manual,
+      reuse: "saved-email",
       locator: { name: "Confirmar", value: "#repeat" },
     },
     {
       action: "Valor",
       value: manual,
+      reuse: "saved-email",
       locator: { name: "Confirmar", value: "#repeat" },
     },
     { action: "Clic", value: "", locator: { name: "Enviar", value: "button" } },
@@ -522,16 +524,13 @@ test("Datos aleatorios · generar al ejecutar y reutilizar el correo", async ({
     }, project.id);
     await page.goto("http://127.0.0.1:3000");
     const panel = (i) => page.locator(".stepPanel").nth(i);
-    const source = (i) => panel(i).getByLabel("Reutilizar dato");
+
     await page.locator(".testName").click();
     const toggle = page.getByRole("switch", { name: "Datos aleatorios" });
-    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toBeChecked();
+    await expect(panel(2).locator(".sourceBadge")).toHaveText("Reutilizado");
     await toggle.click();
-    await expect(
-      panel(1).getByRole("radio", { name: "Generado" }),
-    ).toBeChecked();
-    await expect(panel(2).locator(".sourceBadge")).toHaveCount(0);
-    await toggle.click();
+    await expect(page.getByLabel("Reutilizar dato")).toHaveCount(0);
     await panel(1).locator("summary").first().click();
     const mode = panel(1).getByRole("radio", { name: "Generado" });
     await expect(mode).not.toBeChecked();
@@ -547,22 +546,14 @@ test("Datos aleatorios · generar al ejecutar y reutilizar el correo", async ({
       manual,
     );
     await mode.click();
-    for (const i of [2, 3]) {
-      if (i === 3) await panel(i).locator("summary").first().click();
-      await expect(panel(i).locator(".step select, .step details")).toHaveCount(
-        0,
-      );
-      await expect(source(i)).toBeVisible();
-      await source(i).selectOption({ index: 1 });
-    }
+    await expect(page.getByLabel("Reutilizar dato")).toHaveCount(0);
     await toggle.click();
     await expect(panel(2).getByLabel("Valor", { exact: true })).toHaveValue(
       manual,
     );
     await toggle.click();
-    await expect(panel(2).locator(".sourceBadge")).toHaveText("Reutilizado");
     for (const i of [2, 3])
-      await expect(source(i).locator("option:checked")).toHaveText(/Paso 2/);
+      await expect(panel(i).locator(".sourceBadge")).toHaveText("Reutilizado");
     await panel(1).locator("summary").first().press("Alt+ArrowDown");
     await expect(panel(1).getByRole("alert")).toBeVisible();
     await panel(2).locator("summary").first().press("Alt+ArrowUp");
@@ -682,6 +673,7 @@ test("Interruptor de datos · producto, precio y descripción sin modificar el a
     await manualMode.click();
     await expect(manualMode).toBeChecked();
     await expect(price).toBeVisible();
+    await expect(page.getByText("Reutilizar dato")).toHaveCount(0);
     await expect(panel(5).locator(".step details, .step select")).toHaveCount(
       0,
     );

@@ -1072,26 +1072,8 @@ main:has(.setup) .back {
   padding-inline: 13px;
   font-weight: 400;
 }
-.stepPanel .step[hidden],
-.stepPanel .stepSettings:empty {
+.stepPanel .step[hidden] {
   display: none;
-}
-.stepSettings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  align-items: center;
-  padding: 8px 14px 16px;
-}
-.stepSettings label:not(.inline) {
-  flex: 1 1 180px;
-  min-width: 0;
-}
-.stepSettings label:last-child:not(.inline) {
-  flex-grow: 2;
-}
-.stepSettings .inline {
-  align-self: center;
 }
 .workspace .stepPanel:hover {
   background: color-mix(in srgb, var(--track) 44%, var(--bg));

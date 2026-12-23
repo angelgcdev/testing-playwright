@@ -12,7 +12,7 @@ Aplicación personal de pruebas web. El panel y el motor se ejecutan en el mismo
 6. El editor se abre al terminar. Pulsa un paso para cambiarlo o arrastra su número para reordenarlo. Pulsa **Guardar** o **Guardar y ejecutar**. Para reutilizar el recorrido, abre **Opciones de grabación**, elige **Guardar como flujo** y guarda los cambios.
 7. En **Mis pruebas**, pulsa **Ejecutar** o abre la lupa y elige **Seleccionar varias**. Desde el menú lateral puedes abrir **Grupos** y **Flujos** o consultar resultados y evidencias en **Historial**.
 
-Para ordenar los pasos, arrastra su número o enfoca la fila y usa Alt + ↑ o Alt + ↓. Puedes añadir acciones y validaciones al final de la lista.
+Para ordenar los pasos, arrastra su número o enfoca la fila y usa Alt + ↑ o Alt + ↓. Graba las acciones y usa **Validar** durante la grabación para añadir comprobaciones.
 
 Durante la grabación, **Validar** resalta el elemento y ofrece comprobaciones según el campo. **Deshacer** retira la última acción nueva del borrador sin revertirla en el sitio. Al reproducir pasos nuevos, Testora puede utilizar un selector alternativo único si falta el principal. El resultado indica cuándo se utilizó. Las pruebas antiguas conservan sus selectores.
 
@@ -22,7 +22,7 @@ Cada proyecto permite un borrador pendiente. Guárdalo o descártalo antes de vo
 
 Al revisar una grabación, los campos reconocidos se marcan como **Generado**. Pasa el cursor sobre **Generado** para ver el tipo y un ejemplo. En la fila del paso de escritura, cambia de **Generado** a **Manual** para editar el texto. Al volver a **Generado**, se oculta el campo y se conserva el texto manual. En campos no reconocidos, seleccionar **Generado** genera texto de ejemplo. Desactiva **Datos aleatorios** para volver a los valores grabados. Las credenciales protegidas quedan fuera de la generación.
 
-Para confirmar un correo o buscar el cliente creado, abre un paso posterior en modo manual y elige el paso de origen en **Reutilizar dato**. También puedes reutilizarlo en **Valor**, **Texto exacto** y **Contiene**. El origen debe estar habilitado y aparecer antes en la misma prueba o flujo. Si grabaste una validación con texto fijo, cambia su origen para que compruebe el nuevo valor.
+Las pruebas guardadas conservan sus vínculos entre datos. El paso que genera el valor debe ejecutarse antes de los que lo utilizan.
 
 El motor carga Faker en español al ejecutar un generador. Cada intento y cada llamada a un flujo utiliza sus propios datos. Los correos usan identificadores aleatorios en el dominio de ejemplo `example.com`. Los teléfonos tienen nueve dígitos por defecto. Los demás valores pueden repetirse.
 

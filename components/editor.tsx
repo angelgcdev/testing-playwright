@@ -1,6 +1,5 @@
 import {
   hasEditableValue,
-  ReuseValue,
   StepValue,
   StepSummary,
   RandomSwitch,
@@ -10,7 +9,6 @@ import type { ShowFiles } from "./files";
 import { useState, useRef } from "react";
 import {
   GripVertical,
-  Plus,
   Globe,
   Workflow,
   MousePointerClick,
@@ -28,39 +26,7 @@ import {
   Camera,
   type LucideIcon,
 } from "lucide-react";
-import { Button } from "./ui/button";
 import type { Row } from "./dashboard";
-// Local to the editor. JSON serialization drops this marker when saving.
-const newManualStep = Symbol("newManualStep");
-export const actions = [
-  "Navegar",
-  "Flujo",
-  "Clic",
-  "Doble clic",
-  "Escribir",
-  "Limpiar",
-  "Seleccionar",
-  "Marcar",
-  "Desmarcar",
-  "Pasar cursor",
-  "Tecla",
-  "Archivo",
-  "Desplazar",
-  "Captura",
-  "Visible",
-  "Oculto",
-  "Texto exacto",
-  "Contiene",
-  "Valor",
-  "Habilitado",
-  "Deshabilitado",
-  "Marcado",
-  "Sin marcar",
-  "Obligatorio",
-  "URL",
-  "Título",
-  "Cantidad",
-];
 const stepIcons: Record<string, LucideIcon> = {
   Navegar: Globe,
   Flujo: Workflow,
@@ -128,25 +94,6 @@ export function Fields({
   );
   const steps: Row[] = v.steps || [];
   const list = useRef<HTMLDivElement>(null);
-  function append(action: string) {
-    const index = steps.length;
-    change("steps", [
-      ...steps,
-      {
-        [newManualStep]: true,
-        enabled: true,
-        action,
-        value: action === "Navegar" ? "/" : "",
-      },
-    ]);
-    requestAnimationFrame(() => {
-      const panel = list.current?.children[index] as HTMLDetailsElement | null;
-      if (!panel) return;
-      panel.open = true;
-      panel.querySelector<HTMLSelectElement>(".stepSettings select")?.focus();
-      panel.scrollIntoView({ block: "center" });
-    });
-  }
   const move = (i: number, j: number) => {
     if (i < 0 || j < 0 || j >= steps.length) return;
     const a = [...steps];
@@ -330,9 +277,6 @@ export function Fields({
                     return next;
                   }),
                 );
-              const target = !["Navegar", "Captura", "URL", "Título"].includes(
-                s.action,
-              );
               const val = [
                 "Navegar",
                 "Escribir",
@@ -384,13 +328,7 @@ export function Fields({
                     onClick={(e) => {
                       if (e.defaultPrevented) return;
                       const panel = e.currentTarget.closest("details");
-                      if (
-                        !hasValue &&
-                        !s.reuse &&
-                        !(newManualStep in s) &&
-                        !panel?.open
-                      )
-                        e.preventDefault();
+                      if (!hasValue && !panel?.open) e.preventDefault();
                     }}
                   >
                     <span
@@ -491,89 +429,9 @@ export function Fields({
                       />
                     ) : null}
                   </div>
-                  <div className="stepSettings">
-                    {newManualStep in s && (
-                      <>
-                        <label>
-                          Acción
-                          <select
-                            aria-label={"Acción " + (i + 1)}
-                            value={s.action}
-                            onChange={(e) =>
-                              update({
-                                action: e.target.value,
-                                generate: undefined,
-                                reuse: undefined,
-                                digits: undefined,
-                                value: "",
-                                target: "",
-                                fileId: undefined,
-                              })
-                            }
-                          >
-                            <optgroup label="Acciones">
-                              {actions.slice(0, 14).map((a) => (
-                                <option key={a}>{a}</option>
-                              ))}
-                            </optgroup>
-                            <optgroup label="Validaciones">
-                              {actions.slice(14).map((a) => (
-                                <option key={a}>{a}</option>
-                              ))}
-                            </optgroup>
-                          </select>
-                        </label>
-                        {target && s.action !== "Flujo" && (
-                          <label>
-                            Selector CSS
-                            <input
-                              aria-label="Localizador CSS"
-                              required={s.enabled !== false}
-                              placeholder="Selector CSS"
-                              value={s.locator?.value || ""}
-                              onChange={(e) =>
-                                update({
-                                  locator: {
-                                    name: s.locator?.name || "Elemento",
-                                    value: e.target.value,
-                                  },
-                                })
-                              }
-                            />
-                          </label>
-                        )}
-                      </>
-                    )}
-                    {canReuse(s.action) && !s.generate && (
-                      <ReuseValue
-                        step={s}
-                        steps={steps}
-                        index={i}
-                        update={update}
-                      />
-                    )}
-                  </div>
                 </details>
               );
             })}
-          </div>
-          <div className="actions">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => append("Navegar")}
-            >
-              <Plus />
-              Agregar acción
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => append("URL")}
-            >
-              <Plus />
-              Agregar validación
-            </Button>
           </div>
           <small>
             Usa variables para datos sensibles. Los valores escritos
