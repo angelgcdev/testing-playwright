@@ -3,6 +3,52 @@ const { PrismaClient } = require("@prisma/client");
 const http = require("node:http");
 
 const { capacity, concurrency } = require("../lib/concurrency.cjs");
+const { centerTestWindow } = require("../lib/test-window.cjs");
+
+test("Centrar una prueba visible respeta otras ventanas y permite redimensionar", async ({
+  playwright,
+}) => {
+  test.skip(process.platform !== "win32", "Ventanas de escritorio de Windows");
+  const browser = await playwright.chromium.launch({ headless: false });
+  try {
+    const host = await browser.newPage({ viewport: null });
+    const page = await browser.newPage({ viewport: null });
+    const geometry = () =>
+      host.evaluate(() => [screenX, screenY, outerWidth, outerHeight]);
+    const before = await geometry();
+    await centerTestWindow(page, "chromium");
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const s = screen;
+          return (
+            Math.abs(outerWidth - s.availWidth * 0.85) <= 1 &&
+            Math.abs(outerHeight - s.availHeight * 0.85) <= 1 &&
+            Math.abs(screenX - s.availLeft - (s.availWidth - outerWidth) / 2) <=
+              1 &&
+            Math.abs(
+              screenY - s.availTop - (s.availHeight - outerHeight) / 2,
+            ) <= 1
+          );
+        }),
+      )
+      .toBe(true);
+    const width = await page.evaluate(() => innerWidth);
+    const session = await page.context().newCDPSession(page);
+    const { windowId, bounds } = await session.send(
+      "Browser.getWindowForTarget",
+    );
+    await session.send("Browser.setWindowBounds", {
+      windowId,
+      bounds: { width: bounds.width - 100 },
+    });
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width - 100);
+    expect(await geometry()).toEqual(before);
+  } finally {
+    await browser.close();
+  }
+});
+
 test("El límite se adapta a CPU, memoria, video y número de pruebas", () => {
   const gib = 2 ** 30;
   expect(capacity({}, 8, 8 * gib)).toBe(4);

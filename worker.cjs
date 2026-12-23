@@ -9,10 +9,11 @@ const { stepLocator } = require("./lib/step-locator.cjs");
 const fs = require("node:fs/promises");
 const { randomUUID } = require("node:crypto");
 const { execFile } = require("node:child_process");
+const { centerTestWindow } = require("./lib/test-window.cjs");
 const db = new PrismaClient();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const bound = (v, min, max) => Math.max(min, Math.min(max, Number(v) || 0));
-function focusBrowserWindow() {
+function arrangeRecordingWindows() {
   if (process.platform !== "win32") return;
   const script = `
 Add-Type -AssemblyName System.Windows.Forms
@@ -163,12 +164,13 @@ async function execute(job, store = db) {
   }, 500);
   async function run(item, attempt) {
     const ctx = await browser.newContext({
-      viewport: recording
-        ? null
-        : {
-            width: bound(s.width, 320, 2560),
-            height: bound(s.height, 400, 1600),
-          },
+      viewport:
+        recording || s.visible
+          ? null
+          : {
+              width: bound(s.width, 320, 2560),
+              height: bound(s.height, 400, 1600),
+            },
       serviceWorkers: "block",
       recordVideo: s.video ? { dir: "storage" } : undefined,
     });
@@ -194,7 +196,7 @@ async function execute(job, store = db) {
       if (s.trace)
         await ctx.tracing.start({ screenshots: true, snapshots: true });
       page = await ctx.newPage();
-      if (recording || s.visible) {
+      if (recording) {
         if (s.browser === "chromium") {
           try {
             const cdp = await ctx.newCDPSession(page);
@@ -206,7 +208,14 @@ async function execute(job, store = db) {
           } catch {}
         }
         await page.bringToFront().catch(() => {});
-        focusBrowserWindow();
+        arrangeRecordingWindows();
+      } else if (s.visible) {
+        await centerTestWindow(page, s.browser).catch((error) =>
+          console.warn(
+            "No se pudo centrar la ventana de prueba:",
+            error.message,
+          ),
+        );
       }
       page.setDefaultTimeout(timeout);
 
@@ -494,7 +503,7 @@ async function execute(job, store = db) {
       headless: !showWindow,
       slowMo: bound(s.slow, 0, 2000),
       args:
-        s.browser === "chromium" && showWindow
+        s.browser === "chromium" && recording
           ? [
               "--window-position=60,40",
               `--window-size=${bound(s.width, 320, 2560)},${bound(s.height, 400, 1600)}`,
