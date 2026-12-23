@@ -4,6 +4,151 @@ const http = require("node:http");
 
 const { capacity, concurrency } = require("../lib/concurrency.cjs");
 const { centerTestWindow } = require("../lib/test-window.cjs");
+const { openLiveView, streamProfile } = require("../lib/live-view.cjs");
+
+test("El visor ajusta los FPS y la calidad según el paralelismo", () => {
+  for (const [count, fps, quality] of [
+    [1, 30, 80],
+    [2, 20, 80],
+    [3, 15, 75],
+    [4, 15, 75],
+    [5, 10, 70],
+    [8, 10, 70],
+    [9, 5, 65],
+    [32, 5, 65],
+  ]) {
+    expect(streamProfile(count)).toEqual({ fps, quality });
+  }
+});
+
+test("Dos visores CDP en mosaico mantienen imágenes y clics independientes", async ({
+  playwright,
+}) => {
+  test.skip(process.platform !== "win32", "Ventanas de escritorio de Windows");
+  const source = await playwright.chromium.launch();
+  const viewer = await playwright.chromium.launch({ headless: false });
+  try {
+    const pair = await Promise.all(
+      [0, 1].map(async (index) => {
+        const page = await source.newPage({
+          viewport: { width: 1920, height: 1080 },
+        });
+        const original = page.screenshot.bind(page);
+        let polls = 0;
+        page.screenshot = (...args) => {
+          polls++;
+          return original(...args);
+        };
+        const view = await openLiveView(viewer, page, String(index), {
+          index,
+          count: 2,
+        });
+        await page.setContent(`<body style="background:${index ? "blue" : "red"}">
+        <button style="position:fixed;right:0;bottom:0" onclick="document.body.style.background='lime'">Cambiar</button>`);
+        const color = () =>
+          view.evaluate(() => {
+            const img = document.images[0];
+            if (!img.naturalWidth) return -1;
+            const ctx = document.createElement("canvas").getContext("2d");
+            ctx.drawImage(img, 0, 0);
+            const rgb = [...ctx.getImageData(5, 5, 1, 1).data].slice(0, 3);
+            return rgb.findIndex((c) => c > 230);
+          });
+        await expect.poll(color).toBe(index ? 2 : 0);
+        return { view, page, color, original, polls: () => polls };
+      }),
+    );
+    const [a, b] = pair;
+    const left = await a.view.evaluate(() => screenX + outerWidth);
+    expect(left).toBeLessThanOrEqual(
+      (await b.view.evaluate(() => screenX)) + 1,
+    );
+    await a.page.getByText("Cambiar").click({ timeout: 2000 });
+    await expect.poll(a.color).toBe(1);
+    expect(await b.color()).toBe(2);
+    const png = await a.original();
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1920, 1080]);
+    expect(a.polls() + b.polls()).toBe(0);
+  } finally {
+    await viewer.close();
+    await source.close();
+  }
+});
+
+for (const engine of ["chromium", "firefox", "webkit"]) {
+  test(`El visor mantiene el botón de escritorio en ${engine}`, async ({
+    playwright,
+  }) => {
+    test.skip(
+      process.platform !== "win32",
+      "Ventanas de escritorio de Windows",
+    );
+    const source = await playwright[engine].launch();
+    let viewer;
+    try {
+      viewer = await playwright.chromium.launch({ headless: false });
+      const page = await source.newPage({
+        viewport: { width: 1920, height: 1080 },
+      });
+      const view = await openLiveView(viewer, page, "Clientes");
+      await page.setContent(`<style>
+        button { position:fixed; bottom:0; right:0 }
+        @media (max-width:1500px) { button { display:none } }
+      </style><button onclick="this.textContent='Listo'">Clientes</button>`);
+      const session = await view.context().newCDPSession(view);
+      const { windowId } = await session.send("Browser.getWindowForTarget");
+      await session.send("Browser.setWindowBounds", {
+        windowId,
+        bounds: { width: 800, height: 600 },
+      });
+      await expect
+        .poll(() => view.evaluate(() => innerWidth))
+        .toBeLessThan(900);
+      const img = view.locator("img");
+      await expect(img).toHaveCSS("object-fit", "contain");
+      if (engine === "chromium") {
+        const checkSize = async () => {
+          const scale = await view.evaluate(() =>
+            Math.min(innerWidth / 1920, innerHeight / 1080, 1),
+          );
+          await expect
+            .poll(() =>
+              img.evaluate(
+                (el, scale) =>
+                  Math.max(
+                    Math.abs(el.naturalWidth - 1920 * scale),
+                    Math.abs(el.naturalHeight - 1080 * scale),
+                  ),
+                scale,
+              ),
+            )
+            .toBeLessThanOrEqual(2);
+        };
+        await checkSize();
+        await session.send("Browser.setWindowBounds", {
+          windowId,
+          bounds: { width: 1050, height: 530 },
+        });
+        await expect
+          .poll(() => view.evaluate(() => innerWidth))
+          .toBeGreaterThan(900);
+        await checkSize();
+      } else {
+        await expect(img).toHaveJSProperty("naturalWidth", 1920);
+        await expect(img).toHaveJSProperty("naturalHeight", 1080);
+      }
+      expect(await page.evaluate(() => [innerWidth, innerHeight])).toEqual([
+        1920, 1080,
+      ]);
+      await page.getByText("Clientes").click({ timeout: 2000 });
+      await view.close();
+      await expect(page.getByText("Listo")).toBeVisible();
+    } finally {
+      await viewer?.close();
+      await source.close();
+    }
+  });
+}
 
 test("Centrar una prueba visible respeta otras ventanas y permite redimensionar", async ({
   playwright,
@@ -170,6 +315,9 @@ test("Ajustes del proyecto y ejecución de selecciones", async ({ page }) => {
       await expect(dialog.getByLabel("Ancho (px)")).toBeVisible();
       await expect(dialog.getByLabel("Navegación (ms)")).toHaveValue("30000");
       await expect(dialog.getByLabel("Captura (ms)")).toHaveValue("10000");
+      const layout = dialog.getByLabel("Ventanas en paralelo");
+      await expect(layout).toHaveValue(limit === 2 ? "tile" : "cascade");
+      if (limit === 2) await layout.selectOption("cascade");
       expect(
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true);

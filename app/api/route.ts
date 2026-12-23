@@ -140,6 +140,7 @@ const config = z.object({
     retention: z.number().int().min(0).optional(),
     shot: z.boolean(),
     visible: z.boolean().optional(),
+    windowLayout: z.enum(["tile", "cascade", "center"]).optional(),
     video: z.boolean().optional(),
     trace: z.boolean().optional(),
   }),

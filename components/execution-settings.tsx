@@ -71,6 +71,17 @@ export function ExecutionSettings({ v, set }: Props) {
           {number("retention", "Conservar evidencias (días)", 0)}
         </div>
         <p>Con 0 días, las evidencias se conservan indefinidamente.</p>
+        <label>
+          Ventanas en paralelo
+          <select
+            value={v.windowLayout ?? "tile"}
+            onChange={(e) => change("windowLayout", e.target.value)}
+          >
+            <option value="tile">Mosaico</option>
+            <option value="cascade">Cascada</option>
+            <option value="center">Centradas</option>
+          </select>
+        </label>
       </details>
     </div>
   );

@@ -9,7 +9,7 @@ const { stepLocator } = require("./lib/step-locator.cjs");
 const fs = require("node:fs/promises");
 const { randomUUID } = require("node:crypto");
 const { execFile } = require("node:child_process");
-const { centerTestWindow } = require("./lib/test-window.cjs");
+const { openLiveView } = require("./lib/live-view.cjs");
 const db = new PrismaClient();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const bound = (v, min, max) => Math.max(min, Math.min(max, Number(v) || 0));
@@ -65,7 +65,7 @@ for ($i = 0; $i -lt 6; $i++) {
     () => {},
   );
 }
-async function execute(job, store = db) {
+async function execute(job, store = db, batch) {
   const { id, kind, payload: d, result } = job;
   const start = Date.now(),
     s = d.settings,
@@ -127,6 +127,7 @@ async function execute(job, store = db) {
         .slice(0, 500),
     );
   let browser,
+    viewer,
     stopped = false,
     failed = false;
   const update = async (status = "En curso") =>
@@ -162,15 +163,14 @@ async function execute(job, store = db) {
       }
     } catch {}
   }, 500);
-  async function run(item, attempt) {
+  async function run(item, attempt, placement) {
     const ctx = await browser.newContext({
-      viewport:
-        recording || s.visible
-          ? null
-          : {
-              width: bound(s.width, 320, 2560),
-              height: bound(s.height, 400, 1600),
-            },
+      viewport: recording
+        ? null
+        : {
+            width: bound(s.width, 320, 2560),
+            height: bound(s.height, 400, 1600),
+          },
       serviceWorkers: "block",
       recordVideo: s.video ? { dir: "storage" } : undefined,
     });
@@ -209,12 +209,9 @@ async function execute(job, store = db) {
         }
         await page.bringToFront().catch(() => {});
         arrangeRecordingWindows();
-      } else if (s.visible) {
-        await centerTestWindow(page, s.browser).catch((error) =>
-          console.warn(
-            "No se pudo centrar la ventana de prueba:",
-            error.message,
-          ),
+      } else if (viewer) {
+        await openLiveView(viewer, page, item.name, placement).catch((error) =>
+          console.warn("No se pudo abrir el visor:", error.message),
         );
       }
       page.setDefaultTimeout(timeout);
@@ -498,9 +495,8 @@ async function execute(job, store = db) {
         password = await readPassword(current.protectedPassword);
       s.trace = false;
     }
-    const showWindow = recording || s.visible;
     browser = await { chromium, firefox, webkit }[s.browser].launch({
-      headless: !showWindow,
+      headless: !recording,
       slowMo: bound(s.slow, 0, 2000),
       args:
         s.browser === "chromium" && recording
@@ -510,6 +506,11 @@ async function execute(job, store = db) {
             ]
           : [],
     });
+    if (!recording && s.visible) {
+      viewer = batch
+        ? await batch.viewer()
+        : await chromium.launch({ headless: false });
+    }
     const queue =
       kind === "suites"
         ? d.item.items
@@ -517,14 +518,20 @@ async function execute(job, store = db) {
             .map((k) => d.cases.find((c) => c.id === k))
         : [d.item];
     if (!queue.length) throw Error("Suite vacía");
+    const slots = concurrency(s, queue.length);
     await Promise.all(
-      Array.from({ length: concurrency(s, queue.length) }, async () => {
+      Array.from({ length: slots }, async (_, index) => {
+        const placement = {
+          index: batch?.index ?? index,
+          count: batch?.count ?? slots,
+          layout: s.windowLayout,
+        };
         while (queue.length && !stopped) {
           const item = queue.shift();
           if (!item?.steps.some((x) => x.enabled !== false))
             throw Error("Caso vacío o eliminado");
           for (let n = 0; n <= bound(s.retries, 0, 3) && !stopped; n++) {
-            if (await run(item, n + 1)) break;
+            if (await run(item, n + 1, placement)) break;
             if (n + 1 > bound(s.retries, 0, 3)) failed = true;
           }
         }
@@ -535,6 +542,7 @@ async function execute(job, store = db) {
     result.error = message(e);
   } finally {
     clearInterval(timer);
+    if (!batch) await viewer?.close().catch(() => {});
     await browser?.close().catch(() => {});
     sample();
     await update(failed ? "Fallida" : recording ? "Lista" : "Exitosa");
@@ -572,12 +580,12 @@ async function expire() {
     }
   }
 }
-async function runPending(job) {
+async function runPending(job, batch) {
   const { count } = await db.job.updateMany({
     where: { id: job.id, status: "Pendiente" },
     data: { status: "En curso" },
   });
-  if (count) await execute(job);
+  if (count) await execute(job, db, batch);
 }
 
 async function runSelection(first) {
@@ -597,28 +605,34 @@ async function runSelection(first) {
     first.payload.automatic ? { ...settings, parallel: "auto" } : settings,
     jobs.length,
   );
-  await Promise.all(
-    Array.from({ length: limit }, async () => {
-      while (jobs.length) {
-        const { id } = jobs.shift();
-        try {
-          const job = await db.job.findUnique({ where: { id } });
-          if (job) {
-            job.result.parallel = limit;
-            await runPending(job);
+  let sharedViewer;
+  const viewer = () => (sharedViewer ??= chromium.launch({ headless: false }));
+  try {
+    await Promise.all(
+      Array.from({ length: limit }, async (_, index) => {
+        while (jobs.length) {
+          const { id } = jobs.shift();
+          try {
+            const job = await db.job.findUnique({ where: { id } });
+            if (job) {
+              job.result.parallel = limit;
+              await runPending(job, { index, count: limit, viewer });
+            }
+          } catch (error) {
+            console.error(error.message);
+            await db.job
+              .updateMany({
+                where: { id, status: "En curso" },
+                data: { status: "Interrumpida" },
+              })
+              .catch((e) => console.error(e.message));
           }
-        } catch (error) {
-          console.error(error.message);
-          await db.job
-            .updateMany({
-              where: { id, status: "En curso" },
-              data: { status: "Interrumpida" },
-            })
-            .catch((e) => console.error(e.message));
         }
-      }
-    }),
-  );
+      }),
+    );
+  } finally {
+    await sharedViewer?.then((browser) => browser.close()).catch(() => {});
+  }
 }
 
 async function main() {
