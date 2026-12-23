@@ -1,7 +1,7 @@
 import { manage, preview, assets } from "@/lib/file-store";
 import { protectPassword } from "@/lib/credentials.cjs";
 import { db } from "@/lib/db";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir, rm } from "node:fs/promises";
 import { z } from "zod";
 export const dynamic = "force-dynamic";
 function local(r: Request) {
@@ -150,7 +150,61 @@ export async function POST(r: Request) {
   try {
     const b = await r.json();
     const id = Number(b.id);
-    if (b.action === "save") {
+    if (b.action === "deleteProject") {
+      const target = z
+        .object({
+          id: z.number().int().positive(),
+          version: z.number().int().positive(),
+        })
+        .parse(b);
+      const result = await db.$transaction(
+        async (tx) => {
+          const project = await tx.project.findFirst({
+            where: target,
+            select: { id: true },
+          });
+          if (!project)
+            return {
+              error: "El proyecto cambió o ya no existe. Recarga la página.",
+            };
+          const jobs = await tx.job.findMany({
+            where: { projectId: id },
+            select: { id: true, status: true },
+          });
+          const active = ["Pendiente", "En curso", "Pausada", "Finalizando"];
+          if (jobs.some((job) => active.includes(job.status)))
+            return {
+              error:
+                "Espera a que terminen las grabaciones y ejecuciones del proyecto.",
+            };
+          await tx.job.deleteMany({ where: { projectId: id } });
+          await tx.project.delete({ where: target });
+          return { jobs };
+        },
+        { isolationLevel: "Serializable" },
+      );
+      if (result.error) return err(result.error);
+      try {
+        await rm("storage/uploads/" + target.id, {
+          recursive: true,
+          force: true,
+        });
+        const ids = new Set(result.jobs!.map((job) => job.id));
+        if (ids.size) {
+          for (const file of await readdir("storage")) {
+            const match = /^(\d+)-[\da-f-]+\.(png|zip|webm)$/.exec(file);
+            if (match && ids.has(Number(match[1])))
+              await rm("storage/" + file, { force: true });
+          }
+        }
+      } catch {
+        return Response.json({
+          warning:
+            "Proyecto eliminado. No se pudieron limpiar todos los archivos del disco.",
+        });
+      }
+      return Response.json({ ok: true });
+    } else if (b.action === "save") {
       const data = {
         name: z.string().trim().min(1).max(160).parse(b.name),
         data: config.parse(b.data),

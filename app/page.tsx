@@ -22,10 +22,15 @@ import {
   RefreshCw,
   Pencil,
   ArrowRight,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TestList } from "@/components/test-list";
-import { ProjectDetails, ProjectTitle } from "@/components/project-details";
+import {
+  ProjectDetails,
+  ProjectTitle,
+  RowMenu,
+} from "@/components/project-details";
 import { Recorder } from "@/components/recorder";
 import { Fields } from "@/components/editor";
 import { applyAutomaticRandom } from "@/components/step-value";
@@ -149,6 +154,7 @@ export default function Page() {
     return () => clearTimeout(timer);
   }, [notice]);
   function dismiss() {
+    if (busy && modal === "deleteProject") return;
     if (v.draftId) {
       reviews.current.set(modal + v.draftId, v);
       notify("Borrador conservado en esta pestaña");
@@ -352,6 +358,27 @@ export default function Page() {
         go(modal);
       }
       if (play) await launch(modal, { id: savedId });
+    });
+  }
+  function deleteProject() {
+    task(async () => {
+      const result = await request({
+        action: "deleteProject",
+        id: v.id,
+        version: v.version,
+      });
+      if (p.id === v.id) {
+        const next = projects.find((project) => project.id !== v.id);
+        current.current = next?.id ?? 0;
+        P(current.current);
+        E("");
+        if (next) localStorage.project = next.id;
+        else localStorage.removeItem("project");
+      }
+      go("projects");
+      await refresh();
+      if (result.warning) Err(result.warning);
+      else notify("Proyecto eliminado");
     });
   }
   function remove(x: Row) {
@@ -749,7 +776,7 @@ export default function Page() {
                 />
               )}
               {tab === "projects" && (
-                <section className="card flush">
+                <section className="card flush projectList">
                   <div className="sectionline">
                     {search}
                     <small>{visible.length} registros</small>
@@ -788,6 +815,24 @@ export default function Page() {
                           <ArrowRight />
                         </button>
                       </div>
+                      <RowMenu name={x.name} disabled={busy || recording}>
+                        <button onClick={() => edit("projects", x)}>
+                          <Pencil />
+                          Renombrar
+                        </button>
+                        <button
+                          onClick={() =>
+                            edit("deleteProject", {
+                              id: x.id,
+                              name: x.name,
+                              version: x.version,
+                            })
+                          }
+                        >
+                          <Trash2 />
+                          Eliminar proyecto
+                        </button>
+                      </RowMenu>
                     </div>
                   ))}
                 </section>
@@ -887,20 +932,44 @@ export default function Page() {
           e.preventDefault();
           dismiss();
         }}
-        aria-label="Editor"
+        aria-label={modal === "deleteProject" ? "Eliminar proyecto" : "Editor"}
       >
         <div className="sectionline">
           <h2>
-            {modal === "detail"
-              ? detail?.name
-              : modal === "settings"
-                ? "Configuración del proyecto"
-                : (v.id ? "Editar " : "Crear ") + nav[modal]?.[2]}
+            {modal === "deleteProject"
+              ? "¿Eliminar proyecto?"
+              : modal === "detail"
+                ? detail?.name
+                : modal === "settings"
+                  ? "Configuración del proyecto"
+                  : (v.id ? "Editar " : "Crear ") + nav[modal]?.[2]}
           </h2>
           <div className="tools">{tool(X, "Cerrar", dismiss)}</div>
         </div>
         {!editing && message}
-        {modal === "detail" && detail ? (
+        {modal === "deleteProject" ? (
+          <div className="form">
+            <p>
+              Se eliminarán <strong className="projectName">{v.name}</strong> y
+              todos sus entornos, credenciales, pruebas, flujos, grupos,
+              archivos e historial de ejecuciones.
+            </p>
+            <strong>Esta acción no se puede deshacer.</strong>
+            <div className="actions end">
+              <Button variant="outline" disabled={busy} onClick={dismiss}>
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={busy}
+                onClick={deleteProject}
+              >
+                <Trash2 />
+                {busy ? "Eliminando…" : "Eliminar proyecto"}
+              </Button>
+            </div>
+          </div>
+        ) : modal === "detail" && detail ? (
           <div className="form">
             <div className="actions">
               <Status value={detail.status} />

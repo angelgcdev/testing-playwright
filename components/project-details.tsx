@@ -95,7 +95,7 @@ export function ProjectDetails({
   remove: (row: Row) => void;
 }) {
   const environments: Row[] = project.data.envs;
-  const [menu, setMenu] = useState("");
+
   return (
     <section aria-label="Entornos">
       <div className="sectionline">
@@ -142,61 +142,79 @@ export function ProjectDetails({
                   Usar
                 </Button>
               )}
-              <div
-                className="more"
-                onBlur={(e) => {
-                  if (!e.currentTarget.contains(e.relatedTarget)) setMenu("");
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    setMenu("");
-                    e.currentTarget.querySelector("button")?.focus();
+              <RowMenu name={row.name} disabled={recording}>
+                {" "}
+                <button onClick={() => edit("envs", row)}>
+                  <Pencil />
+                  Editar
+                </button>
+                <button
+                  title="Duplicar sin contraseña"
+                  onClick={() =>
+                    edit("envs", {
+                      ...row,
+                      id: undefined,
+                      hasPassword: false,
+                      name: row.name + " (copia)",
+                    })
                   }
-                }}
-              >
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={recording}
-                  aria-label={"Opciones de " + row.name}
-                  aria-expanded={menu === row.id}
-                  onClick={() => setMenu(menu === row.id ? "" : row.id)}
                 >
-                  <Ellipsis />
-                </Button>
-                {menu === row.id && (
-                  <div className="popup" onClick={() => setMenu("")}>
-                    <button onClick={() => edit("envs", row)}>
-                      <Pencil />
-                      Editar
-                    </button>
-                    <button
-                      title="Duplicar sin contraseña"
-                      onClick={() =>
-                        edit("envs", {
-                          ...row,
-                          id: undefined,
-                          hasPassword: false,
-                          name: row.name + " (copia)",
-                        })
-                      }
-                    >
-                      <Copy />
-                      Duplicar
-                    </button>
-                    {environments.length > 1 && (
-                      <button className="deleteEnv" onClick={() => remove(row)}>
-                        <Trash2 />
-                        Eliminar
-                      </button>
-                    )}
-                  </div>
+                  <Copy />
+                  Duplicar
+                </button>
+                {environments.length > 1 && (
+                  <button className="deleteEnv" onClick={() => remove(row)}>
+                    <Trash2 />
+                    Eliminar
+                  </button>
                 )}
-              </div>
+              </RowMenu>
             </div>
           </section>
         );
       })}
     </section>
+  );
+}
+
+export function RowMenu({
+  name,
+  disabled,
+  children,
+}: {
+  name: string;
+  disabled: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div
+      className="more"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          setOpen(false);
+          e.currentTarget.querySelector("button")?.focus();
+        }
+      }}
+    >
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={disabled}
+        aria-label={"Opciones de " + name}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Ellipsis />
+      </Button>
+      {open && (
+        <div className="popup" onClick={() => setOpen(false)}>
+          {children}
+        </div>
+      )}
+    </div>
   );
 }

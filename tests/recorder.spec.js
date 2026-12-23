@@ -744,3 +744,71 @@ test("Interruptor de datos · producto, precio y descripción sin modificar el a
     await db.$disconnect();
   }
 });
+
+test("Renombrar y eliminar un proyecto con historial desde el menú", async ({ page }) => {
+  const db = new PrismaClient();
+  const fs = require("node:fs/promises");
+  const name = "QA eliminación " + crypto.randomUUID();
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const dialog = page.getByRole("dialog");
+  const origin = "http://127.0.0.1:3000";
+  let shot;
+  try {
+    // Aislar la lista para comprobar el último proyecto sin borrar otros.
+    await page.route("**/api?project=*", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch();
+      const data = await response.json();
+      data.projects = data.projects.filter((p) => p.name.startsWith(name));
+      if (!data.projects.length) {
+        data.jobs = [];
+        data.draft = null;
+      }
+      await route.fulfill({ response, json: data });
+    });
+    await page.goto(origin);
+    await button("Crear proyecto").click();
+    await dialog.getByLabel("Nombre", { exact: true }).fill(name);
+    await dialog.getByLabel("URL base").fill("https://example.org");
+    await button("Guardar").click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await button("Proyectos").click();
+    await button("Opciones de " + name).click();
+    await button("Renombrar").click();
+    const renamed = name + " nuevo";
+    await dialog.getByLabel("Nombre", { exact: true }).fill(renamed);
+    await button("Guardar").click();
+    const menu = button("Opciones de " + renamed);
+    await menu.click();
+    await button("Eliminar proyecto").click();
+    await expect(dialog).toContainText(renamed);
+    await button("Cancelar").click();
+    const project = await db.project.findFirstOrThrow({ where: { name: renamed } });
+    const job = await db.job.create({
+      data: {
+        projectId: project.id, kind: "record", status: "Pausada",
+        name, payload: {}, result: { steps: [] },
+      },
+    });
+    await menu.click();
+    await button("Eliminar proyecto").click();
+    const confirm = dialog.getByRole("button", { name: "Eliminar proyecto" });
+    await confirm.click();
+    await expect(dialog.getByRole("alert")).toContainText("grabaciones");
+    await db.job.update({ where: { id: job.id }, data: { status: "Lista" } });
+    shot = "storage/" + job.id + "-" + crypto.randomUUID() + ".png";
+    await fs.mkdir("storage", { recursive: true });
+    await fs.writeFile(shot, "QA", { flag: "wx" });
+    await confirm.click();
+    await expect(button("Crear proyecto")).toBeVisible();
+    expect(await db.project.findUnique({ where: { id: project.id } })).toBeNull();
+    expect(await db.job.findUnique({ where: { id: job.id } })).toBeNull();
+    await expect(fs.access(shot)).rejects.toMatchObject({ code: "ENOENT" });
+  } finally {
+    if (shot) await fs.rm(shot, { force: true });
+    const where = { name: { startsWith: name } };
+    await db.job.deleteMany({ where: { project: where } });
+    await db.project.deleteMany({ where });
+    await db.$disconnect();
+  }
+});

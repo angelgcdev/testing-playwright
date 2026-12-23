@@ -1998,3 +1998,16 @@ dialog.envDrawer {
     transition: none;
   }
 }
+
+.card.projectList {
+  overflow: visible;
+}
+.projectList .popup {
+  width: 196px;
+}
+.projectList .popup button:last-child {
+  border-top: 1px solid var(--line);
+}
+.projectList .entry {
+  gap: 6px;
+}
