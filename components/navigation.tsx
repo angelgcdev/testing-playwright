@@ -81,7 +81,7 @@ export function Navigation({
         aria-label={label}
         title={label}
         aria-current={
-          (["general", "envs"].includes(tab) ? "projects" : tab) === key
+          (tab === "envs" ? "projects" : tab) === key
             ? "page"
             : undefined
         }

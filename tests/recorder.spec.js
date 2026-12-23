@@ -377,7 +377,7 @@ test("Crear proyecto con credenciales y gestionar entornos independientes", asyn
     await expect(
       page.getByRole("heading", { name, exact: true, level: 1 }),
     ).toBeVisible();
-    await button("Gestionar entornos").click();
+    await expect(button("General")).toHaveCount(0);
     await expect(page.getByText("qa@example.org")).toBeVisible();
     await button("Nuevo entorno").click();
     await dialog.getByLabel("Nombre", { exact: true }).fill("Desarrollo");
@@ -389,13 +389,18 @@ test("Crear proyecto con credenciales y gestionar entornos independientes", asyn
     await button("Mis pruebas").click();
     await picker.selectOption({ label: "Gestionar entornos" });
     await expect(button("Nuevo entorno")).toBeVisible();
-    await button("General").click();
+    await expect(button("Ver pruebas")).toBeVisible();
     await expect(
       page.getByText("https://dev.example.org", { exact: true }),
     ).toBeVisible();
     await button("Proyectos").click();
     await button("Abrir " + name).click();
-    await page.getByRole("button", { name: /^Entornos/ }).click();
+    await button("Opciones de Desarrollo").click();
+    await button("Editar").click();
+    await expect(dialog.getByLabel("URL base")).toHaveValue(
+      "https://dev.example.org",
+    );
+    await page.keyboard.press("Escape");
     await expect(page.getByText("Sin credenciales")).toBeVisible();
     const project = await db.project.findFirstOrThrow({ where: { name } });
     const [local, dev] = project.data.envs;
@@ -405,13 +410,28 @@ test("Crear proyecto con credenciales y gestionar entornos independientes", asyn
     );
     expect(dev.protectedPassword).toBeUndefined();
     expect(JSON.stringify(project.data)).not.toContain("fake-test-secret");
+    await button("Opciones de Local").click();
+    await button("Duplicar").click();
+    await expect(dialog.getByLabel("Nombre", { exact: true })).toHaveValue(
+      "Local (copia)",
+    );
+    await button("Guardar").click();
+    const copy = button("Opciones de Local (copia)");
+    await copy.click();
+    page.once("dialog", (confirmation) => confirmation.accept());
+    await button("Eliminar").click();
+    await expect(copy).toHaveCount(0);
     await page.setViewportSize({ width: 375, height: 740 });
+    await button("Editar nombre").click();
+    await page.getByLabel("Nombre del proyecto").fill(name + " móvil");
+    await button("Guardar nombre").click();
+    await expect(page.getByRole("heading", { name: name + " móvil" })).toBeVisible();
     await expect(button("Nuevo entorno")).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(375);
   } finally {
-    await db.project.deleteMany({ where: { name } });
+    await db.project.deleteMany({ where: { name: { in: [name, name + " móvil"] } } });
     await db.$disconnect();
   }
 });

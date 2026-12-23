@@ -1752,24 +1752,25 @@ dialog.sideDrawer {
   display: none;
 }
 
-.projectTabs {
+
+dialog.envDrawer {
+  margin: 0 0 0 auto;
+  width: min(100vw, 480px);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+}
+.projectTitle {
   display: flex;
-  gap: 24px;
-  margin-bottom: 28px;
-  border-bottom: 1px solid var(--line);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
-.projectTabs button {
-  color: var(--muted);
-  padding: 10px 2px;
-  font-weight: 550;
-  border-bottom: 2px solid transparent;
-}
-.projectTabs button[aria-current],
-.projectTabs button:hover {
-  color: var(--purple);
-  border-color: currentColor;
-}
-.projectTabs small,
+.projectTitle input { min-width: 0; }
+.projectPanel .popup button:not(.deleteEnv) { color: var(--ink); }
+.projectPanel .deleteEnv { border-top: 1px solid var(--line); }
 .activeEnv {
   background: var(--wash);
   color: var(--purple);
@@ -1790,8 +1791,8 @@ dialog.sideDrawer {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 18px;
-  padding: 22px;
-  margin-bottom: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
 }
 .projectName,
 .projectPanel > div,
@@ -1816,7 +1817,7 @@ dialog.sideDrawer {
   font-size: 13px;
 }
 .projectPanel p + small {
-  margin-top: 10px;
+  margin-top: 6px;
 }
 .projectPanel small svg {
   width: 15px;
@@ -1847,10 +1848,8 @@ dialog.sideDrawer {
   width: 100%;
 }
 @media (max-width: 600px) {
-  .projectPanel {
-    padding: 16px;
-  }
   .projectPanel .actions {
+    margin-left: auto;
     gap: 2px;
   }
 }

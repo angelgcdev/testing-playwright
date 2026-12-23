@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TestList } from "@/components/test-list";
-import { ProjectDetails } from "@/components/project-details";
+import { ProjectDetails, ProjectTitle } from "@/components/project-details";
 import { Recorder } from "@/components/recorder";
 import { Fields } from "@/components/editor";
 import { applyAutomaticRandom } from "@/components/step-value";
@@ -38,7 +38,6 @@ import {
 } from "@/components/dashboard";
 
 const nav: Record<string, [string, typeof Sun, string?, string?]> = {
-  general: ["General", FolderKanban],
   projects: [
     "Proyectos",
     FolderKanban,
@@ -270,12 +269,12 @@ export default function Page() {
         : cached || next,
     );
   }
-  async function save(patch: Row, draftId?: number) {
+  async function save(patch: Row, draftId?: number, name = p.name) {
     await request({
       action: "save",
       id: p.id,
       version: p.version,
-      name: p.name,
+      name,
       data: { ...d, ...patch },
       draft: draftId,
     });
@@ -307,7 +306,7 @@ export default function Page() {
         });
         await refresh();
         if (v.id) M("");
-        else choose(r.id, "general");
+        else choose(r.id, "envs");
         notify("Proyecto guardado");
         return;
       }
@@ -435,7 +434,7 @@ export default function Page() {
     );
   }
   const library = ["cases", "flows", "suites"].includes(tab);
-  const projectDetail = tab === "general" || tab === "envs";
+  const projectDetail = tab === "envs";
   const config = ["projects", "envs", "files"].includes(tab);
   const history = jobs.filter(
     (j) =>
@@ -495,13 +494,7 @@ export default function Page() {
           Grabación terminada. Puedes corregir cualquier paso.
         </div>
       )}
-      <Fields
-        showFiles={setFileEdit}
-        kind={modal}
-        v={v}
-        set={V}
-        d={d}
-      />
+      <Fields showFiles={setFileEdit} kind={modal} v={v} set={V} d={d} />
       {v.draftId && (
         <details className="draftOptions">
           <summary>Opciones de grabación</summary>
@@ -609,20 +602,37 @@ export default function Page() {
                 </button>
               )}
               <div className="heading">
-                <div>
-                  <h1>
-                    {tab === "record"
-                      ? draft
-                        ? draft.name
-                        : origin === "flows"
-                          ? "Nuevo flujo"
-                          : "¿Qué quieres probar?"
-                      : projectDetail
-                        ? p.name
+                {projectDetail ? (
+                  <>
+                    <ProjectTitle
+                      key={p.id}
+                      name={p.name}
+                      busy={busy}
+                      rename={(name, done) =>
+                        task(async () => {
+                          await save({}, undefined, name);
+                          done();
+                        })
+                      }
+                    />
+                    <Button onClick={() => go("cases")}>
+                      Ver pruebas <ArrowRight />
+                    </Button>
+                  </>
+                ) : (
+                  <div>
+                    <h1>
+                      {tab === "record"
+                        ? draft
+                          ? draft.name
+                          : origin === "flows"
+                            ? "Nuevo flujo"
+                            : "¿Qué quieres probar?"
                         : title}
-                  </h1>
-                  {config && !projectDetail && <p>{subtitle}</p>}
-                </div>
+                    </h1>
+                    {config && !projectDetail && <p>{subtitle}</p>}
+                  </div>
+                )}
                 {library && (
                   <div className="actions">
                     <div className="tools">
@@ -731,8 +741,6 @@ export default function Page() {
               {projectDetail && (
                 <ProjectDetails
                   project={p}
-                  tab={tab}
-                  go={go}
                   env={env}
                   recording={recording}
                   useEnv={E}
@@ -758,9 +766,7 @@ export default function Page() {
                         className="grow projectName"
                         disabled={recording}
                         onClick={() =>
-                          p.id === x.id
-                            ? go("general")
-                            : choose(x.id, "general")
+                          p.id === x.id ? go("envs") : choose(x.id, "envs")
                         }
                       >
                         <b>{x.name}</b>
@@ -776,9 +782,7 @@ export default function Page() {
                           title="Abrir proyecto"
                           aria-label={"Abrir " + x.name}
                           onClick={() =>
-                            p.id === x.id
-                              ? go("general")
-                              : choose(x.id, "general")
+                            p.id === x.id ? go("envs") : choose(x.id, "envs")
                           }
                         >
                           <ArrowRight />
@@ -872,7 +876,13 @@ export default function Page() {
       </div>
       <dialog
         ref={dialog}
-        className={["cases", "flows", "detail"].includes(modal) ? "wide" : ""}
+        className={
+          modal === "envs"
+            ? "envDrawer"
+            : ["cases", "flows", "detail"].includes(modal)
+              ? "wide"
+              : ""
+        }
         onCancel={(e) => {
           e.preventDefault();
           dismiss();
