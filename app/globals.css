@@ -401,6 +401,9 @@ dialog::backdrop {
 dialog.wide {
   width: min(96vw, 960px);
 }
+dialog.settingsDialog {
+  width: min(94vw, 660px);
+}
 dialog > .sectionline {
   border-bottom: 1px solid var(--line);
 }
@@ -2017,7 +2020,7 @@ dialog.envDrawer {
 
 .executionSettings {
   display: grid;
-  gap: 12px;
+  gap: 20px;
   grid-template-columns: minmax(0, 1fr);
 }
 .executionSettings p {
@@ -2029,13 +2032,20 @@ dialog.envDrawer {
 .executionSettings fieldset, .executionSettings details {
   min-width: 0;
   border-top: 1px solid var(--line);
-  padding-top: 8px;
+  padding-top: 16px;
+}
+.executionSettings fieldset {
+  display: grid;
+  gap: 4px;
+}
+.executionSettings fieldset p {
+  margin-top: 8px;
 }
 .executionSettings legend, .executionSettings summary {
   font-size: 14px;
   font-weight: 600;
 }
-.executionSettings legend { padding-right: 10px; }
+.executionSettings legend { padding-right: 12px; }
 .executionSettings .inline, .executionSettings summary {
   display: flex;
   align-items: center;
@@ -2045,13 +2055,13 @@ dialog.envDrawer {
 }
 .executionSettings summary { color: var(--purple); }
 .executionSettings summary::-webkit-details-marker { display: none; }
-.executionSettings details[open] svg { transform: rotate(180deg); }
+.executionSettings details[open] > summary svg { transform: rotate(180deg); }
 .executionSettings .inline:hover { color: var(--purple); }
 .executionSettings input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
-.executionSettings details p { margin-top: 10px; }
-.executionSettings input, .executionSettings select { scroll-margin-block: 90px; }
+.executionSettings details p { margin-top: 8px; }
+.executionSettings input, .executionSettings select { scroll-margin-block: 96px; }
 @media (max-width: 540px) {
-  .executionSettings .pair { grid-template-columns: 1fr; gap: 10px; }
+  .executionSettings .pair { grid-template-columns: 1fr; gap: 16px; }
   .executionSettings .inline, .executionSettings summary { min-height: 44px; }
 }
 

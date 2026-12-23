@@ -1,29 +1,64 @@
 import type { Row } from "./dashboard";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, RotateCcw } from "lucide-react";
+import { Button } from "./ui/button";
+
+export const DEFAULT_EXECUTION_OPTIONS = {
+  timeout: 5000,
+  slow: 0,
+  navigationTimeout: 30000,
+  captureTimeout: 10000,
+  width: 1280,
+  height: 800,
+  retries: 0,
+  retention: 0,
+  windowLayout: "tile",
+} as const;
+
+const VIEWPORT_PRESETS = [
+  { label: "Escritorio", width: 1280, height: 800 },
+  { label: "Laptop", width: 1366, height: 768 },
+  { label: "Móvil", width: 390, height: 844 },
+] as const;
 
 type Props = { v: Row; set: (next: Row) => void };
 
 export function ExecutionSettings({ v, set }: Props) {
   const change = (key: string, value: unknown) => set({ ...v, [key]: value });
+  const isDefault = Object.entries(DEFAULT_EXECUTION_OPTIONS).every(
+    ([key, val]) => (v[key] ?? val) === val,
+  );
   const number = (
     key: string,
     label: string,
+    unit: string,
     min: number,
     max?: number,
     fallback = 0,
+    hint?: string,
   ) => (
-    <label>
-      {label}
-      <input
-        type="number"
-        required
-        min={min}
-        max={max}
-        value={v[key] ?? fallback}
-        onChange={({ target }) =>
-          change(key, target.value === "" ? "" : target.valueAsNumber)
-        }
-      />
+    <label className="grid content-start gap-1 text-[13px] font-medium text-[var(--ink)]">
+      <span>{label}</span>
+      <div className="relative flex items-center">
+        <input
+          type="number"
+          required
+          min={min}
+          max={max}
+          value={v[key] ?? fallback}
+          onChange={({ target }) =>
+            change(key, target.value === "" ? "" : target.valueAsNumber)
+          }
+          className="w-full !pr-11"
+        />
+        <span className="pointer-events-none absolute right-3 text-xs font-normal text-[var(--muted)]">
+          {unit}
+        </span>
+      </div>
+      {hint && (
+        <span className="text-[11px] font-normal text-[var(--muted)]">
+          {hint}
+        </span>
+      )}
     </label>
   );
   const toggle = (key: string, label: string) => (
@@ -54,34 +89,106 @@ export function ExecutionSettings({ v, set }: Props) {
         <summary>
           Opciones avanzadas <ChevronDown />
         </summary>
-        <div className="pair">
-          {number("timeout", "Espera por acción (ms)", 500, 60000)}
-          {number("slow", "Pausa por acción (ms)", 0, 2000)}
-          {number(
-            "navigationTimeout",
-            "Navegación (ms)",
-            500,
-            120000,
-            Math.max(30000, v.timeout),
-          )}
-          {number("captureTimeout", "Captura (ms)", 500, 60000, 10000)}
-          {number("width", "Ancho (px)", 320, 2560)}
-          {number("height", "Alto (px)", 400, 1600)}
-          {number("retries", "Reintentos (0–3)", 0, 3)}
-          {number("retention", "Conservar evidencias (días)", 0)}
+        <div className="mt-4 grid gap-6">
+          <section className="grid gap-3">
+            <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              Tiempos
+            </h4>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {number("timeout", "Espera por acción", "ms", 500, 60000, DEFAULT_EXECUTION_OPTIONS.timeout)}
+              {number("slow", "Pausa por acción", "ms", 0, 2000, DEFAULT_EXECUTION_OPTIONS.slow, "0 = velocidad normal")}
+              {number(
+                "navigationTimeout",
+                "Navegación",
+                "ms",
+                500,
+                120000,
+                DEFAULT_EXECUTION_OPTIONS.navigationTimeout,
+              )}
+              {number(
+                "captureTimeout",
+                "Captura",
+                "ms",
+                500,
+                60000,
+                DEFAULT_EXECUTION_OPTIONS.captureTimeout,
+              )}
+            </div>
+          </section>
+
+          <section className="grid gap-4 border-t border-[var(--line)] pt-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                Pantalla y ventanas
+              </h4>
+              <div className="flex flex-wrap gap-2">
+                {VIEWPORT_PRESETS.map((preset) => {
+                  const active =
+                    v.width === preset.width && v.height === preset.height;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() =>
+                        set({
+                          ...v,
+                          width: preset.width,
+                          height: preset.height,
+                        })
+                      }
+                      className={`rounded-md border px-3 py-1 text-[11px] font-medium transition-colors ${
+                        active
+                          ? "border-[var(--purple)] bg-[var(--purple)]/10 text-[var(--purple)]"
+                          : "border-[var(--line)] bg-transparent text-[var(--muted)] hover:bg-[var(--track)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {number("width", "Ancho", "px", 320, 2560, DEFAULT_EXECUTION_OPTIONS.width)}
+              {number("height", "Alto", "px", 400, 1600, DEFAULT_EXECUTION_OPTIONS.height)}
+            </div>
+            <label className="grid content-start gap-1 text-[13px] font-medium text-[var(--ink)]">
+              <span>Ventanas en paralelo</span>
+              <select
+                value={v.windowLayout ?? DEFAULT_EXECUTION_OPTIONS.windowLayout}
+                onChange={(e) => change("windowLayout", e.target.value)}
+              >
+                <option value="tile">Mosaico</option>
+                <option value="cascade">Cascada</option>
+                <option value="center">Centradas</option>
+              </select>
+            </label>
+          </section>
+
+          <section className="grid gap-3 border-t border-[var(--line)] pt-6">
+            <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              Estabilidad y limpieza
+            </h4>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {number("retries", "Reintentos", "x", 0, 3, DEFAULT_EXECUTION_OPTIONS.retries, "0–3 si falla una prueba")}
+              {number("retention", "Conservar evidencias", "días", 0, undefined, DEFAULT_EXECUTION_OPTIONS.retention, "0 = indefinidamente")}
+            </div>
+          </section>
+
+          <div className="flex justify-end border-t border-[var(--line)] pt-4">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isDefault}
+              onClick={() => set({ ...v, ...DEFAULT_EXECUTION_OPTIONS })}
+              className="text-xs text-[var(--muted)] hover:text-[var(--ink)]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Restablecer valores por defecto
+            </Button>
+          </div>
         </div>
-        <p>Con 0 días, las evidencias se conservan indefinidamente.</p>
-        <label>
-          Ventanas en paralelo
-          <select
-            value={v.windowLayout ?? "tile"}
-            onChange={(e) => change("windowLayout", e.target.value)}
-          >
-            <option value="tile">Mosaico</option>
-            <option value="cascade">Cascada</option>
-            <option value="center">Centradas</option>
-          </select>
-        </label>
       </details>
     </div>
   );

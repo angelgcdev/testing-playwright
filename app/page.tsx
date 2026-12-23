@@ -95,11 +95,15 @@ const empty = {
   settings: {
     browser: "chromium",
     slow: 0,
-    timeout: 10000,
+    timeout: 5000,
+    navigationTimeout: 30000,
+    captureTimeout: 10000,
     retries: 0,
+    retention: 0,
     parallel: 1,
     width: 1280,
     height: 800,
+    windowLayout: "tile",
     shot: true,
   },
 };
@@ -1077,7 +1081,9 @@ export default function Page() {
             ? "envDrawer"
             : ["cases", "flows", "detail"].includes(modal)
               ? "wide"
-              : ""
+              : modal === "settings"
+                ? "settingsDialog"
+                : ""
         }
         onCancel={(e) => {
           e.preventDefault();
