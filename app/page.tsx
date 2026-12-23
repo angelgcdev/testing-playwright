@@ -315,8 +315,6 @@ export default function Page() {
       }
       if (modal === "settings") {
         if (
-          v.parallel < 1 ||
-          v.parallel > 4 ||
           v.retries < 0 ||
           v.retries > 3 ||
           v.timeout < 500 ||
@@ -708,19 +706,6 @@ export default function Page() {
                   </Button>
                 )}
               </div>
-              {library && (
-                <ExecutionToolbar
-                  settings={d.settings}
-                  showMode={tab !== "flows"}
-                  busy={busy}
-                  open={() => edit("settings", d.settings)}
-                  update={(patch) =>
-                    task(() =>
-                      persist({ settings: { ...d.settings, ...patch } }),
-                    )
-                  }
-                />
-              )}
               {draft && !library && tab !== "record" && (
                 <button className="draftLink" onClick={() => go("record")}>
                   <CircleDot />
@@ -767,6 +752,21 @@ export default function Page() {
                   remove={remove}
                   run={run}
                   batch={batch}
+                  toolbar={(selectedCount) => (
+                    <ExecutionToolbar
+                      settings={d.settings}
+                      recommended={p.recommended}
+                      selectedCount={selectedCount}
+                      showMode={tab !== "flows"}
+                      busy={busy}
+                      open={() => edit("settings", d.settings)}
+                      update={(patch) =>
+                        task(() =>
+                          persist({ settings: { ...d.settings, ...patch } }),
+                        )
+                      }
+                    />
+                  )}
                   expanded={expanded}
                   open={open}
                   history={(x) => {
@@ -992,6 +992,8 @@ export default function Page() {
               <span>
                 #{detail.id} · {detail.result.env} · {detail.result.browser} ·{" "}
                 {duration(detail.elapsed)}
+                {detail.result.parallel &&
+                  " · Límite del lote ×" + detail.result.parallel}
               </span>
               {active(detail) ? (
                 <Button
@@ -1069,6 +1071,16 @@ export default function Page() {
                 </span>
               </div>
             )}
+            {detail.result.resources && (
+              <p className="resourceSummary">
+                Servidor durante la ejecución
+                {detail.result.resources.peakCpu != null && (
+                  <> · Pico de CPU {detail.result.resources.peakCpu} %</>
+                )}
+                {" · RAM disponible mínima "}
+                {detail.result.resources.minAvailableMiB} MiB
+              </p>
+            )}
             {detail.result.expired && (
               <p>Evidencias eliminadas por la política de conservación.</p>
             )}
@@ -1100,6 +1112,9 @@ export default function Page() {
                         ),
                     )}
                   </div>
+                  {s.captureWarning && (
+                    <p className="captureWarning">{s.captureWarning}</p>
+                  )}
                   {s.error && (
                     <div className="error">
                       <b>

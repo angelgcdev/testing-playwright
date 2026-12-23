@@ -1,3 +1,5 @@
+const { trackResources } = require("./lib/resource-sampler.cjs");
+const { concurrency } = require("./lib/concurrency.cjs");
 const { createValueResolver } = require("./lib/generated-values.cjs");
 const { readPassword } = require("./lib/credentials.cjs");
 const { PrismaClient } = require("@prisma/client");
@@ -62,12 +64,18 @@ for ($i = 0; $i -lt 6; $i++) {
     () => {},
   );
 }
-async function execute(job) {
+async function execute(job, store = db) {
   const { id, kind, payload: d, result } = job;
   const start = Date.now(),
     s = d.settings,
     base = new URL(d.env.url),
     timeout = bound(s.timeout, 500, 60000);
+  const navigationTimeout = bound(
+    s.navigationTimeout ?? Math.max(timeout, 30000),
+    500,
+    120000,
+  );
+  const captureTimeout = bound(s.captureTimeout ?? 10000, 500, 60000);
   const recording = kind === "record";
   if (result.until) s.retries = 0;
   if (recording) {
@@ -121,7 +129,7 @@ async function execute(job) {
     stopped = false,
     failed = false;
   const update = async (status = "En curso") =>
-    db.job.updateMany({
+    store.job.updateMany({
       where: {
         id,
         status:
@@ -135,11 +143,18 @@ async function execute(job) {
         elapsed: Date.now() - start,
       },
     });
+  const sample = trackResources(result);
+  sample();
   const timer = setInterval(async () => {
+    sample();
     try {
       if (
-        (await db.job.findUnique({ where: { id }, select: { status: true } }))
-          ?.status === "Detenida"
+        (
+          await store.job.findUnique({
+            where: { id },
+            select: { status: true },
+          })
+        )?.status === "Detenida"
       ) {
         stopped = true;
         await browser?.close();
@@ -269,7 +284,10 @@ async function execute(job) {
               continue;
             }
             case "Navegar":
-              await page.goto(url(v), { waitUntil: "domcontentloaded" });
+              await page.goto(url(v), {
+                waitUntil: "domcontentloaded",
+                timeout: step.timeout ? stepTimeout : navigationTimeout,
+              });
               break;
             case "Clic":
               await l().click();
@@ -373,10 +391,15 @@ async function execute(job) {
             case "Título":
               await check(page).toHaveTitle(v);
               break;
-            case "Captura":
-              row.shot = file("png");
-              await page.screenshot({ path: "storage/" + row.shot });
+            case "Captura": {
+              const shot = file("png");
+              await page.screenshot({
+                path: "storage/" + shot,
+                timeout: step.timeout ? stepTimeout : captureTimeout,
+              });
+              row.shot = shot;
               break;
+            }
             default:
               throw Error("Acción desconocida");
           }
@@ -396,7 +419,7 @@ async function execute(job) {
           steps: result.captured,
           control: async (changed) => {
             if (changed) await update();
-            const jobState = await db.job.findUnique({
+            const jobState = await store.job.findUnique({
               where: { id },
               select: { status: true },
             });
@@ -418,10 +441,22 @@ async function execute(job) {
     } finally {
       try {
         if (row && page && !page.isClosed() && !stopped) {
-          if (s.shot && !row.shot) {
+          if (s.shot && row.action !== "Captura" && !row.shot) {
             const shot = file("png");
-            await page.screenshot({ path: "storage/" + shot, timeout: 3000 });
-            row.shot = shot;
+            try {
+              await page.screenshot({
+                path: "storage/" + shot,
+                timeout: captureTimeout,
+              });
+              row.shot = shot;
+            } catch (error) {
+              row.captureWarning =
+                error.name === "TimeoutError"
+                  ? "La captura final superó el límite de " +
+                    captureTimeout +
+                    " ms."
+                  : "No se pudo guardar la captura final.";
+            }
           }
           if (s.trace) {
             const trace = file("zip");
@@ -444,7 +479,7 @@ async function execute(job) {
     if (
       JSON.stringify([d.item, d.flows, d.cases]).includes("{{SECRET_PASSWORD}}")
     ) {
-      const p = await db.project.findUniqueOrThrow({
+      const p = await store.project.findUniqueOrThrow({
         where: { id: job.projectId },
       });
       const current = p.data.envs.find((e) => e.id === d.env.id);
@@ -474,7 +509,7 @@ async function execute(job) {
         : [d.item];
     if (!queue.length) throw Error("Suite vacía");
     await Promise.all(
-      Array.from({ length: bound(s.parallel, 1, 4) }, async () => {
+      Array.from({ length: concurrency(s, queue.length) }, async () => {
         while (queue.length && !stopped) {
           const item = queue.shift();
           if (!item?.steps.some((x) => x.enabled !== false))
@@ -492,6 +527,7 @@ async function execute(job) {
   } finally {
     clearInterval(timer);
     await browser?.close().catch(() => {});
+    sample();
     await update(failed ? "Fallida" : recording ? "Lista" : "Exitosa");
   }
 }
@@ -537,7 +573,7 @@ async function runPending(job) {
 
 async function runSelection(first) {
   const { batchId, settings } = first.payload;
-  const limit = bound(settings.parallel, 1, 4);
+
   const jobs = await db.job.findMany({
     where: {
       projectId: first.projectId,
@@ -548,13 +584,20 @@ async function runSelection(first) {
     orderBy: { id: "asc" },
     select: { id: true },
   });
+  const limit = concurrency(
+    first.payload.automatic ? { ...settings, parallel: "auto" } : settings,
+    jobs.length,
+  );
   await Promise.all(
     Array.from({ length: limit }, async () => {
       while (jobs.length) {
         const { id } = jobs.shift();
         try {
           const job = await db.job.findUnique({ where: { id } });
-          if (job) await runPending(job);
+          if (job) {
+            job.result.parallel = limit;
+            await runPending(job);
+          }
         } catch (error) {
           console.error(error.message);
           await db.job
@@ -590,7 +633,7 @@ async function main() {
       else if (
         job.kind === "cases" &&
         job.payload.batchId &&
-        job.payload.settings.parallel > 1
+        (job.payload.automatic || job.payload.settings.parallel > 1)
       )
         await runSelection(job);
       else await runPending(job);
@@ -600,4 +643,5 @@ async function main() {
     }
   }
 }
-main();
+if (require.main === module) main();
+module.exports = { execute };

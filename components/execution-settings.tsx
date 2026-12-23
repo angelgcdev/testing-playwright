@@ -5,7 +5,13 @@ type Props = { v: Row; set: (next: Row) => void };
 
 export function ExecutionSettings({ v, set }: Props) {
   const change = (key: string, value: unknown) => set({ ...v, [key]: value });
-  const number = (key: string, label: string, min: number, max?: number) => (
+  const number = (
+    key: string,
+    label: string,
+    min: number,
+    max?: number,
+    fallback = 0,
+  ) => (
     <label>
       {label}
       <input
@@ -13,7 +19,7 @@ export function ExecutionSettings({ v, set }: Props) {
         required
         min={min}
         max={max}
-        value={v[key] ?? 0}
+        value={v[key] ?? fallback}
         onChange={({ target }) =>
           change(key, target.value === "" ? "" : target.valueAsNumber)
         }
@@ -51,6 +57,14 @@ export function ExecutionSettings({ v, set }: Props) {
         <div className="pair">
           {number("timeout", "Espera por acción (ms)", 500, 60000)}
           {number("slow", "Pausa por acción (ms)", 0, 2000)}
+          {number(
+            "navigationTimeout",
+            "Navegación (ms)",
+            500,
+            120000,
+            Math.max(30000, v.timeout),
+          )}
+          {number("captureTimeout", "Captura (ms)", 500, 60000, 10000)}
           {number("width", "Ancho (px)", 320, 2560)}
           {number("height", "Alto (px)", 400, 1600)}
           {number("retries", "Reintentos (0–3)", 0, 3)}

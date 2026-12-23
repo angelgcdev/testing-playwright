@@ -2171,8 +2171,39 @@ dialog.envDrawer {
 }
 @media (max-width: 680px) {
   .runBar .runControl { height: 44px; padding: 0 8px; }
-  .runBar [role="combobox"] { flex: 1 1 44%; min-width: 132px; }
+  .runBar [role="combobox"] { flex: 1 1 auto; min-width: max-content; gap: 4px; }
+  .runBar .runChoice { gap: 5px; white-space: nowrap; }
   .runBar .runVisible { flex: 1 1 190px; }
   .runBar .runMore { width: 44px; }
   .runOptions [role="option"] { min-height: 44px; }
+}
+
+.runOptions small {
+  color: var(--muted);
+  font-weight: 450;
+}
+.runOptions small { margin-left: auto; }
+
+.capacityWarning, .captureWarning {
+  padding: 10px 14px;
+  border-radius: 8px;
+  border-left: 3px solid #d99119;
+  background: color-mix(in srgb, #eba627 11%, var(--card));
+  color: var(--ink);
+  font-size: 13px;
+}
+.capacityWarning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.resourceSummary {
+  padding: 10px 12px;
+  color: var(--ink);
+  background: var(--track);
+  font-size: 13px;
+  border-radius: 8px;
 }

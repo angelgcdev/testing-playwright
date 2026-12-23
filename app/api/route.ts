@@ -1,3 +1,4 @@
+import { capacity, concurrency } from "@/lib/concurrency.cjs";
 import { manage, preview, assets } from "@/lib/file-store";
 import { protectPassword } from "@/lib/credentials.cjs";
 import { db } from "@/lib/db";
@@ -17,6 +18,16 @@ const err = (error: string) => Response.json({ error }, { status: 400 });
 export async function GET(r: Request) {
   if (!local(r)) return err("Solo acceso local");
   const q = new URL(r.url).searchParams;
+  if (q.has("capacity")) {
+    const recommended = capacity({
+      visible: q.get("visible") === "1",
+      video: q.get("video") === "1",
+    });
+    return Response.json(
+      { recommended },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
   if (q.has("asset")) return preview(q);
   const file = q.get("file");
   if (file) {
@@ -68,17 +79,21 @@ export async function GET(r: Request) {
     : [];
   return Response.json(
     {
-      projects: projects.map((p) => ({
-        ...p,
-        data: {
-          ...config.parse(p.data),
-          files: assets(p.data),
-          envs: config.parse(p.data).envs.map((e) => ({
-            ...e,
-            hasPassword: !!storedPassword(p.data, e),
-          })),
-        },
-      })),
+      projects: projects.map((p) => {
+        const data = config.parse(p.data);
+        return {
+          ...p,
+          data: {
+            ...data,
+            files: assets(p.data),
+            envs: data.envs.map((e) => ({
+              ...e,
+              hasPassword: !!storedPassword(p.data, e),
+            })),
+          },
+          recommended: capacity(data.settings),
+        };
+      }),
       jobs,
       draft,
     },
@@ -114,8 +129,10 @@ const config = z.object({
   suites: z.array(z.any()),
   settings: z.object({
     browser: z.enum(["chromium", "webkit", "firefox"]),
-    parallel: z.number().int().min(1).max(4),
+    parallel: z.union([z.literal("auto"), z.number().int().min(1).max(32)]),
     timeout: z.number().int().min(500).max(60000),
+    navigationTimeout: z.number().int().min(500).max(120000).optional(),
+    captureTimeout: z.number().int().min(500).max(60000).optional(),
     retries: z.number().int().min(0).max(3),
     slow: z.number().min(0).max(2000),
     width: z.number().min(320).max(2560),
@@ -419,6 +436,11 @@ export async function POST(r: Request) {
         );
       const batchId = selection ? crypto.randomUUID() : undefined;
       const files = assets(p.data);
+      const automatic = d.settings.parallel === "auto";
+      const parallel = concurrency(
+        d.settings,
+        selection ? items.length : kind === "suites" ? item.items.length : 1,
+      );
       const jobs = items.map((entry) => ({
         projectId: id,
         kind,
@@ -426,7 +448,8 @@ export async function POST(r: Request) {
         status: "Pendiente",
         payload: {
           ...d,
-          ...(batchId ? { batchId } : {}),
+          settings: { ...d.settings, parallel },
+          ...(batchId ? { batchId, automatic } : {}),
           files,
           env,
           item: entry,

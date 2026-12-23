@@ -27,6 +27,7 @@ export function TestList({
   remove,
   run,
   batch,
+  toolbar,
   expanded,
   history,
 
@@ -40,6 +41,7 @@ export function TestList({
   edit: (k: string, x: Row) => void;
   remove: (entries: Row[]) => void;
   run: (k: string, x: Row) => void;
+  toolbar: (selectedCount: number) => React.ReactNode;
   batch: (ids: string[]) => void;
   expanded: boolean;
   history: (x: Row) => void;
@@ -97,6 +99,7 @@ export function TestList({
   const Icon = kind === "cases" ? FlaskConical : Workflow;
   return (
     <>
+      {toolbar(selected.length)}
       {expanded && (
         <div className="listBar">
           <label className="search">

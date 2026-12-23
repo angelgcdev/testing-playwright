@@ -2,6 +2,20 @@ const { test, expect } = require("@playwright/test");
 const { PrismaClient } = require("@prisma/client");
 const http = require("node:http");
 
+const { capacity, concurrency } = require("../lib/concurrency.cjs");
+test("El límite se adapta a CPU, memoria, video y número de pruebas", () => {
+  const gib = 2 ** 30;
+  expect(capacity({}, 8, 8 * gib)).toBe(4);
+  expect(capacity({}, 8, 2 * gib)).toBe(1);
+  expect(capacity({}, 1, 0)).toBe(1);
+  expect(capacity({ visible: true }, 8, 8 * gib)).toBe(2);
+  expect(capacity({ video: true }, 8, 8 * gib)).toBe(2);
+  expect(capacity({ video: true, visible: true }, 8, 8 * gib)).toBe(1);
+  expect(concurrency({ parallel: 8 }, 10)).toBe(8);
+  expect(concurrency({ parallel: 16 }, 3)).toBe(3);
+  expect(concurrency({ parallel: "auto" }, 1)).toBe(1);
+});
+
 test("Ajustes del proyecto y ejecución de selecciones", async ({ page }) => {
   test.setTimeout(60000);
   const db = new PrismaClient();
@@ -108,6 +122,8 @@ test("Ajustes del proyecto y ejecución de selecciones", async ({ page }) => {
       await expect(dialog.getByRole("combobox")).toHaveCount(0);
       await dialog.getByText("Opciones avanzadas").click();
       await expect(dialog.getByLabel("Ancho (px)")).toBeVisible();
+      await expect(dialog.getByLabel("Navegación (ms)")).toHaveValue("30000");
+      await expect(dialog.getByLabel("Captura (ms)")).toHaveValue("10000");
       expect(
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true);
@@ -130,6 +146,43 @@ test("Ajustes del proyecto y ejecución de selecciones", async ({ page }) => {
       expect(peak).toBe(limit);
       await page.reload();
     }
+    await mode.click();
+    await page.getByRole("option", { name: "Personalizado" }).click();
+    await page.getByLabel(/Pruebas simultáneas/).fill("5");
+    await page.getByRole("button", { name: "Aplicar" }).click();
+    await expect(mode).toContainText("Paralelo ×5");
+    await page.route("**/api?capacity*", (route) =>
+      route.fulfill({ json: { recommended: 1 } }),
+    );
+    await page.getByLabel("Seleccionar todas las pruebas visibles").check();
+    await expect(page.locator(".capacityWarning")).toContainText(
+      "servidor recomienda 1",
+    );
+    await page.getByRole("button", { name: "Usar automático" }).click();
+    await expect(mode).toContainText("Automático ×1");
+    await expect(page.locator(".capacityWarning")).toHaveCount(0);
+    await page.unroute("**/api?capacity*");
+    await mode.click();
+    const auto = page.getByRole("option", { name: /Automático ×[1-9]/ });
+    await expect(auto).toContainText("Recomendado");
+    await auto.click();
+    await expect(mode).toContainText(/Automático ×[1-9]/);
+    await page.reload();
+    await expect(mode).toContainText(/Automático ×[1-9]/);
+    await page.getByLabel("Seleccionar A", { exact: true }).check();
+    await expect(mode).toContainText("Automático ×1");
+    await page.getByLabel("Seleccionar todas las pruebas visibles").check();
+    await page.getByText("Ejecutar seleccionadas").click();
+    await expect
+      .poll(() => db.job.count({ where: { ...where, status: "Exitosa" } }), {
+        timeout: 18000,
+      })
+      .toBe(9);
+    const latest = await db.job.findFirst({ where, orderBy: { id: "desc" } });
+    expect(latest.payload.automatic).toBe(true);
+    expect(latest.payload.settings.parallel).toBeGreaterThanOrEqual(1);
+    expect(latest.payload.settings.parallel).toBeLessThanOrEqual(3);
+    await page.reload();
     await expect(page.locator(".navItem[aria-label='Grupos']")).toHaveCount(0);
     await page.setViewportSize({ width: 375, height: 780 });
     await page.getByLabel("Seleccionar A", { exact: true }).check();
@@ -166,5 +219,87 @@ test("Ajustes del proyecto y ejecución de selecciones", async ({ page }) => {
     await db.job.deleteMany({ where });
     await db.project.delete({ where: { id: project.id } });
     await db.$disconnect();
+  }
+});
+
+test("Navegación lenta y captura final fallida conservan el resultado original", async () => {
+  test.setTimeout(45000);
+  const { execute } = require("../worker.cjs");
+  const server = http.createServer((req, res) => {
+    if (req.url === "/blocked.woff") return;
+    setTimeout(
+      () => {
+        res.setHeader("Content-Type", "text/html");
+        res.end(
+          "<style>@font-face{font-family:test;src:url(/blocked.woff)} body{font-family:test}</style>Prueba",
+        );
+      },
+      req.url === "/slow" ? 10500 : 0,
+    );
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  async function run(path, extra = []) {
+    let saved;
+    const store = {
+      job: {
+        findUnique: async () => ({ status: "En curso" }),
+        updateMany: async ({ data }) => {
+          saved = data;
+        },
+      },
+    };
+    await execute(
+      {
+        id: 0,
+        kind: "cases",
+        result: { steps: [] },
+        payload: {
+          settings: {
+            browser: "chromium",
+            width: 800,
+            height: 600,
+            parallel: 1,
+            timeout: 500,
+            shot: true,
+            captureTimeout: 500,
+            retries: 0,
+            slow: 0,
+          },
+          env: { vars: "", url: "http://127.0.0.1:" + server.address().port },
+          item: {
+            id: "slow",
+            name: "Carga",
+            steps: [{ action: "Navegar", value: path }, ...extra],
+          },
+          cases: [],
+          flows: [],
+        },
+      },
+      store,
+    );
+    return saved;
+  }
+  try {
+    const success = await run("/slow");
+    expect(success.status).toBe("Exitosa");
+    expect(success.result.steps[0].ms).toBeGreaterThan(10000);
+    expect(success.result.steps[0].captureWarning).toContain("500 ms");
+    expect(success.result.resources.minAvailableMiB).toBeGreaterThanOrEqual(0);
+    expect(success.result.resources.peakCpu).toBeGreaterThanOrEqual(0);
+    expect(success.result.resources.peakCpu).toBeLessThanOrEqual(100);
+    const failure = await run("/", [
+      { action: "Clic", locator: { value: "#missing" } },
+    ]);
+    expect(failure.status).toBe("Fallida");
+    expect(failure.result.steps[1].error).toContain("locator.click");
+    expect(failure.result.steps[1].captureWarning).toContain("500 ms");
+    expect(failure.result.error).toBeUndefined();
+    const explicit = await run("/", [{ action: "Captura" }]);
+    expect(explicit.status).toBe("Fallida");
+    expect(explicit.result.steps[1].error).toContain("screenshot");
+    expect(explicit.result.steps[1].shot).toBeUndefined();
+  } finally {
+    server.closeAllConnections();
+    server.close();
   }
 });
