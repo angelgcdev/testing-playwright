@@ -9,7 +9,7 @@ const { resolveLocator, trackReadiness } = require("./lib/step-locator.cjs");
 const fs = require("node:fs/promises");
 const { randomUUID } = require("node:crypto");
 const { execFile } = require("node:child_process");
-const { openLiveView } = require("./lib/live-view.cjs");
+const { openLiveView, moveLiveCursor } = require("./lib/live-view.cjs");
 const db = new PrismaClient();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const bound = (v, min, max) => Math.max(min, Math.min(max, Number(v) || 0));
@@ -199,6 +199,7 @@ async function execute(job, store = db, batch) {
       recordVideo: s.video ? { dir: "storage" } : undefined,
     });
     let page,
+      liveView,
       row,
       previousClick,
       ok = true;
@@ -238,8 +239,11 @@ async function execute(job, store = db, batch) {
         await page.bringToFront().catch(() => {});
         await arrangeRecordingWindows(page);
       } else if (viewer) {
-        await openLiveView(viewer, page, item.name, placement).catch((error) =>
-          console.warn("No se pudo abrir el visor:", error.message),
+        liveView = await openLiveView(viewer, page, item.name, placement).catch(
+          (error) => {
+            console.warn("No se pudo abrir el visor:", error.message);
+            return undefined;
+          },
         );
       }
       page.setDefaultTimeout(timeout);
@@ -290,6 +294,9 @@ async function execute(job, store = db, batch) {
                 page.locator(':not([aria-busy="true"], [aria-busy="true"] *)'),
               );
             }
+          }
+          if (liveView && locator) {
+            await moveLiveCursor(liveView, page, locator, a);
           }
           page.setDefaultTimeout(remaining());
           const check = expect.configure({ timeout: remaining() });
