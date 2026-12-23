@@ -203,7 +203,11 @@ export function TestList({
       ) : (
         <section className="testList">
           {selecting && (
-            <div className="selectionBar" data-active={!!selected.length}>
+            <div
+              className="selectionBar"
+              data-active={!!selected.length}
+              data-tour="cases-selection"
+            >
               <label>
                 <input
                   aria-label="Seleccionar todas las pruebas visibles"
@@ -271,7 +275,7 @@ export function TestList({
               )}
             </div>
           )}
-          {visible.map((x) => {
+          {visible.map((x, idx) => {
             const job = last.get(x.id),
               n = x.steps.length;
             const Mark = !job
@@ -383,7 +387,12 @@ export function TestList({
                     </button>
                   )}
                 </div>
-                <div className="ops tools">
+                <div
+                  className="ops tools"
+                  data-tour={
+                    selecting && idx === 0 ? "cases-row-actions" : undefined
+                  }
+                >
                   <Button
                     variant="outline"
                     size="sm"

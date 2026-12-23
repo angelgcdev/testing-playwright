@@ -1,12 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 import {
   CircleDot,
+  HelpCircle,
   Pause,
   Play,
   Trash2,
   MousePointerClick,
   X,
 } from "lucide-react";
+import { startRecordingTour } from "@/lib/tour";
 import { Button } from "./ui/button";
 import type { Row } from "./dashboard";
 
@@ -38,6 +40,7 @@ type Props = {
   send: (body: Row) => void;
   review: (kind: string, steps: Row[]) => void;
   onSelectEnv?: (id: string) => void;
+  dark?: boolean;
 };
 export function Recorder({
   env,
@@ -48,6 +51,7 @@ export function Recorder({
   send,
   review,
   onSelectEnv,
+  dark,
 }: Props) {
   const [name, setName] = useState(""),
     [flow, F] = useState(""),
@@ -231,7 +235,7 @@ export function Recorder({
     <>
       <section className="card flush">
         <div className="sectionline">
-          <div>
+          <div data-tour="rec-status">
             <h2
               aria-live="polite"
               className={status === "En curso" && result.ready ? "onair" : ""}
@@ -253,7 +257,17 @@ export function Recorder({
                   String(seconds % 60).padStart(2, "0")}
             </p>
           </div>
-          <div className="actions">
+          <div className="actions" data-tour="rec-controls">
+            <div className="tools">
+              <button
+                type="button"
+                title="Guía de grabación"
+                aria-label="Guía de grabación"
+                onClick={() => startRecordingTour({ dark })}
+              >
+                <HelpCircle />
+              </button>
+            </div>
             {(status === "En curso" || paused) && (
               <Button
                 disabled={busy || !result.ready}
@@ -295,7 +309,7 @@ export function Recorder({
         </div>
         {result.error && <div className="error">{result.error}</div>}
         {result.ready && !ready && (
-          <div className="entry">
+          <div className="entry" data-tour="rec-hint">
             <MousePointerClick />
             <p>
               Usa la ventana del navegador. Pulsa <b>Comprobar</b> allí para
@@ -309,7 +323,11 @@ export function Recorder({
             siguientes se conservarán al revisar.
           </div>
         )}
-        <div ref={stream} className={ready ? "" : "stepStream"}>
+        <div
+          ref={stream}
+          className={ready ? "" : "stepStream"}
+          data-tour="rec-steps"
+        >
           {steps.map((s, i) => (
             <div key={i} className="entry">
               <span className="tile">{i + 1}</span>

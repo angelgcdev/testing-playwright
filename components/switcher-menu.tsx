@@ -104,7 +104,11 @@ export function ProjectSwitcher({
   );
 
   return (
-    <div ref={rootRef} className="switcherWrap projectSwitcherWrap">
+    <div
+      ref={rootRef}
+      className="switcherWrap projectSwitcherWrap"
+      data-tour="project-switcher"
+    >
       <button
         ref={triggerRef}
         type="button"

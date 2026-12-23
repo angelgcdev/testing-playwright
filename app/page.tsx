@@ -28,10 +28,12 @@ import {
   ArrowRight,
   Trash2,
   KeyRound,
+  HelpCircle,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
+import { hasSeenTour, startCasesTour, startTour } from "@/lib/tour";
 import { toast } from "sonner";
 import { ExecutionToolbar } from "@/components/execution-toolbar";
 import { TestList } from "@/components/test-list";
@@ -163,6 +165,7 @@ export default function Page() {
     reviews.current.delete("flows" + id);
   }
   const initial = useRef("");
+  const tourChecked = useRef(false);
   const dirty =
     !!modal &&
     modal !== "detail" &&
@@ -205,6 +208,13 @@ export default function Page() {
     env = d.envs.find((x: Row) => x.id === eid) || d.envs[0];
   const detail = jobs.find((j) => j.id === job),
     draft = data.draft;
+  useEffect(() => {
+    if (tourChecked.current || !data.loaded || !p || modal || editing) return;
+    tourChecked.current = true;
+    if (hasSeenTour()) return;
+    const timer = setTimeout(() => startTour({ dark }), 600);
+    return () => clearTimeout(timer);
+  }, [data.loaded, p, modal, editing, dark]);
   const recording =
     !!draft &&
     ["Pendiente", "En curso", "Pausada", "Finalizando"].includes(draft.status);
@@ -732,6 +742,7 @@ export default function Page() {
           choose={choose}
           onNewProject={() => edit("projects")}
           onManageProjects={() => go("projects")}
+          onStartTour={() => startTour({ markSeen: false, dark })}
           navigate={(key) =>
             key === "settings" ? edit(key, d.settings) : go(key)
           }
@@ -784,8 +795,19 @@ export default function Page() {
                 {library && (
                   <div className="actions">
                     <div className="tools">
+                      {tab === "cases" && (
+                        <button
+                          type="button"
+                          title="Guía de Mis pruebas"
+                          aria-label="Guía de Mis pruebas"
+                          onClick={() => startCasesTour({ dark })}
+                        >
+                          <HelpCircle />
+                        </button>
+                      )}
                       {rows.length > 0 && (
                         <button
+                          data-tour={tab === "cases" ? "cases-search" : undefined}
                           title="Buscar y filtrar"
                           aria-label="Buscar y filtrar"
                           aria-expanded={expanded}
@@ -795,7 +817,10 @@ export default function Page() {
                         </button>
                       )}
                     </div>
-                    <Button onClick={() => go("record")}>
+                    <Button
+                      data-tour={tab === "cases" ? "cases-create" : undefined}
+                      onClick={() => go("record")}
+                    >
                       {draft ? <CircleDot /> : <Plus />}
                       {draft
                         ? recording
@@ -1006,6 +1031,7 @@ export default function Page() {
                   key={p.id}
                   d={d}
                   env={env}
+                  dark={dark}
                   onSelectEnv={(id) => E(id)}
                   flowMode={origin === "flows"}
                   draft={draft}

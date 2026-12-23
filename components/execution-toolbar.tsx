@@ -177,7 +177,12 @@ export function ExecutionToolbar({
     : [...modes, manual(settings.parallel)];
   return (
     <Tooltip.Provider delayDuration={400}>
-      <div role="group" aria-label="Ejecución del proyecto" className="runBar">
+      <div
+        role="group"
+        aria-label="Ejecución del proyecto"
+        className="runBar"
+        data-tour="cases-runbar"
+      >
         <Choice
           label="Navegador"
           hint="Navegador del proyecto. Firefox y WebKit requieren instalación en Playwright."

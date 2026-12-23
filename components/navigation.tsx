@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   ChevronRight,
   CircleDot,
+  HelpCircle,
   Menu,
   Moon,
   PanelLeftClose,
@@ -32,6 +33,7 @@ export function Navigation({
   navigate,
   onNewProject,
   onManageProjects,
+  onStartTour,
 }: {
   nav: Record<string, [string, LucideIcon, string?, string?]>;
   tab: string;
@@ -45,6 +47,7 @@ export function Navigation({
   navigate: (key: string) => void;
   onNewProject: () => void;
   onManageProjects: () => void;
+  onStartTour: () => void;
 }) {
   const [compact, setCompact] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
@@ -77,6 +80,7 @@ export function Navigation({
       <button
         key={key}
         className="navItem"
+        data-tour={`nav-${key}`}
         aria-label={label}
         title={label}
         aria-current={
@@ -134,6 +138,19 @@ export function Navigation({
       )}
       <div className="navFooter">
         {project && item("settings")}
+        <button
+          className="navItem"
+          data-tour="tour-trigger"
+          title="Ver guía"
+          aria-label="Ver guía"
+          onClick={() => {
+            drawer.current?.close();
+            onStartTour();
+          }}
+        >
+          <HelpCircle />
+          <span>Guía</span>
+        </button>
         <button
           className="navItem"
           title="Cambiar tema"
