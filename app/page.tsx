@@ -2,6 +2,10 @@
 import { Library, FileDialog, type FileEdit } from "@/components/files";
 import { Navigation } from "@/components/navigation";
 import { EnvironmentSwitcher } from "@/components/switcher-menu";
+import {
+  MediaPreviewModal,
+  type MediaPreviewItem,
+} from "@/components/media-preview";
 import { FolderOpen } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -126,6 +130,7 @@ export default function Page() {
   const batches = useRef<string[]>([]);
   const sequence = useRef(0);
   const [fileEdit, setFileEdit] = useState<FileEdit>();
+  const [mediaPreview, setMediaPreview] = useState<MediaPreviewItem>();
   const [focusCred, setFocusCred] = useState<"email" | "password">();
   const [credPrompt, setCredPrompt] = useState<{
     target: Row;
@@ -1279,14 +1284,34 @@ export default function Page() {
                     {s.alternative && <small>Localizador alternativo</small>}
                     <small>{duration(s.ms)}</small>
                     <Status value={s.status} />
-                    {["shot", "video", "trace"].map(
-                      (k, i) =>
-                        s[k] && (
-                          <a key={k} target="_blank" href={"/api?file=" + s[k]}>
-                            {["Captura", "Video", "Traza"][i]}
+                    {["shot", "video", "trace"].map((k, idx) => {
+                      if (!s[k]) return null;
+                      const label = ["Captura", "Video", "Traza"][idx];
+                      const src = "/api?file=" + s[k];
+                      if (k === "trace") {
+                        return (
+                          <a key={k} target="_blank" href={src}>
+                            {label}
                           </a>
-                        ),
-                    )}
+                        );
+                      }
+                      return (
+                        <button
+                          key={k}
+                          type="button"
+                          className="font-medium text-[var(--purple)] hover:underline"
+                          onClick={() =>
+                            setMediaPreview({
+                              kind: k as "shot" | "video",
+                              src,
+                              title: `${label} · Paso ${i + 1} (${s.action} ${s.target || ""})`.trim(),
+                            })
+                          }
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
                   </div>
                   {s.captureWarning && (
                     <p className="captureWarning">{s.captureWarning}</p>
@@ -1303,13 +1328,23 @@ export default function Page() {
                             : "Revisa los datos y el resultado esperado de este paso antes de repetir la prueba.")}
                       </div>
                       {s.shot && !detail.result.expired && (
-                        <a href={"/api?file=" + s.shot} target="_blank">
+                        <button
+                          type="button"
+                          className="block w-full text-left"
+                          onClick={() =>
+                            setMediaPreview({
+                              kind: "shot",
+                              src: "/api?file=" + s.shot,
+                              title: `Captura · Paso ${i + 1} (${s.action} ${s.target || ""})`.trim(),
+                            })
+                          }
+                        >
                           <img
-                            className="failureShot"
+                            className="failureShot cursor-zoom-in"
                             src={"/api?file=" + s.shot}
                             alt={"Captura del paso " + (i + 1)}
                           />
-                        </a>
+                        </button>
                       )}
                       <details>
                         <summary>Detalles técnicos</summary>
@@ -1345,6 +1380,10 @@ export default function Page() {
           }}
         />
       )}
+      <MediaPreviewModal
+        item={mediaPreview}
+        onClose={() => setMediaPreview(undefined)}
+      />
     </div>
   );
 }

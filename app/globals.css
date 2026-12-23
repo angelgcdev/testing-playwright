@@ -2538,3 +2538,9 @@ dialog.envDrawer {
     padding: 4px 9px;
   }
 }
+dialog.mediaPreviewDialog {
+  width: min(96vw, 1120px);
+  max-width: none;
+  max-height: 92dvh;
+  padding: 0;
+}
