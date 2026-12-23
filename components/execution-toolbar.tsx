@@ -126,7 +126,7 @@ export function ExecutionToolbar({
         {showMode && (
           <Choice
             label="Modo de ejecución"
-            hint="En grupos y selecciones, ejecuta las pruebas una a una o varias a la vez."
+            hint="Ejecuta las pruebas seleccionadas una a una o varias a la vez."
             options={modes}
             value={String(settings.parallel)}
             disabled={busy}

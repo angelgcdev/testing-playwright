@@ -7,13 +7,11 @@ import {
   Copy,
   History,
   Trash2,
-  FolderPlus,
   CircleCheck,
   CircleX,
   CircleDashed,
   Clock,
   FlaskConical,
-  Layers,
   Workflow,
 } from "lucide-react";
 import { Button } from "./ui/button";
@@ -96,8 +94,7 @@ export function TestList({
   const selectedRows = visible.filter((x) => checked.includes(x.id));
   const selected = selectedRows.map((x) => x.id);
   const all = selected.length === visible.length;
-  const Icon =
-    kind === "cases" ? FlaskConical : kind === "flows" ? Workflow : Layers;
+  const Icon = kind === "cases" ? FlaskConical : Workflow;
   return (
     <>
       {expanded && (
@@ -139,18 +136,14 @@ export function TestList({
               ? "No hay coincidencias"
               : kind === "cases"
                 ? "Crea tu primera prueba"
-                : kind === "flows"
-                  ? "Reutiliza un recorrido"
-                  : "Ejecuta varias pruebas juntas"}
+                : "Reutiliza un recorrido"}
           </h2>
           <p>
             {rows.length
               ? "Cambia la búsqueda o el filtro."
               : kind === "cases"
                 ? "Pulsa Crear prueba y realiza el recorrido en el navegador."
-                : kind === "flows"
-                  ? "Graba los pasos una vez y elígelos al iniciar otra prueba."
-                  : "Crea un grupo con las pruebas que quieras ejecutar juntas."}
+                : "Graba los pasos una vez y elígelos al iniciar otra prueba."}
           </p>
         </section>
       ) : (
@@ -185,16 +178,6 @@ export function TestList({
                     <Play /> Ejecutar seleccionadas
                   </Button>
                   <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() =>
-                      edit("suites", { name: "", items: selected })
-                    }
-                  >
-                    <FolderPlus /> Guardar como grupo
-                  </Button>
-                  <Button
                     variant="ghost"
                     size="sm"
                     disabled={busy}
@@ -211,7 +194,7 @@ export function TestList({
           )}
           {visible.map((x) => {
             const job = last.get(x.id),
-              n = x.steps?.length ?? x.items?.length;
+              n = x.steps.length;
             const Mark = !job
               ? CircleDashed
               : job.status === "Exitosa"
@@ -258,14 +241,7 @@ export function TestList({
                 <button className="grow testName" onClick={() => edit(kind, x)}>
                   {x.name}
                   <small>
-                    {n}{" "}
-                    {kind === "suites"
-                      ? n === 1
-                        ? "prueba"
-                        : "pruebas"
-                      : n === 1
-                        ? "paso"
-                        : "pasos"}
+                    {n} {n === 1 ? "paso" : "pasos"}
                     {job && (
                       <>
                         {" "}

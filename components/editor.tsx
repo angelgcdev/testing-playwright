@@ -178,29 +178,6 @@ export function Fields({
           </label>
         </details>
       )}
-      {kind === "suites" && (
-        <>
-          <h3>Pruebas incluidas</h3>
-          {!d.cases.length && <p>Primero crea una prueba.</p>}
-          {d.cases.map((c: Row) => (
-            <label className="inline" key={c.id}>
-              <input
-                type="checkbox"
-                checked={v.items.includes(c.id)}
-                onChange={(e) =>
-                  change(
-                    "items",
-                    e.target.checked
-                      ? [...v.items, c.id]
-                      : v.items.filter((id: string) => id !== c.id),
-                  )
-                }
-              />
-              {c.name}
-            </label>
-          ))}
-        </>
-      )}
       {["cases", "flows"].includes(kind) && (
         <>
           {kind === "cases" && (

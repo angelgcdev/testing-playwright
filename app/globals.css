@@ -2052,41 +2052,11 @@ dialog.envDrawer {
   .executionSettings .inline, .executionSettings summary { min-height: 44px; }
 }
 
-.libraryTabs,
 .selectionBar,
 .selectionBar label {
   display: flex;
   align-items: center;
 }
-.libraryTabs {
-  gap: 24px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--line);
-}
-.libraryTabs button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-  font-weight: 600;
-  font-size: 14px;
-}
-.libraryTabs span {
-  background: var(--track);
-  border-radius: 6px;
-  padding: 2px 6px;
-  font-size: 12px;
-}
-.libraryTabs button:hover,
-.libraryTabs button[aria-pressed="true"] {
-  color: var(--purple);
-}
-.libraryTabs button[aria-pressed="true"] {
-  border-color: currentColor;
-}
-.libraryTabs button[aria-pressed="true"] span,
 .selectionBar[data-active="true"],
 .testList .testRow[data-selected="true"] {
   background: var(--wash);
@@ -2119,8 +2089,6 @@ dialog.envDrawer {
 .dark .selectionBar .removeSelected { color: #ff9cae; }
 .selectionBar .removeSelected:hover { background: var(--card); }
 @media (max-width: 600px) {
-  .libraryTabs { gap: 12px; justify-content: space-between; }
-  .libraryTabs button { font-size: 13px; gap: 4px; }
   .selectionBar .actions { width: 100%; }
   .selectionBar .actions button { flex: 1; min-height: 42px; }
   .testRow .testName { overflow-wrap: anywhere; }

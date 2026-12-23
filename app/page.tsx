@@ -9,7 +9,6 @@ import {
   CircleDot,
   FlaskConical,
   Workflow,
-  Layers,
   History,
   Settings2,
   Sun,
@@ -64,7 +63,6 @@ const nav: Record<string, [string, typeof Sun, string?, string?]> = {
   ],
   cases: ["Mis pruebas", FlaskConical, "prueba"],
   flows: ["Flujos", Workflow, "flujo"],
-  suites: ["Grupos", Layers, "grupo"],
   jobs: [
     "Historial",
     History,
@@ -261,12 +259,7 @@ export default function Page() {
       ? structuredClone(x)
       : {
           name: "",
-          ...(
-            {
-              suites: { items: [] },
-              envs: { vars: "" },
-            } as Row
-          )[k],
+          ...(k === "envs" ? { vars: "" } : {}),
         };
     initial.current = JSON.stringify(next);
     const cached = x?.draftId && reviews.current.get(k + x.draftId);
@@ -336,7 +329,6 @@ export default function Page() {
       }
       if (v.steps && !v.steps.some((s: Row) => s.enabled !== false))
         throw Error("Agrega un paso habilitado.");
-      if (v.items && !v.items.length) throw Error("Elige al menos una prueba.");
       const { draftId, ...entry } = v;
       const savedId = v.id || id();
       const resume = draftId && draft?.result.resume;
@@ -357,7 +349,6 @@ export default function Page() {
         },
         draftId,
       );
-      if (modal === "suites" && tab === "cases") go("suites");
       if (draftId) {
         clearReview(draftId);
         go(modal);
@@ -394,14 +385,9 @@ export default function Page() {
       if (
         [...d.flows, ...d.cases].some((c) =>
           c.steps.some((s: Row) => ids.has(s.target)),
-        ) ||
-        d.suites.some((s: Row) => s.items.some((id: string) => ids.has(id)))
+        )
       )
-        throw Error(
-          tab === "cases"
-            ? "Hay pruebas en uso. Quítalas de los grupos o referencias antes de eliminar la selección."
-            : "El registro está en uso. Quita primero sus referencias.",
-        );
+        throw Error("El registro está en uso. Quita primero sus referencias.");
       if (
         confirm(
           entries.length > 1
@@ -410,15 +396,24 @@ export default function Page() {
                 " pruebas seleccionadas? Esta acción no se puede deshacer."
             : "¿Eliminar " + entries[0].name + "?",
         )
-      )
-        await save({ [tab]: rows.filter((r) => !ids.has(r.id)) });
+      ) {
+        const patch: Row = { [tab]: rows.filter((r) => !ids.has(r.id)) };
+        if (tab === "cases") {
+          // Keep archived groups, removing only links to deleted tests.
+          patch.suites = d.suites.map((suite: Row) => ({
+            ...suite,
+            items: suite.items.filter((id: string) => !ids.has(id)),
+          }));
+        }
+        await save(patch);
+      }
     });
   }
   function open(j: Row) {
     J(j.id);
     M("detail");
   }
-  async function launch(k: string, x: Row, only?: string[]) {
+  async function launch(k: string, x: Row) {
     const envId = (modal === "detail" && detail?.result.envId) || env.id;
     const r = await request({
       action: "run",
@@ -426,7 +421,6 @@ export default function Page() {
       id: p.id,
       env: envId,
       item: x.id,
-      only,
     }).catch((error) => {
       const target = d.envs.find((e: Row) => e.id === envId);
       if (error.code === "MISSING_PASSWORD" && target) edit("envs", target);
@@ -435,8 +429,8 @@ export default function Page() {
     await refresh();
     open(r);
   }
-  function run(k: string, x: Row, only?: string[]) {
-    return task(() => launch(k, x, only));
+  function run(k: string, x: Row) {
+    return task(() => launch(k, x));
   }
   function batch(ids: string[]) {
     task(async () => {
@@ -471,7 +465,7 @@ export default function Page() {
       </button>
     );
   }
-  const library = ["cases", "flows", "suites"].includes(tab);
+  const library = ["cases", "flows"].includes(tab);
   const projectDetail = tab === "envs";
   const config = ["projects", "envs", "files"].includes(tab);
   const history = jobs.filter(
@@ -666,9 +660,7 @@ export default function Page() {
                           : origin === "flows"
                             ? "Nuevo flujo"
                             : "¿Qué quieres probar?"
-                        : tab === "suites"
-                          ? nav.cases[0]
-                          : title}
+                        : title}
                     </h1>
                     {config && !projectDetail && <p>{subtitle}</p>}
                   </div>
@@ -687,23 +679,15 @@ export default function Page() {
                         </button>
                       )}
                     </div>
-                    <Button
-                      onClick={() =>
-                        tab === "suites" && d.cases.length
-                          ? edit(tab)
-                          : go("record")
-                      }
-                    >
-                      {draft && tab !== "suites" ? <CircleDot /> : <Plus />}
-                      {tab === "suites" && d.cases.length
-                        ? "Nuevo grupo"
-                        : draft
-                          ? recording
-                            ? "Ver grabación"
-                            : "Revisar borrador"
-                          : tab === "flows"
-                            ? "Nuevo flujo"
-                            : "Crear prueba"}
+                    <Button onClick={() => go("record")}>
+                      {draft ? <CircleDot /> : <Plus />}
+                      {draft
+                        ? recording
+                          ? "Ver grabación"
+                          : "Revisar borrador"
+                        : tab === "flows"
+                          ? "Nuevo flujo"
+                          : "Crear prueba"}
                     </Button>
                   </div>
                 )}
@@ -770,26 +754,6 @@ export default function Page() {
             <>
               {tab === "files" && (
                 <Library key={p.id} p={p} show={setFileEdit} />
-              )}
-              {(tab === "cases" || tab === "suites") && (
-                <div
-                  className="libraryTabs"
-                  role="group"
-                  aria-label="Vistas de Mis pruebas"
-                >
-                  <button
-                    aria-pressed={tab === "cases"}
-                    onClick={() => go("cases")}
-                  >
-                    Todas las pruebas <span>{d.cases.length}</span>
-                  </button>
-                  <button
-                    aria-pressed={tab === "suites"}
-                    onClick={() => go("suites")}
-                  >
-                    Grupos guardados <span>{d.suites.length}</span>
-                  </button>
-                </div>
               )}
               {library && (
                 <TestList
@@ -1003,8 +967,8 @@ export default function Page() {
           <div className="form">
             <p>
               Se eliminarán <strong className="projectName">{v.name}</strong> y
-              todos sus entornos, credenciales, pruebas, flujos, grupos,
-              archivos e historial de ejecuciones.
+              todos sus entornos, credenciales, pruebas, flujos, archivos e
+              historial de ejecuciones.
             </p>
             <strong>Esta acción no se puede deshacer.</strong>
             <div className="actions end">
@@ -1068,6 +1032,7 @@ export default function Page() {
                       </Button>
                     )}
                   {!detail.result.until &&
+                    ["cases", "flows"].includes(detail.kind) &&
                     d[detail.kind]?.some?.((x: Row) =>
                       detail.result.itemId
                         ? x.id === detail.result.itemId
@@ -1082,20 +1047,11 @@ export default function Page() {
                                 ? x.id === detail.result.itemId
                                 : x.name === detail.name,
                             ),
-                            detail.kind === "suites" &&
-                              detail.status === "Fallida"
-                              ? detail.result.steps
-                                  .filter((s: Row) => s.status === "Fallida")
-                                  .map((s: Row) => s.caseId)
-                              : [],
                           )
                         }
                       >
                         <RefreshCw />
-                        Repetir{" "}
-                        {detail.kind === "suites" && detail.status === "Fallida"
-                          ? "fallidos"
-                          : ""}
+                        Repetir
                       </Button>
                     )}
                 </>

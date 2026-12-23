@@ -81,10 +81,7 @@ export function Navigation({
         aria-label={label}
         title={label}
         aria-current={
-          (tab === "envs" ? "projects" : tab === "suites" ? "cases" : tab) ===
-          key
-            ? "page"
-            : undefined
+          (tab === "envs" ? "projects" : tab) === key ? "page" : undefined
         }
         onClick={() => visit(key)}
       >

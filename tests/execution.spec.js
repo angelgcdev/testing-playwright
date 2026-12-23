@@ -34,7 +34,7 @@ test("Ajustes del proyecto y ejecución de selecciones", async ({ page }) => {
           steps: [{ action: "Navegar", value: "/" }],
         })),
         flows: [],
-        suites: [],
+        suites: [{ id: "legacy", name: "Regresión", items: ["A", "C"] }],
         settings: {
           browser: "chromium",
           width: 1280,
@@ -142,33 +142,25 @@ test("Ajustes del proyecto y ejecución de selecciones", async ({ page }) => {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await page.getByText("Guardar como grupo").click();
-    const group = page.getByRole("dialog");
-    await expect(group.locator("input:checked")).toHaveCount(2);
-    await group.getByLabel("Nombre").fill("Regresión");
-    await group.getByRole("button", { name: "Guardar", exact: true }).click();
-    await expect(group).toBeHidden();
-    await expect(page.locator(".testName")).toContainText("Regresión");
-    await page.getByText("Todas las pruebas").click();
-    await page.getByLabel("Seleccionar todas las pruebas visibles").check();
-    await page.getByText("Eliminar seleccionadas").click();
-    await expect(page.locator("main").getByRole("alert")).toContainText(
-      "en uso",
-    );
-    await expect(page.locator(".testName")).toHaveCount(3);
-    await page.getByText("Grupos guardados").click();
-    await page.getByLabel("Opciones de Regresión").click();
-    page.once("dialog", (dialog) => dialog.accept());
-    await page.getByRole("button", { name: "Eliminar", exact: true }).click();
-    await expect(page.locator(".testName")).toHaveCount(0);
-    await page.getByText("Todas las pruebas").click();
-    await page.getByLabel("Seleccionar todas las pruebas visibles").check();
+    await expect(
+      page.getByText(
+        /^(Guardar como grupo|Grupos guardados|Todas las pruebas)/i,
+        { exact: true },
+      ),
+    ).toHaveCount(0);
     page.once("dialog", (dialog) => dialog.dismiss());
     await page.getByText("Eliminar seleccionadas").click();
     await expect(page.locator(".testName")).toHaveCount(3);
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByText("Eliminar seleccionadas").click();
-    await expect(page.locator(".testName")).toHaveCount(0);
+    await expect(page.locator(".testName")).toHaveCount(1);
+    await expect(page.locator(".testName")).toContainText("C");
+    const saved = await db.project.findUniqueOrThrow({
+      where: { id: project.id },
+    });
+    expect(saved.data.suites).toEqual([
+      { id: "legacy", name: "Regresión", items: ["C"] },
+    ]);
   } finally {
     server.close();
     await db.job.deleteMany({ where });
