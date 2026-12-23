@@ -1,9 +1,8 @@
-import { Zap, LockKeyhole, Link2, Pencil } from "lucide-react";
+import { Zap, LockKeyhole, Link2 } from "lucide-react";
 import { labels, protectedValue } from "@/lib/value-sources.cjs";
 import type { Row } from "./dashboard";
 
 const types: Record<string, string> = labels;
-const credentials = ["{{EMAIL}}", "{{SECRET_PASSWORD}}"];
 function suggest(step: Row) {
   const field = [step.inputType, step.locator?.name, step.locator?.value]
     .join(" ")
@@ -26,7 +25,7 @@ function suggest(step: Row) {
   if (/apellido|last.?name|surname/.test(field)) return "lastName";
   if (/nombre|first.?name/.test(field)) return "firstName";
   if (/fecha|date/.test(field)) return "date";
-  if (/numero|number|cantidad/.test(field)) return "number";
+  if (/numero|number|cantidad|stock/.test(field)) return "number";
   return undefined;
 }
 
@@ -46,26 +45,6 @@ function sources(steps: Row[], index: number) {
       : [],
   );
 }
-export function generatedSummary(step: Row, steps: Row[], index: number) {
-  if (step.generate)
-    return (
-      "Generar " +
-      (types[step.generate] || "Dato aleatorio").toLowerCase() +
-      " en " +
-      (step.locator?.name || "el campo")
-    );
-  if (step.reuse) {
-    const source = sources(steps, index).find((x) => x.id === step.reuse);
-    return source
-      ? step.action +
-          " en " +
-          (step.locator?.name || "el campo") +
-          " · Reutilizar " +
-          source.label
-      : "Selecciona un paso anterior para reutilizar el dato";
-  }
-}
-
 function automaticType(step: Row, index: number, steps: Row[]) {
   if (
     step.action !== "Escribir" ||
@@ -185,179 +164,172 @@ type StepProps = {
   index: number;
   update: (patch: Row) => void;
 };
-export function QuickSource({ step, steps, index, update }: StepProps) {
-  if (step.action !== "Escribir" && !step.reuse) return null;
-  if (protectedValue(step))
+const examples: Record<string, string> = {
+  firstName: "Ana",
+  lastName: "García",
+  fullName: "Ana García",
+  email: "qa-…@example.com",
+  address: "Calle Mayor 12",
+  city: "Madrid",
+  product: "Camiseta de algodón",
+  price: "125.50",
+  number: "48",
+  date: "2025-04-20",
+  text: "Texto breve de ejemplo.",
+};
+
+export function StepSummary({
+  step,
+  steps,
+  index,
+  update,
+  children,
+}: StepProps & { children: string }) {
+  const locked =
+    protectedValue(step) && (step.action === "Escribir" || !!step.value);
+  const canSwitch = step.action === "Escribir" && !locked && !step.reuse;
+  if (!canSwitch && !locked && !step.reuse)
+    return <div className="stepLabel">{children}</div>;
+  const Icon = locked ? LockKeyhole : Link2;
+  let missing = false;
+  let hint = "Las credenciales se mantienen sin cambios.";
+  if (!locked && step.generate) {
+    const example =
+      step.generate === "phone"
+        ? "712345678901234".slice(0, step.digits ?? 9)
+        : examples[step.generate];
+    hint = [
+      types[step.generate],
+      "Se genera un valor en cada ejecución.",
+      example && "Ejemplo: " + example,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  } else if (!locked && step.reuse) {
+    const origin = sources(steps, index).find((item) => item.id === step.reuse);
+    missing = !origin;
+    hint = origin
+      ? "Usa el dato de " + origin.label
+      : "Selecciona un paso anterior habilitado.";
+  }
+  if (canSwitch)
     return (
-      <em className="credentialSource">
-        <LockKeyhole />
-        {credentials.includes(step.value) ? "Entorno" : "Protegido"}
-      </em>
+      <>
+        <div className="stepLabel">
+          {step.generate
+            ? "Escribir en " + (step.locator?.name || "el campo")
+            : children}
+        </div>
+        <button
+          type="button"
+          className="valueSwitch"
+          role="switch"
+          aria-label={"Generado en el paso " + (index + 1)}
+          aria-checked={!!step.generate}
+          title={step.generate ? hint : "Usar un valor generado"}
+          onClick={(event) => {
+            event.preventDefault();
+            const panel = event.currentTarget.closest("details");
+            if (step.generate) {
+              if (panel) panel.open = true;
+              update({
+                generate: undefined,
+                reuse: undefined,
+                preset: { generate: step.generate },
+              });
+            } else {
+              update(
+                generated(
+                  step,
+                  step.preset?.generate || suggest(step) || "text",
+                ),
+              );
+            }
+          }}
+        >
+          <b>Manual</b>
+          <i aria-hidden="true" />
+          <b>Generado</b>
+        </button>
+      </>
     );
-  const previous = sources(steps, index);
-  const suggested = suggest(step);
-  const mode = step.generate ? "generate" : step.reuse ? "reuse" : "manual";
   return (
-    <div className={"quickSource " + mode}>
-      {mode === "generate" ? (
-        <Zap />
-      ) : mode === "reuse" ? (
-        <Link2 />
-      ) : (
-        <Pencil />
-      )}
-      <select
-        aria-label={"Datos del paso " + (index + 1)}
-        disabled={step.enabled === false}
-        value={step.generate || (step.reuse ? "ref:" + step.reuse : "manual")}
-        onChange={(e) => {
-          const value = e.target.value;
-          if (value === "manual")
-            update({ generate: undefined, reuse: undefined });
-          else if (value.startsWith("ref:"))
-            update({ generate: undefined, reuse: value.slice(4) });
-          else update(generated(step, value));
-        }}
+    <>
+      <div className="stepLabel">
+        {step.action} en {step.locator?.name || "el campo"}
+      </div>
+      <em
+        className={"sourceBadge " + (locked ? "credentialSource" : "reuse")}
+        title={hint}
+        aria-description={hint}
       >
-        <option value="manual">Manual</option>
-        {step.action === "Escribir" && (
-          <optgroup label="Generado">
-            {Object.entries(types).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-                {suggested === key && !step.generate ? " · Sugerido" : ""}
-              </option>
-            ))}
-          </optgroup>
+        <Icon aria-hidden="true" />
+        {missing ? (
+          <small role="alert">Falta el paso de origen</small>
+        ) : locked ? (
+          "Protegido"
+        ) : (
+          "Reutilizado"
         )}
-        {previous.length > 0 && (
-          <optgroup label="Reutilizar dato">
-            {previous.map((p) => (
-              <option key={p.id} value={"ref:" + p.id}>
-                {p.label}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {step.reuse && !previous.some((p) => p.id === step.reuse) && (
-          <option disabled value={"ref:" + step.reuse}>
-            Falta origen
-          </option>
-        )}
-      </select>
-    </div>
+      </em>
+    </>
   );
 }
 
-export function StepValue({ step, steps, index, update }: StepProps) {
-  const writing = step.action === "Escribir";
-  const previous = sources(steps, index);
-  const locked = protectedValue(step);
-  const credential = writing && credentials.includes(step.value);
-  const source = step.generate
-    ? "generate"
-    : step.reuse
-      ? "reuse"
-      : credential
-        ? step.value
-        : "";
-  const suggested = suggest(step);
-  const valid = previous.some((p) => p.id === step.reuse);
-  function change(source: string) {
-    const reset = { generate: undefined, reuse: undefined };
-    if (source === "generate") update(generated(step, suggested || "text"));
-    else if (source === "reuse") update({ ...reset, reuse: previous[0].id });
-    else update({ ...reset, value: source || (credential ? "" : step.value) });
-  }
+export function hasEditableValue(step: Row) {
+  return !step.generate && !step.reuse && !protectedValue(step);
+}
+
+export function StepValue({
+  step,
+  update,
+}: Pick<StepProps, "step" | "update">) {
+  if (!hasEditableValue(step)) return null;
   return (
-    <div className="stepValue">
-      {(writing || step.reuse || (previous.length > 0 && !locked)) && (
-        <select
-          aria-label="Origen del valor"
-          value={source}
-          onChange={(e) => change(e.target.value)}
-        >
-          <option value="">Texto manual</option>
-          {writing && (
-            <>
-              <option value="{{EMAIL}}">Correo del entorno</option>
-              <option value="{{SECRET_PASSWORD}}">
-                Contraseña del entorno
-              </option>
-              {!locked && <option value="generate">Dato aleatorio</option>}
-            </>
-          )}
-          {((!locked && previous.length > 0) || step.reuse) && (
-            <option value="reuse">Reutilizar dato</option>
-          )}
-        </select>
-      )}
-      {step.generate ? (
-        <>
-          <select
-            aria-label="Tipo de dato aleatorio"
-            value={step.generate}
-            onChange={(e) => update({ generate: e.target.value })}
-          >
-            {Object.entries(types).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-                {suggested === key ? " · Sugerido" : ""}
-              </option>
-            ))}
-          </select>
-          {step.generate === "phone" && (
-            <label>
-              Dígitos
-              <input
-                type="number"
-                min={1}
-                max={15}
-                required={step.enabled !== false}
-                value={step.digits ?? 9}
-                onChange={(e) =>
-                  update({
-                    digits: e.target.value === "" ? "" : Number(e.target.value),
-                  })
-                }
-              />
-            </label>
-          )}
-          <small>
-            Se genera al ejecutar. Puedes reutilizarlo en pasos posteriores.
-          </small>
-        </>
-      ) : step.reuse ? (
-        <>
-          <select
-            aria-label="Paso que genera el dato"
-            required={step.enabled !== false}
-            value={valid ? step.reuse : ""}
-            onChange={(e) => update({ reuse: e.target.value })}
-          >
-            {!valid && <option value="">Selecciona un paso anterior</option>}
-            {previous.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-          {!valid && (
-            <small role="alert">
-              El paso de origen debe estar habilitado y aparecer antes.
-            </small>
-          )}
-        </>
-      ) : (
-        !credential && (
-          <input
-            aria-label="Valor"
-            value={step.value ?? ""}
-            placeholder={writing ? "Texto público" : "Valor o {{VARIABLE}}"}
-            onChange={(e) => update({ value: e.target.value })}
-          />
-        )
-      )}
-    </div>
+    <input
+      aria-label="Valor"
+      value={step.value ?? ""}
+      placeholder={
+        step.action === "Escribir" ? "Texto público" : "Valor o {{VARIABLE}}"
+      }
+      onChange={(e) => update({ value: e.target.value })}
+    />
+  );
+}
+
+export function ReuseValue({ step, steps, index, update }: StepProps) {
+  if (protectedValue(step)) return null;
+  const previous = sources(steps, index);
+  if (!previous.length && !step.reuse) return null;
+  const missing = step.reuse && !previous.some((p) => p.id === step.reuse);
+  return (
+    <label>
+      Reutilizar dato
+      <select
+        aria-label="Reutilizar dato"
+        value={missing ? "" : step.reuse || "none"}
+        required={step.enabled !== false && !!step.reuse}
+        onChange={(e) =>
+          update({
+            generate: undefined,
+            reuse: e.target.value === "none" ? undefined : e.target.value,
+          })
+        }
+      >
+        {missing && (
+          <option value="" disabled>
+            Selecciona un paso anterior
+          </option>
+        )}
+        <option value="none">
+          {step.generate ? "Sin reutilizar" : "Texto manual"}
+        </option>
+        {previous.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

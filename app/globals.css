@@ -1062,19 +1062,49 @@ main:has(.setup) .back {
   color: var(--muted);
   cursor: grab;
 }
-.stepPanel > summary:after {
-  content: "⌄";
-  margin-left: auto;
-  color: var(--muted);
-}
-.stepPanel[open] summary:after {
-  transform: rotate(180deg);
-}
 .stepPanel .step {
-  border: none;
-  grid-template-columns:
-    0 18px minmax(110px, 1fr) minmax(0, 1.35fr) minmax(0, 1.3fr)
-    auto;
+  display: block;
+  border: 0;
+  padding: 0 12px 14px clamp(12px, 5vw, 60px);
+}
+.stepPanel .step[hidden],
+.stepPanel .advancedStep[hidden] {
+  display: none;
+}
+.stepPanel .stepOptions {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: var(--muted);
+  border-radius: 8px;
+}
+.stepPanel .stepOptions:hover,
+.stepPanel .stepOptions[aria-expanded="true"] {
+  background: var(--wash);
+  color: var(--purple);
+}
+.stepOptions svg {
+  width: 18px;
+  height: 18px;
+}
+.stepSettings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  padding: 8px 14px 16px;
+}
+.stepSettings label:not(.inline) {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.stepSettings label:last-child:not(.inline) {
+  flex-grow: 2;
+}
+.stepSettings .inline {
+  align-self: center;
 }
 .stepPanel > summary:hover {
   background: var(--track);
@@ -1308,7 +1338,7 @@ header .live {
   border-radius: 0;
 }
 .workspace .stepPanel > summary {
-  padding: 17px 6px;
+  padding: 10px 6px;
 }
 .workspace .stepPanel > summary span {
   min-width: 40px;
@@ -1826,37 +1856,13 @@ dialog.sideDrawer {
   }
 }
 
-.stepValue {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  min-width: 0;
-}
-.stepValue small {
-  color: var(--muted);
-  line-height: 1.45;
-}
-.stepValue small[role="alert"] {
+.sourceBadge [role="alert"] {
   color: var(--red);
 }
-.stepValue select {
-  text-overflow: ellipsis;
-}
-.stepPanel .valueIcon {
-  color: var(--purple);
-  width: 16px;
-}
-@media (max-width: 900px) {
-  .stepValue {
-    flex: 1 1 220px;
-  }
-}
-
 .stepHeading,
 .randomControl,
 .randomControl button,
-.quickSource,
-.credentialSource {
+.sourceBadge {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1880,11 +1886,38 @@ dialog.sideDrawer {
   opacity: 0.7;
 }
 .randomControl svg,
-.credentialSource svg,
-.quickSource svg {
+.sourceBadge svg {
   width: 15px;
   height: 15px;
 }
+.stepPanel .valueSwitch {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  padding: 0;
+  min-height: 38px;
+  font-size: 12px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+}
+.valueSwitch b {
+  font-weight: 500;
+}
+.valueSwitch[aria-checked="false"] b:first-child {
+  color: var(--ink);
+}
+.valueSwitch[aria-checked="true"] b:last-child,
+.stepPanel .valueSwitch:hover {
+  color: var(--purple);
+}
+.valueSwitch:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+.valueSwitch i,
 .randomControl i {
   display: block;
   width: 36px;
@@ -1893,6 +1926,7 @@ dialog.sideDrawer {
   padding: 3px;
   background: var(--muted);
 }
+.valueSwitch i::before,
 .randomControl i::before {
   content: "";
   display: block;
@@ -1905,10 +1939,10 @@ dialog.sideDrawer {
 .randomControl [aria-checked="true"] {
   color: var(--purple);
 }
-.randomControl [aria-checked="true"] i {
+:is(.randomControl button, .valueSwitch)[aria-checked="true"] i {
   background: var(--purple);
 }
-.randomControl [aria-checked="true"] i::before {
+:is(.randomControl button, .valueSwitch)[aria-checked="true"] i::before {
   transform: translateX(15px);
 }
 .stepLabel {
@@ -1916,48 +1950,24 @@ dialog.sideDrawer {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.quickSource,
-.credentialSource {
-  position: relative;
-  color: var(--muted);
+.sourceBadge {
   flex: none;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 7px;
   font-size: 12px;
   font-weight: 550;
   font-style: normal;
-}
-.credentialSource {
-  padding: 6px 10px;
-}
-.quickSource svg {
-  position: absolute;
-  left: 9px;
-  pointer-events: none;
-}
-.quickSource select {
-  color: inherit;
-  font: inherit;
-  background: var(--card);
-  width: 122px;
-  min-height: 31px;
-  padding: 4px 3px 4px 28px;
-  text-overflow: ellipsis;
-}
-.quickSource option,
-.quickSource optgroup {
-  color: var(--ink);
-  background: var(--card);
-}
-.quickSource.generate,
-.quickSource.reuse {
+  background: var(--wash);
   color: var(--purple);
 }
-.quickSource:not(.manual) select {
-  background: var(--wash);
-  border-color: transparent;
-  width: 160px;
+.sourceBadge.credentialSource {
+  color: var(--muted);
+  background: transparent;
 }
-.workspace .stepPanel > summary:has(.quickSource) {
-  padding-block: 12px;
+.workspace .stepPanel > summary:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: -2px;
 }
 @media (max-width: 600px) {
   .workspace .stepPanel > summary {
@@ -1965,13 +1975,13 @@ dialog.sideDrawer {
     flex-wrap: wrap;
   }
   .workspace .stepLabel {
-    flex-basis: calc(100% - 80px);
+    flex-basis: calc(100% - 110px);
   }
-  .workspace .stepPanel > summary::after {
+  .workspace .stepPanel .stepOptions {
     order: 2;
   }
-  .quickSource,
-  .credentialSource {
+  .valueSwitch,
+  .sourceBadge {
     order: 3;
     margin-left: 48px;
   }
@@ -1982,6 +1992,7 @@ dialog.sideDrawer {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .valueSwitch i::before,
   .randomControl i::before {
     transition: none;
   }

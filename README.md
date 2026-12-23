@@ -20,11 +20,11 @@ Cada proyecto permite un borrador pendiente. Guárdalo o descártalo antes de vo
 
 ## Datos aleatorios
 
-Graba con datos de ejemplo. En un paso **Escribir**, abre **Origen del valor → Dato aleatorio** y revisa el tipo sugerido. Para volver al valor original elige **Texto manual**. Los generadores están desactivados por defecto y no se ofrecen para credenciales del entorno.
+Al revisar una grabación, los campos reconocidos se marcan como **Generado**. Pasa el cursor sobre el interruptor para ver el tipo y un ejemplo. En la fila del paso de escritura, cambia de **Generado** a **Manual** para editar el texto. Al volver a **Generado**, se oculta el campo y se conserva el texto manual. En campos no reconocidos, activar el interruptor individual genera texto de ejemplo. Desactiva **Datos aleatorios** para volver a los valores grabados. Las credenciales protegidas quedan fuera de la generación.
 
-Para confirmar un correo o buscar el cliente creado, selecciona **Reutilizar dato** en un paso posterior y elige el paso de origen. También puedes reutilizarlo en **Valor**, **Texto exacto** y **Contiene**. El origen debe estar habilitado y aparecer antes en la misma prueba o flujo. Si grabaste una validación con texto fijo, cambia su origen para que compruebe el nuevo valor.
+Para confirmar un correo o buscar el cliente creado, abre el menú **⋮** de un paso posterior y elige el paso de origen en **Reutilizar dato**. También puedes reutilizarlo en **Valor**, **Texto exacto** y **Contiene**. El origen debe estar habilitado y aparecer antes en la misma prueba o flujo. Si grabaste una validación con texto fijo, cambia su origen para que compruebe el nuevo valor.
 
-El motor carga Faker en español al ejecutar un generador. Cada intento y cada llamada a un flujo utiliza sus propios datos. Los correos usan identificadores aleatorios en el dominio de ejemplo `example.com`. Los teléfonos tienen nueve dígitos por defecto, ajustables entre 1 y 15. Los demás valores pueden repetirse.
+El motor carga Faker en español al ejecutar un generador. Cada intento y cada llamada a un flujo utiliza sus propios datos. Los correos usan identificadores aleatorios en el dominio de ejemplo `example.com`. Los teléfonos tienen nueve dígitos por defecto. Los demás valores pueden repetirse.
 
 ## Proyectos y entornos
 

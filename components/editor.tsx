@@ -1,8 +1,9 @@
 import {
+  hasEditableValue,
+  ReuseValue,
   StepValue,
-  generatedSummary,
+  StepSummary,
   RandomSwitch,
-  QuickSource,
 } from "./step-value";
 import { canReuse } from "@/lib/value-sources.cjs";
 import type { ShowFiles } from "./files";
@@ -12,6 +13,7 @@ import {
   ArrowUp,
   Copy,
   GripVertical,
+  EllipsisVertical,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -63,6 +65,7 @@ export function Fields({
   set: (v: Row) => void;
   d: Row;
 }) {
+  const [optionsIndex, setOptionsIndex] = useState(-1);
   const [drag, setDrag] = useState(-1);
   const change = (k: string, value: any) => set({ ...v, [k]: value });
   const field = (k: string, label: string, type = "text", ph = "") => (
@@ -102,6 +105,7 @@ export function Fields({
   const steps: Row[] = v.steps || [];
   const list = useRef<HTMLDivElement>(null);
   function append(action: string, index = steps.length) {
+    setOptionsIndex(index);
     change("steps", [
       ...steps.slice(0, index),
       { enabled: true, action, value: action === "Navegar" ? "/" : "" },
@@ -111,12 +115,13 @@ export function Fields({
       const panel = list.current?.children[index] as HTMLDetailsElement | null;
       if (!panel) return;
       panel.open = true;
-      panel.querySelector("select")?.focus();
+      panel.querySelector<HTMLSelectElement>(".stepSettings select")?.focus();
       panel.scrollIntoView({ block: "center" });
     });
   }
   const move = (i: number, j: number) => {
     if (i < 0 || j < 0 || j >= steps.length) return;
+    setOptionsIndex(-1);
     const a = [...steps];
     a.splice(j, 0, ...a.splice(i, 1));
     change("steps", a);
@@ -277,8 +282,8 @@ export function Fields({
               />
             </div>
             <small>
-              Abre un paso para modificarlo o arrastra su número para cambiar el
-              orden.{" "}
+              Usa los tres puntos para editar un paso o arrastra su número para
+              moverlo.
             </small>
           </div>
           <div className="stepList" ref={list}>
@@ -290,9 +295,10 @@ export function Fields({
                     if (i !== j) return x;
                     const next = { ...x, ...patch };
                     if (
-                      "value" in patch ||
-                      "generate" in patch ||
-                      "reuse" in patch
+                      !("preset" in patch) &&
+                      ("value" in patch ||
+                        "generate" in patch ||
+                        "reuse" in patch)
                     )
                       delete next.preset;
                     return next;
@@ -314,16 +320,30 @@ export function Fields({
                 "Título",
                 "Cantidad",
               ].includes(s.action);
+              const hasValue =
+                (val && (!canReuse(s.action) || hasEditableValue(s))) ||
+                s.action === "Flujo";
               const opts = d.flows.filter((x: Row) => x.id !== v.id);
               return (
                 <details
                   key={i}
                   className="stepPanel"
-                  onInvalidCapture={(e) => (e.currentTarget.open = true)}
+                  onInvalidCapture={(e) => {
+                    e.currentTarget.open = true;
+                    if ((e.target as HTMLElement).closest(".advancedStep"))
+                      setOptionsIndex(i);
+                  }}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={() => move(drag, i)}
                 >
-                  <summary>
+                  <summary
+                    onClick={(e) => {
+                      if (e.defaultPrevented) return;
+                      const panel = e.currentTarget.closest("details");
+                      if (!hasValue && !panel?.open) e.preventDefault();
+                      setOptionsIndex(-1);
+                    }}
+                  >
                     <span
                       draggable
                       onDragStart={() => setDrag(i)}
@@ -332,78 +352,38 @@ export function Fields({
                       <GripVertical />
                       {i + 1}
                     </span>
-                    <div className="stepLabel">
-                      {s.enabled === false ? "Omitido · " : ""}
-                      {generatedSummary(s, steps, i) || stepText(s, d)}
-                    </div>
-                    <QuickSource
+                    {s.enabled === false && <small>Omitido</small>}
+                    <StepSummary
+                      update={update}
                       step={s}
                       steps={steps}
                       index={i}
-                      update={update}
-                    />
+                    >
+                      {stepText(s, d)}
+                    </StepSummary>
+                    <button
+                      className="stepOptions"
+                      type="button"
+                      title="Más acciones"
+                      aria-label={"Opciones del paso " + (i + 1)}
+                      aria-expanded={optionsIndex === i}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        const panel = e.currentTarget.closest("details");
+                        if (!panel) return;
+                        const show = !panel.open || optionsIndex !== i;
+                        panel.open = show || hasValue;
+                        setOptionsIndex(show ? i : -1);
+                      }}
+                    >
+                      <EllipsisVertical />
+                    </button>
                   </summary>
                   <div
+                    hidden={!hasValue}
                     className={s.enabled === false ? "step skipped" : "step"}
                   >
-                    <span />{" "}
-                    <input
-                      type="checkbox"
-                      aria-label={"Habilitar paso " + (i + 1)}
-                      title="Habilitar paso"
-                      checked={s.enabled !== false}
-                      onChange={(e) => update({ enabled: e.target.checked })}
-                    />
-                    <select
-                      aria-label={"Acción " + (i + 1)}
-                      value={s.action}
-                      onChange={(e) =>
-                        update({
-                          action: e.target.value,
-                          generate: undefined,
-                          reuse: undefined,
-                          digits: undefined,
-                          value: "",
-                          target: "",
-                          fileId: undefined,
-                        })
-                      }
-                    >
-                      <optgroup label="Acciones">
-                        {actions.slice(0, 14).map((a) => (
-                          <option key={a}>{a}</option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="Validaciones">
-                        {actions.slice(14).map((a) => (
-                          <option key={a}>{a}</option>
-                        ))}
-                      </optgroup>
-                    </select>
-                    {target && s.action !== "Flujo" ? (
-                      <details
-                        className="loc"
-                        onInvalidCapture={(e) => (e.currentTarget.open = true)}
-                      >
-                        <summary title={s.locator?.value}>
-                          {s.locator?.name || "Localizador"}
-                        </summary>
-                        <input
-                          aria-label="Localizador CSS"
-                          required={s.enabled !== false}
-                          placeholder="Selector CSS"
-                          value={s.locator?.value || ""}
-                          onChange={(e) =>
-                            update({
-                              locator: {
-                                name: s.locator?.name || "Elemento",
-                                value: e.target.value,
-                              },
-                            })
-                          }
-                        />
-                      </details>
-                    ) : target ? (
+                    {s.action === "Flujo" && (
                       <select
                         required={s.enabled !== false}
                         aria-label="Destino"
@@ -421,8 +401,6 @@ export function Fields({
                           </option>
                         ))}
                       </select>
-                    ) : (
-                      <span />
                     )}
                     {s.action === "Archivo" ? (
                       <div className="grid min-w-0 gap-1">
@@ -446,12 +424,7 @@ export function Fields({
                         </select>
                       </div>
                     ) : canReuse(s.action) ? (
-                      <StepValue
-                        step={s}
-                        steps={steps}
-                        index={i}
-                        update={update}
-                      />
+                      <StepValue step={s} update={update} />
                     ) : val ? (
                       <input
                         aria-label="Valor"
@@ -463,15 +436,79 @@ export function Fields({
                         value={s.value}
                         onChange={(e) => update({ value: e.target.value })}
                       />
-                    ) : (
-                      <span />
-                    )}
+                    ) : null}
                   </div>
-                  <details
-                    className="advancedStep"
-                    onInvalidCapture={(e) => (e.currentTarget.open = true)}
-                  >
-                    <summary>Más acciones</summary>
+                  <div className="advancedStep" hidden={optionsIndex !== i}>
+                    <div className="stepSettings">
+                      <label className="inline">
+                        <input
+                          type="checkbox"
+                          aria-label={"Habilitar paso " + (i + 1)}
+                          title="Habilitar paso"
+                          checked={s.enabled !== false}
+                          onChange={(e) =>
+                            update({ enabled: e.target.checked })
+                          }
+                        />
+                        Habilitado
+                      </label>
+                      <label>
+                        Cambiar acción
+                        <select
+                          aria-label={"Acción " + (i + 1)}
+                          value={s.action}
+                          onChange={(e) =>
+                            update({
+                              action: e.target.value,
+                              generate: undefined,
+                              reuse: undefined,
+                              digits: undefined,
+                              value: "",
+                              target: "",
+                              fileId: undefined,
+                            })
+                          }
+                        >
+                          <optgroup label="Acciones">
+                            {actions.slice(0, 14).map((a) => (
+                              <option key={a}>{a}</option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Validaciones">
+                            {actions.slice(14).map((a) => (
+                              <option key={a}>{a}</option>
+                            ))}
+                          </optgroup>
+                        </select>
+                      </label>
+                      {target && s.action !== "Flujo" && (
+                        <label>
+                          Editar selector
+                          <input
+                            aria-label="Localizador CSS"
+                            required={s.enabled !== false}
+                            placeholder="Selector CSS"
+                            value={s.locator?.value || ""}
+                            onChange={(e) =>
+                              update({
+                                locator: {
+                                  name: s.locator?.name || "Elemento",
+                                  value: e.target.value,
+                                },
+                              })
+                            }
+                          />
+                        </label>
+                      )}
+                      {canReuse(s.action) && (
+                        <ReuseValue
+                          step={s}
+                          steps={steps}
+                          index={i}
+                          update={update}
+                        />
+                      )}
+                    </div>
                     <div className="actions stepActions">
                       <div className="tools">
                         <details
@@ -506,6 +543,15 @@ export function Fields({
                             }
                             key={n}
                             title={["Subir", "Bajar", "Duplicar", "Quitar"][n]}
+                            aria-label={
+                              [
+                                "Subir paso",
+                                "Bajar paso",
+                                "Duplicar paso",
+                                "Eliminar paso",
+                              ][n]
+                            }
+                            onClickCapture={() => setOptionsIndex(-1)}
                             onClick={() =>
                               n < 2
                                 ? move(i, i + (n ? 1 : -1))
@@ -561,7 +607,7 @@ export function Fields({
                         </>
                       )}
                     </div>
-                  </details>
+                  </div>
                 </details>
               );
             })}

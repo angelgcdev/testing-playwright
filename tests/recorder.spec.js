@@ -242,7 +242,14 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
       const panel = ui.locator(".stepPanel").nth(i);
       await expect(panel.locator('option[value="generate"]')).toHaveCount(0);
     }
-    await ui.locator(".stepPanel > summary").nth(7).click();
+    const productMode = ui
+      .locator(".stepPanel")
+      .filter({ hasText: "Producto" })
+      .getByRole("switch");
+    await expect(productMode).toBeChecked();
+    await productMode.click();
+    await expect(productMode).not.toBeChecked();
+    await ui.getByRole("button", { name: "Opciones del paso 8" }).click();
     await ui.getByLabel("Nombre", { exact: true }).fill("Alta de producto");
     await ui
       .getByLabel("Acción 8", { exact: true })
@@ -290,8 +297,7 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     ui.on("dialog", (dialog) => dialog.accept());
     const original = ui.locator(".testName").first();
     await original.click();
-    await ui.locator(".stepPanel > summary").nth(1).click();
-    await ui.locator(".stepPanel[open] .advancedStep > summary").click();
+    await ui.locator(".stepOptions").nth(1).click();
     await click("Ejecutar hasta aquí");
     await expect(ui.locator("dialog .badge").first()).toHaveText("Exitosa", {
       timeout: 15000,
@@ -300,17 +306,16 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await expect(ui.getByText("Localizador alternativo")).toBeVisible();
     await click("Cerrar");
     await original.click();
-    await ui.locator(".stepPanel > summary").first().click();
-    await ui.locator(".stepPanel[open] .advancedStep > summary").click();
+    await ui.locator(".stepOptions").first().click();
     await click("Grabar desde aquí");
     await ui.getByText("Grabando", { exact: true }).waitFor({ timeout: 12000 });
     await click("Detener");
 
     await expect(ui.locator(".stepPanel")).toHaveCount(8);
-    await ui.locator(".stepPanel > summary").first().click();
-    await ui.locator(".stepPanel[open] .advancedStep > summary").click();
+    await ui.locator(".stepOptions").first().click();
     await click("+ Insertar paso después");
     await expect(ui.locator(".stepPanel")).toHaveCount(9);
+    await expect(ui.getByLabel("Acción 2", { exact: true })).toBeVisible();
     await click("Guardar");
     await expect(original).toContainText("9 pasos");
     await click("Crear prueba");
@@ -527,39 +532,44 @@ test("Datos aleatorios · generar al ejecutar y reutilizar el correo", async ({
     }, project.id);
     await page.goto("http://127.0.0.1:3000");
     const panel = (i) => page.locator(".stepPanel").nth(i);
-    const source = (i) => panel(i).getByLabel("Origen del valor");
+    const source = (i) => panel(i).getByLabel("Reutilizar dato");
     await page.locator(".testName").click();
     const toggle = page.getByRole("switch", { name: "Datos aleatorios" });
     await expect(toggle).not.toBeChecked();
     await toggle.click();
-    await expect(
-      page.getByLabel("Datos del paso 2", { exact: true }),
-    ).toHaveValue("email");
-    await expect(
-      page.getByLabel("Datos del paso 3", { exact: true }),
-    ).toHaveValue("manual");
+    await expect(panel(1).getByRole("switch")).toBeChecked();
+    await expect(panel(2).locator(".sourceBadge")).toHaveCount(0);
     await toggle.click();
     await panel(1).locator("summary").first().click();
-    await source(1).selectOption({ label: "Dato aleatorio" });
-    await expect(panel(1).getByLabel("Tipo de dato aleatorio")).toHaveValue(
-      "email",
-    );
-    await source(1).selectOption({ label: "Texto manual" });
+    const mode = panel(1).getByRole("switch");
+    await expect(mode).not.toBeChecked();
+    await mode.click();
+    await expect(mode).toBeChecked();
+    await expect(panel(1).locator(".step input, .step select")).toHaveCount(0);
+    await expect(mode).toHaveAttribute("title", /Correo/);
+    await mode.press("Space");
     await expect(panel(1).getByLabel("Valor", { exact: true })).toHaveValue(
       manual,
     );
-    await source(1).selectOption("generate");
+    await mode.click();
     for (const i of [2, 3]) {
       await panel(i).locator("summary").first().click();
-      await source(i).selectOption({ label: "Reutilizar dato" });
+      await expect(panel(i).locator(".step select, .step details")).toHaveCount(
+        0,
+      );
+      await expect(source(i)).toBeHidden();
+      await panel(i).locator(".stepOptions").click();
+      await source(i).selectOption({ index: 1 });
     }
     await toggle.click();
     await expect(panel(2).getByLabel("Valor", { exact: true })).toHaveValue(
       manual,
     );
     await toggle.click();
-    await expect(source(2)).toHaveValue("reuse");
-    await expect(source(3)).toHaveValue("reuse");
+    await expect(panel(2).locator(".sourceBadge")).toHaveText("Reutilizado");
+    for (const i of [2, 3])
+      await expect(source(i).locator("option:checked")).toHaveText(/Paso 2/);
+    await panel(1).locator(".stepOptions").click();
     await page.getByLabel("Habilitar paso 2").uncheck();
     await expect(panel(2).getByRole("alert")).toBeVisible();
     await page.getByLabel("Habilitar paso 2").check();
@@ -651,19 +661,50 @@ test("Interruptor de datos · producto, precio y descripción sin modificar el a
     await page.goto("http://127.0.0.1:3000");
     await page.locator(".testName").click();
     const toggle = page.getByRole("switch", { name: "Datos aleatorios" });
-    const quick = (i) =>
-      page.getByLabel("Datos del paso " + i, { exact: true });
+    const panel = (i) => page.locator(".stepPanel").nth(i - 1);
+    const badge = (i) => panel(i).locator(".sourceBadge");
     await expect(toggle).not.toBeChecked();
     await toggle.click();
     await expect(page.getByRole("status")).toHaveText("3 campos generados");
     await expect(page.locator(".credentialSource")).toHaveCount(2);
-    await expect(quick(4)).toHaveValue("product");
-    await expect(quick(5)).toHaveValue("price");
-    await expect(quick(6)).toHaveValue("text");
-    await expect(quick(7)).toHaveValue("manual");
-    await expect(quick(8)).toBeDisabled();
-    await expect(quick(9)).toHaveCount(0);
-    await quick(5).selectOption("manual");
+    await expect(badge(1)).toHaveText("Protegido");
+    await expect(page.locator(".stepPanel > summary select")).toHaveCount(0);
+    await expect(panel(4).getByRole("switch")).toBeChecked();
+    await expect(panel(4).getByRole("switch")).toHaveAttribute(
+      "title",
+      /Producto.*Ejemplo/s,
+    );
+    await expect(panel(5).getByRole("switch")).toHaveAttribute(
+      "title",
+      /Precio/,
+    );
+    await expect(panel(6).getByRole("switch")).toHaveAttribute(
+      "title",
+      /Texto/,
+    );
+    for (const i of [7, 8, 9]) await expect(badge(i)).toHaveCount(0);
+    await expect(panel(5).locator("summary .valueSwitch")).toBeVisible();
+    const mode = panel(5).getByRole("switch");
+    const price = panel(5).getByLabel("Valor", { exact: true });
+    await mode.click();
+    await expect(price).toBeVisible();
+    await expect(panel(5).locator(".step details, .step select")).toHaveCount(
+      0,
+    );
+    await expect(
+      panel(5)
+        .locator("option")
+        .filter({ hasText: /del entorno/ }),
+    ).toHaveCount(0);
+    await expect(panel(5).getByLabel("Acción 5")).toBeHidden();
+    await expect(price).toHaveValue("10");
+    await price.fill("25");
+    await mode.click();
+    await expect(price).toHaveCount(0);
+    await mode.click();
+    await expect(price).toHaveValue("25");
+    await price.fill("10");
+    await panel(5).locator("summary").first().press("Enter");
     await expect(page.locator(".stepPanel[open]")).toHaveCount(0);
     await expect(page.getByRole("status")).toHaveText("2 campos generados");
     await page.setViewportSize({ width: 375, height: 740 });
@@ -671,7 +712,7 @@ test("Interruptor de datos · producto, precio y descripción sin modificar el a
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(375);
     await toggle.click();
-    await expect(quick(4)).toHaveValue("manual");
+    await expect(panel(4).getByRole("switch")).not.toBeChecked();
     await expect(page.locator(".stepPanel > summary").nth(3)).toContainText(
       "producto de prueba",
     );
