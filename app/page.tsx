@@ -22,7 +22,9 @@ import {
   Pencil,
   ArrowRight,
   Trash2,
+  KeyRound,
 } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ExecutionToolbar } from "@/components/execution-toolbar";
 import { TestList } from "@/components/test-list";
@@ -123,6 +125,11 @@ export default function Page() {
   const batches = useRef<string[]>([]);
   const sequence = useRef(0);
   const [fileEdit, setFileEdit] = useState<FileEdit>();
+  const [credPrompt, setCredPrompt] = useState<{
+    target: Row;
+    missing: string[];
+    proceed: () => void;
+  }>();
   const [tab, T] = useState("cases"),
     [data, D] = useState<Row>({ projects: [], jobs: [] }),
     [pid, P] = useState(0),
@@ -145,7 +152,10 @@ export default function Page() {
   const initial = useRef("");
   const [notice, notify] = useState("");
   const dirty =
-    !!modal && modal !== "detail" && JSON.stringify(v) !== initial.current;
+    !!modal &&
+    modal !== "detail" &&
+    modal !== "credentialsPrompt" &&
+    JSON.stringify(v) !== initial.current;
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -436,8 +446,68 @@ export default function Page() {
     J(j.id);
     M("detail");
   }
-  async function launch(k: string, x: Row) {
+  function recommendCredentials(
+    items: Row[],
+    target: Row | undefined,
+    proceed: () => void,
+  ) {
+    if (!target) return false;
+    let needsEmailVar = false;
+    let hasPasswordStep = false;
+    let hasEmailStep = false;
+    let hasPasswordVar = false;
+    const visit = (steps: Row[] = [], depth = 0) => {
+      if (depth > 5) return;
+      for (const s of steps) {
+        if (s.enabled === false) continue;
+        if (s.action === "Flujo") {
+          const flow = d.flows.find((f: Row) => f.id === s.target);
+          if (flow) visit(flow.steps, depth + 1);
+          continue;
+        }
+        const val = String(s.value || "");
+        if (val.includes("{{SECRET_PASSWORD}}")) hasPasswordVar = true;
+        if (val.includes("{{EMAIL}}")) needsEmailVar = true;
+        if (s.action === "Escribir") {
+          const field = `${s.inputType ?? ""} ${s.locator?.name ?? ""} ${s.locator?.value ?? ""}`;
+          if (
+            s.inputType === "password" ||
+            /password|contrase[ñn]a/i.test(field)
+          )
+            hasPasswordStep = true;
+          if (/e-?mail|correo/i.test(field)) hasEmailStep = true;
+        }
+      }
+    };
+    for (const item of items) {
+      if (item?.steps) visit(item.steps);
+    }
+    const hasEmail = !!(
+      target.email?.trim() || target.vars?.match(/^EMAIL=.+/m)
+    );
+    const hasPassword = !!target.hasPassword;
+    // Let the backend's strict MISSING_PASSWORD block handle missing secret password directly.
+    if (hasPasswordVar && !hasPassword) return false;
+    const missing: string[] = [];
+    if ((needsEmailVar || (hasPasswordStep && hasEmailStep)) && !hasEmail)
+      missing.push("correo");
+    if (hasPasswordStep && !hasPassword) missing.push("contraseña");
+    if (!missing.length) return false;
+    setCredPrompt({ target, missing, proceed });
+    M("credentialsPrompt");
+    return true;
+  }
+  async function launch(k: string, x: Row, skipCheck = false) {
     const envId = (modal === "detail" && detail?.result.envId) || env.id;
+    const target = d.envs.find((e: Row) => e.id === envId);
+    const entry = d[k]?.find?.((item: Row) => item.id === x.id) || x;
+    if (
+      !skipCheck &&
+      recommendCredentials([entry], target, () =>
+        task(() => launch(k, x, true)),
+      )
+    )
+      return;
     const r = await request({
       action: "run",
       kind: k,
@@ -445,7 +515,6 @@ export default function Page() {
       env: envId,
       item: x.id,
     }).catch((error) => {
-      const target = d.envs.find((e: Row) => e.id === envId);
       if (error.code === "MISSING_PASSWORD" && target) edit("envs", target);
       throw error;
     });
@@ -460,8 +529,15 @@ export default function Page() {
   function run(k: string, x: Row) {
     return task(() => launch(k, x));
   }
-  function batch(ids: string[], envId = env.id) {
+  function batch(ids: string[], envId = env.id, skipCheck = false) {
     task(async () => {
+      const target = d.envs.find((e: Row) => e.id === envId);
+      const selected = d.cases.filter((item: Row) => ids.includes(item.id));
+      if (
+        !skipCheck &&
+        recommendCredentials(selected, target, () => batch(ids, envId, true))
+      )
+        return;
       const result = await request({
         action: "run",
         kind: "cases",
@@ -470,11 +546,7 @@ export default function Page() {
         selection: ids,
         version: p.version,
       }).catch((error) => {
-        if (error.code === "MISSING_PASSWORD")
-          edit(
-            "envs",
-            d.envs.find((e: Row) => e.id === envId),
-          );
+        if (error.code === "MISSING_PASSWORD") edit("envs", target);
         throw error;
       });
       batches.current.push(result.batchId);
@@ -554,7 +626,14 @@ export default function Page() {
           Grabación terminada. Puedes corregir cualquier paso.
         </div>
       )}
-      <Fields showFiles={setFileEdit} kind={modal} v={v} set={V} d={d} />
+      <Fields
+        showFiles={setFileEdit}
+        kind={modal}
+        v={v}
+        set={V}
+        d={d}
+        projectId={p?.id}
+      />
       {v.draftId && !draft?.result.resume && (
         <details className="draftOptions">
           <summary>Opciones de grabación</summary>
@@ -990,23 +1069,68 @@ export default function Page() {
             ? "Configuración del proyecto"
             : modal === "deleteProject"
               ? "Eliminar proyecto"
-              : "Editor"
+              : modal === "credentialsPrompt"
+                ? "Credenciales recomendadas"
+                : "Editor"
         }
       >
         <div className="sectionline">
           <h2>
             {modal === "deleteProject"
               ? "¿Eliminar proyecto?"
-              : modal === "detail"
-                ? detail?.name
-                : modal === "settings"
-                  ? "Configuración del proyecto"
-                  : (v.id ? "Editar " : "Crear ") + nav[modal]?.[2]}
+              : modal === "credentialsPrompt"
+                ? "Credenciales recomendadas"
+                : modal === "detail"
+                  ? detail?.name
+                  : modal === "settings"
+                    ? "Configuración del proyecto"
+                    : (v.id ? "Editar " : "Crear ") + nav[modal]?.[2]}
           </h2>
           <div className="tools">{tool(X, "Cerrar", dismiss)}</div>
         </div>
         {!editing && message}
-        {modal === "deleteProject" ? (
+        {modal === "credentialsPrompt" && credPrompt ? (
+          <div className="form">
+            <Alert>
+              <KeyRound />
+              <AlertTitle>
+                Flujo de autenticación detectado
+              </AlertTitle>
+              <AlertDescription>
+                <p>
+                  El entorno <strong>{credPrompt.target.name}</strong> no tiene
+                  configurado:{" "}
+                  <strong>{credPrompt.missing.join(" ni ")}</strong>. Puedes
+                  añadir tus credenciales ahora o ejecutar la prueba tal como
+                  está.
+                </p>
+              </AlertDescription>
+            </Alert>
+            <div className="actions end">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  const next = credPrompt.proceed;
+                  setCredPrompt(undefined);
+                  M("");
+                  next();
+                }}
+              >
+                Ejecutar de todos modos
+              </Button>
+              <Button
+                onClick={() => {
+                  const target = credPrompt.target;
+                  setCredPrompt(undefined);
+                  edit("envs", target);
+                }}
+              >
+                <KeyRound />
+                Añadir credenciales
+              </Button>
+            </div>
+          </div>
+        ) : modal === "deleteProject" ? (
           <div className="form">
             <p>
               Se eliminarán <strong className="projectName">{v.name}</strong> y

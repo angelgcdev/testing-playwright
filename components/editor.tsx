@@ -25,6 +25,8 @@ import {
   Keyboard,
   ArrowDownToLine,
   Camera,
+  Eye,
+  EyeOff,
   type LucideIcon,
 } from "lucide-react";
 import type { Row } from "./dashboard";
@@ -50,14 +52,23 @@ export function Fields({
   v,
   set,
   d,
+  projectId,
 }: {
   showFiles: ShowFiles;
   kind: string;
   v: Row;
   set: (v: Row) => void;
   d: Row;
+  projectId?: number;
 }) {
   const [drag, setDrag] = useState(-1);
+  const [showPassword, setShowPassword] = useState(false);
+  const [revealedPassword, setRevealedPassword] = useState<string>();
+  const [revealingPassword, setRevealingPassword] = useState(false);
+  const savedPassword = !!(v.id && v.hasPassword);
+  const currentEmail = v.email ?? v.vars?.match(/^EMAIL=(.*)$/m)?.[1] ?? "";
+  const initialEmail = useRef(currentEmail.trim());
+  const emailChanged = currentEmail.trim() !== initialEmail.current;
   const change = (k: string, value: any) => set({ ...v, [k]: value });
   const field = (k: string, label: string, type = "text", ph = "") => (
     <label key={k}>
@@ -112,47 +123,146 @@ export function Fields({
           <summary>
             Credenciales de prueba <small>Opcional</small>
           </summary>
-          <label>
-            Correo o usuario
-            <input
-              autoComplete="off"
-              maxLength={320}
-              value={v.email ?? v.vars?.match(/^EMAIL=(.*)$/m)?.[1] ?? ""}
-              onChange={(e) =>
-                set({
-                  ...v,
-                  email: e.target.value,
-                  vars: (v.vars || "")
-                    .split("\n")
-                    .filter((line: string) => !line.startsWith("EMAIL="))
-                    .join("\n"),
-                })
-              }
-            />
-          </label>
-          <label>
-            Contraseña
-            <input
-              type="password"
-              autoComplete="new-password"
-              disabled={!!v.removePassword}
-              maxLength={1024}
-              placeholder={
-                v.id && v.hasPassword
-                  ? "Guardada · escribe para reemplazarla"
-                  : "Contraseña de prueba"
-              }
-              value={v.password || ""}
-              onChange={(e) => change("password", e.target.value)}
-            />
-          </label>
-          {v.id &&
-            v.hasPassword &&
-            check("removePassword", "Eliminar la contraseña guardada")}
-          <small>
-            Testora guarda la contraseña cifrada. Si cambias el sitio o el
-            puerto, vuelve a ingresarla.
-          </small>
+          <div className="grid gap-4 pt-2">
+            <div className="grid gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="env-email" className="m-0">
+                  Correo o usuario
+                </label>
+                {emailChanged ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-1 text-xs font-medium leading-none text-amber-700 dark:text-amber-400">
+                    Pendiente de guardar
+                  </span>
+                ) : currentEmail.trim() ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-1 text-xs font-medium leading-none text-emerald-700 dark:text-emerald-400">
+                    Guardado
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/15 px-2 py-1 text-xs font-medium leading-none text-[var(--muted)]">
+                    Sin guardar
+                  </span>
+                )}
+              </div>
+              <input
+                id="env-email"
+                autoComplete="off"
+                maxLength={320}
+                value={currentEmail}
+                onChange={(e) =>
+                  set({
+                    ...v,
+                    email: e.target.value,
+                    vars: (v.vars || "")
+                      .split("\n")
+                      .filter((line: string) => !line.startsWith("EMAIL="))
+                      .join("\n"),
+                  })
+                }
+              />
+            </div>
+            <div className="grid gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="env-password" className="m-0">
+                  Contraseña
+                </label>
+                {v.password ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-1 text-xs font-medium leading-none text-amber-700 dark:text-amber-400">
+                    Pendiente de guardar
+                  </span>
+                ) : savedPassword ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-1 text-xs font-medium leading-none text-emerald-700 dark:text-emerald-400">
+                    <LockKeyhole className="size-3" />
+                    Guardada
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/15 px-2 py-1 text-xs font-medium leading-none text-[var(--muted)]">
+                    Sin guardar
+                  </span>
+                )}
+              </div>
+              <div className="relative flex items-center">
+                <input
+                  id="env-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  maxLength={1024}
+                  className={
+                    "w-full pr-12" +
+                    (savedPassword && !showPassword
+                      ? " placeholder:tracking-widest placeholder:text-[var(--ink)]"
+                      : "")
+                  }
+                  placeholder={
+                    savedPassword && !showPassword
+                      ? "••••••••"
+                      : "Contraseña de prueba"
+                  }
+                  value={
+                    v.password
+                      ? v.password
+                      : showPassword
+                        ? revealedPassword || ""
+                        : ""
+                  }
+                  onChange={(e) => {
+                    setRevealedPassword(undefined);
+                    change("password", e.target.value);
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={revealingPassword}
+                  title={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
+                  aria-label={
+                    showPassword ? "Ocultar contraseña" : "Ver contraseña"
+                  }
+                  aria-pressed={showPassword}
+                  className="absolute right-2 grid size-8 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--track)] hover:text-[var(--ink)] disabled:opacity-50"
+                  onClick={async () => {
+                    if (showPassword) {
+                      setShowPassword(false);
+                      return;
+                    }
+                    if (
+                      !v.password &&
+                      savedPassword &&
+                      revealedPassword === undefined &&
+                      projectId
+                    ) {
+                      setRevealingPassword(true);
+                      try {
+                        const res = await fetch("/api", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            action: "revealPassword",
+                            id: projectId,
+                            envId: v.id,
+                          }),
+                        });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        setRevealedPassword(data.password);
+                      } finally {
+                        setRevealingPassword(false);
+                      }
+                    }
+                    setShowPassword(true);
+                  }}
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-4" />
+                  ) : (
+                    <Eye className="size-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+            <small className="leading-relaxed">
+              Testora guarda la contraseña cifrada. Si cambias el sitio o el
+              puerto, vuelve a ingresarla.
+            </small>
+          </div>
         </details>
       )}
       {kind === "envs" && (

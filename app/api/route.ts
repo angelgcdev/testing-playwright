@@ -1,6 +1,6 @@
 import { capacity, concurrency } from "@/lib/concurrency.cjs";
 import { manage, preview, assets } from "@/lib/file-store";
-import { protectPassword } from "@/lib/credentials.cjs";
+import { protectPassword, readPassword } from "@/lib/credentials.cjs";
 import { db } from "@/lib/db";
 import { readFile, readdir, rm } from "node:fs/promises";
 import { z } from "zod";
@@ -388,6 +388,29 @@ export async function POST(r: Request) {
           data: { status: next },
         });
       }
+    } else if (b.action === "revealPassword") {
+      const target = z
+        .object({
+          id: z.number().int().positive(),
+          envId: z.string().min(1),
+        })
+        .parse(b);
+      const project = await db.project.findUnique({
+        where: { id: target.id },
+        select: { data: true },
+      });
+      const env = (
+        project?.data as
+          | { envs?: { id: string; url: string; protectedPassword?: string }[] }
+          | undefined
+      )?.envs?.find((x) => x.id === target.envId);
+      if (!env?.protectedPassword)
+        return err("No hay contraseña guardada para este entorno.");
+      const password = await readPassword(env.protectedPassword);
+      return Response.json(
+        { password },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     } else if (b.action === "stopSelection") {
       const ids = z.array(z.number().int().positive()).min(1).parse(b.ids);
       await db.job.updateMany({
