@@ -65,3 +65,36 @@ En lugar de agrupar todos los archivos por tipo técnico (`components/`, `hooks/
    - Opcionalmente se puede usar `import "server-only"` en módulos de `server/` para evitar importaciones accidentales desde Client Components.
 6. **Contratos tipados de extremo a extremo**
    - Definir los esquemas en `shared/schemas/` con **Zod** permite validar en runtime en el backend e inferir tipos TypeScript (`z.infer<typeof ...>`) para el frontend sin duplicar interfaces.
+
+---
+
+## 3. Principios prácticos
+
+### Frontend
+1. **Regla de las 3 ocurrencias**
+   - No crear componentes compartidos por adelantado. Mantenerlos dentro de `features/<modulo>/` hasta que 2 o 3 módulos necesiten exactamente la misma pieza; recién entonces moverlos a `components/` o `shared/`.
+2. **Página como orquestadora (sin límite rígido)**
+   - La vista principal coordina pestañas, estado general y eventos, delegando formularios, listas y modales grandes a sus módulos. La longitud es orientativa: evitar tanto archivos monolíticos como sobre-fragmentación en piezas diminutas.
+3. **Custom hooks por módulo**
+   - Cuando una pantalla acumule varios `useState`/`useEffect` (polling, filtros, borradores, manejo de modales), extraer esa lógica a un hook `use-*.ts` dentro de su módulo para dejar el JSX limpio.
+4. **Tipos locales vs. compartidos**
+   - Reemplazar gradualmente tipos genéricos como `Row = Record<string, any>` por interfaces propias dentro de cada módulo (`types.ts`) y modelos transversales en `shared/types/`.
+
+### Backend
+5. **Route Handlers delgados + Zod fuera del handler**
+   - No concentrar lógica ni validaciones extensas dentro de `route.ts`. Validar con esquemas de `shared/schemas/`, llamar a funciones simples en `server/services/<modulo>.ts` y devolver la respuesta HTTP.
+   - No hace falta separar `Services` y `Actions` en dos capas distintas; funciones claras dentro del servicio del módulo son suficientes.
+6. **Transacciones y respuestas consistentes**
+   - Usar `db.$transaction` siempre que una operación modifique `Project` y `Job` a la vez (o requiera consistencia atómica junto con `version`).
+   - Mantener un formato uniforme de errores y códigos HTTP (`400`, `404`, `409`, etc.) en todos los endpoints.
+
+---
+
+## 4. Checklist para nuevos módulos o refactors
+
+- [ ] ¿Los componentes, hooks y tipos propios viven dentro de `features/<modulo>/` y no sueltos en `components/`?
+- [ ] ¿Se evitó mover piezas a `shared/` o `components/` hasta que se repitan en más de un módulo?
+- [ ] ¿La página principal delega listas, formularios y modales extensos sin sobre-fragmentar?
+- [ ] ¿Las props y respuestas usan tipos explícitos en lugar de `Record<string, any>`?
+- [ ] ¿Los `route.ts` solo validan con Zod (`shared/schemas/`), delegan en `server/services/` y devuelven respuestas/códigos consistentes?
+- [ ] ¿Las operaciones que modifican `Project` y `Job` juntos usan `db.$transaction` y respetan el control de `version`?
