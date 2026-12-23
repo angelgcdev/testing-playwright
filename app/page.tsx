@@ -228,6 +228,10 @@ export default function Page() {
   }
   useEffect(() => {
     Dark(localStorage.theme === "dark");
+    const savedTab = localStorage.tab;
+    if (savedTab && savedTab in nav && savedTab !== "settings") {
+      T(savedTab);
+    }
     current.current = Number(localStorage.project) || 0;
     P(current.current);
     refresh().catch(() =>
@@ -262,6 +266,7 @@ export default function Page() {
     toggle(false);
     setScope(undefined);
     if (t === "record") setOrigin(tab === "flows" ? "flows" : "cases");
+    if (t !== "settings") localStorage.tab = t;
     T(t);
     M("");
     Q("");
