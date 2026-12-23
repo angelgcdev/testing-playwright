@@ -61,6 +61,9 @@ export async function GET(r: Request) {
         },
       })
     : null;
+  const batchIds = q
+    .getAll("batch")
+    .filter((key) => z.uuid().safeParse(key).success);
   const jobs = projectId
     ? await db.job.findMany({
         where: { projectId, kind: { not: "record" } },
@@ -77,6 +80,32 @@ export async function GET(r: Request) {
         },
       })
     : [];
+  if (projectId && jobs.length === 200) {
+    const older = await db.job.findMany({
+      where: {
+        projectId,
+        kind: { not: "record" },
+        id: { lt: jobs[199].id },
+        OR: [
+          { status: { in: ["Pendiente", "En curso"] } },
+          ...batchIds.map((key) => ({
+            result: { path: "$.batchId", equals: key },
+          })),
+        ],
+      },
+      orderBy: { id: "desc" },
+      select: {
+        id: true,
+        name: true,
+        kind: true,
+        status: true,
+        elapsed: true,
+        result: true,
+        created: true,
+      },
+    });
+    jobs.push(...older);
+  }
   return Response.json(
     {
       projects: projects.map((p) => {
@@ -321,6 +350,17 @@ export async function POST(r: Request) {
           data: { status: next },
         });
       }
+    } else if (b.action === "stopSelection") {
+      const ids = z.array(z.number().int().positive()).min(1).parse(b.ids);
+      await db.job.updateMany({
+        where: {
+          projectId: id,
+          kind: "cases",
+          id: { in: ids },
+          status: { in: ["Pendiente", "En curso"] },
+        },
+        data: { status: "Detenida" },
+      });
     } else if (b.action === "stop") {
       await db.job.updateMany({
         where: { id, status: { in: ["Pendiente", "En curso"] } },
@@ -442,6 +482,23 @@ export async function POST(r: Request) {
         d.settings,
         selection ? items.length : kind === "suites" ? item.items.length : 1,
       );
+      // Count executable actions from the same snapshot the worker receives.
+      const flowSizes = new Map<string, number>();
+      function countSteps(
+        steps: { enabled?: boolean; action: string; target?: string }[],
+        depth = 0,
+      ): number {
+        return steps.reduce((total, step) => {
+          if (step.enabled === false) return total;
+          if (step.action !== "Flujo" || depth >= 5) return total + 1;
+          const flow = d.flows.find((f) => f.id === step.target);
+          if (!flow) return total + 1;
+          const key = depth + ":" + flow.id;
+          if (!flowSizes.has(key))
+            flowSizes.set(key, countSteps(flow.steps, depth + 1));
+          return total + flowSizes.get(key)!;
+        }, 0);
+      }
       const jobs = items.map((entry) => ({
         projectId: id,
         kind,
@@ -457,6 +514,8 @@ export async function POST(r: Request) {
           only: b.only || [],
         },
         result: {
+          ...(batchId ? { batchId } : {}),
+          ...(kind === "cases" ? { totalSteps: countSteps(entry.steps) } : {}),
           ...(resume ? { resume } : {}),
           ...(b.until ? { until: b.until } : {}),
           itemId: selection ? entry.id : b.item || "",
@@ -467,8 +526,10 @@ export async function POST(r: Request) {
           captured: [],
         },
       }));
-      if (selection)
-        return Response.json(await db.job.createMany({ data: jobs }));
+      if (selection) {
+        const { count } = await db.job.createMany({ data: jobs });
+        return Response.json({ count, batchId });
+      }
       return Response.json(
         await db.job.create({ data: jobs[0], select: { id: true } }),
       );

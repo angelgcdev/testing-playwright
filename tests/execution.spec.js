@@ -601,3 +601,102 @@ test("Navegación lenta y captura final fallida conservan el resultado original"
     server.close();
   }
 });
+
+test("Mis pruebas conserva el seguimiento y reintenta solo las fallidas", async ({
+  page,
+}) => {
+  const db = new PrismaClient();
+  let valid = false;
+  const server = http.createServer((req, res) => {
+    res.setHeader("Content-Type", "text/html");
+    res.end("<p>" + (valid ? "Listo" : "Espera") + "</p>");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const project = await db.project.create({
+    data: {
+      name: "QA seguimiento",
+      data: {
+        envs: [
+          {
+            id: "local",
+            name: "Local",
+            url: "http://127.0.0.1:" + server.address().port,
+            vars: "",
+          },
+        ],
+        cases: ["Una", "Dos"].map((id, i) => ({
+          id,
+          name: id,
+          steps: [
+            { action: "Flujo", target: "inicio" },
+            { action: "Navegar", value: "/omitida", enabled: false },
+            ...(i
+              ? [
+                  {
+                    action: "Contiene",
+                    locator: { value: "p", name: "Resultado" },
+                    value: "Listo",
+                  },
+                ]
+              : []),
+          ],
+        })),
+        flows: [
+          {
+            id: "inicio",
+            name: "Inicio",
+            steps: [{ action: "Navegar", value: "/" }],
+          },
+        ],
+        suites: [],
+        settings: {
+          browser: "chromium",
+          width: 1280,
+          height: 800,
+          timeout: 3000,
+          slow: 0,
+          parallel: 1,
+          retries: 0,
+          shot: false,
+        },
+      },
+    },
+  });
+  const where = { projectId: project.id };
+  try {
+    await page.addInitScript(
+      (id) => (localStorage.project = String(id)),
+      project.id,
+    );
+    await page.goto("http://127.0.0.1:3000");
+    await page.getByLabel("Seleccionar todas las pruebas visibles").check();
+    await page.getByText("Ejecutar seleccionadas").click();
+    const row = page.locator(".testRow").last();
+    await expect(page.locator(".testList")).toBeVisible();
+    await expect(row).toContainText("Paso 2 de 2", { timeout: 10000 });
+    await expect(row.getByRole("progressbar")).toHaveAttribute("value", "1");
+    await expect(row).toContainText("50%");
+    await page.setViewportSize({ width: 375, height: 780 });
+    expect(
+      await row.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBeTruthy();
+    await expect(row).toContainText("Falló Contiene", { timeout: 15000 });
+    await row.getByText("Ver reporte", { exact: false }).click();
+    await expect(page.getByRole("dialog")).toContainText("Fallida");
+    await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+    valid = true;
+    await page.getByText("Reintentar fallidas").click();
+    await expect(row).toContainText("Exitosa", { timeout: 10000 });
+    expect(await db.job.count({ where })).toBe(3);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    valid = false;
+    await page.locator(".testRow").last().getByTitle("Ejecutar").click();
+    await row.getByText("Detener", { exact: true }).click();
+    await expect(row).toContainText("Detenida");
+  } finally {
+    server.close();
+    await db.job.deleteMany({ where });
+    await db.project.delete({ where: { id: project.id } });
+    await db.$disconnect();
+  }
+});

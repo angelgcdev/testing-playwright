@@ -11,11 +11,55 @@ import {
   CircleX,
   CircleDashed,
   Clock,
+  LoaderCircle,
+  Square,
+  RotateCcw,
   FlaskConical,
   Workflow,
 } from "lucide-react";
 import { Button } from "./ui/button";
-import { active, type Row } from "./dashboard";
+import { active, duration, type Row } from "./dashboard";
+
+function StepProgress({ job }: { job: Row }) {
+  const { steps, totalSteps: total } = job.result;
+  const attempt = steps.at(-1)?.attempt ?? 1;
+  const actions = steps.filter(
+    (s: Row) => (s.attempt ?? 1) === attempt && s.action !== "Flujo",
+  );
+  const done = actions.filter((s: Row) => s.status === "Exitosa").length;
+  const current = actions.findLast((s: Row) => s.status === "En curso");
+  const failed = actions.at(-1)?.status === "Fallida";
+  const percent = total
+    ? Math.floor((100 * Math.min(done, total)) / total)
+    : null;
+  return (
+    <span className="stepProgress">
+      <span className="stepCaption" role="status">
+        <span>
+          {attempt > 1 && "Intento " + attempt + " · "}
+          {current ? (
+            <>
+              {total ? "Paso " + (done + 1) + " de " + total + " · " : ""}
+              {current.action} {current.target}
+            </>
+          ) : failed ? (
+            "Procesando resultado…"
+          ) : done === total ? (
+            "Finalizando…"
+          ) : (
+            "Preparando prueba…"
+          )}
+        </span>
+        {percent !== null && <span>{percent}%</span>}
+      </span>
+      <progress
+        aria-label={"Progreso de " + job.name}
+        value={total ? done : undefined}
+        max={total || 1}
+      />
+    </span>
+  );
+}
 
 export function TestList({
   rows,
@@ -27,6 +71,7 @@ export function TestList({
   remove,
   run,
   batch,
+  stop,
   toolbar,
   expanded,
   history,
@@ -43,6 +88,7 @@ export function TestList({
   run: (k: string, x: Row) => void;
   toolbar: (selectedCount: number) => React.ReactNode;
   batch: (ids: string[]) => void;
+  stop: (ids: number[]) => void;
   expanded: boolean;
   history: (x: Row) => void;
 
@@ -91,10 +137,15 @@ export function TestList({
   const visible = rows.filter(
     (x) =>
       x.name.toLowerCase().includes(query.trim().toLowerCase()) &&
-      (!filter || status(x) === filter),
+      (!filter ||
+        status(x) === filter ||
+        (selecting && active({ status: status(x) }))),
   );
   const selectedRows = visible.filter((x) => checked.includes(x.id));
   const selected = selectedRows.map((x) => x.id);
+  const selectedJobs = selected.flatMap((id) => last.get(id) ?? []);
+  const running = selectedJobs.filter(active);
+  const failed = selectedJobs.filter((j) => j.status === "Fallida");
   const all = selected.length === visible.length;
   const Icon = kind === "cases" ? FlaskConical : Workflow;
   return (
@@ -173,24 +224,49 @@ export function TestList({
               </label>
               {selected.length > 0 && (
                 <div className="actions">
-                  <Button
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => batch(selected)}
-                  >
-                    <Play /> Ejecutar seleccionadas
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    className="removeSelected"
-                    onClick={() => {
-                      remove(selectedRows);
-                    }}
-                  >
-                    <Trash2 /> Eliminar seleccionadas
-                  </Button>
+                  {running.length ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => stop(running.map((j) => j.id))}
+                    >
+                      <Square /> Detener seleccionadas
+                    </Button>
+                  ) : (
+                    <>
+                      {failed.length > 0 && selected.length > 1 && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            batch(failed.map((j) => j.result.itemId))
+                          }
+                        >
+                          <RotateCcw /> Reintentar fallidas
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => batch(selected)}
+                      >
+                        <Play /> Ejecutar seleccionadas
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        className="removeSelected"
+                        onClick={() => {
+                          remove(selectedRows);
+                        }}
+                      >
+                        <Trash2 /> Eliminar seleccionadas
+                      </Button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -204,7 +280,13 @@ export function TestList({
                 ? CircleCheck
                 : job.status === "Fallida"
                   ? CircleX
-                  : Clock;
+                  : job.status === "En curso"
+                    ? LoaderCircle
+                    : Clock;
+            const inProgress = selecting && job && active(job);
+            const failure =
+              job?.status === "Fallida" &&
+              job.result.steps.findLast((s: Row) => s.status === "Fallida");
             return (
               <div
                 className="testRow"
@@ -235,40 +317,100 @@ export function TestList({
                         : "")
                   }
                   aria-label={status(x) + " · " + x.name}
-                  title={job ? "Ver resultado" : "Sin ejecuciones recientes"}
-                  disabled={!job}
+                  title={
+                    job
+                      ? active(job)
+                        ? "Ver ejecución"
+                        : "Ver resultado"
+                      : "Sin ejecuciones recientes"
+                  }
+                  disabled={!job || busy}
                   onClick={() => job && open(job)}
                 >
-                  <Mark />
+                  <Mark
+                    className={
+                      job?.status === "En curso"
+                        ? "motion-safe:animate-spin text-[var(--purple)]"
+                        : ""
+                    }
+                  />
                 </button>
-                <button className="grow testName" onClick={() => edit(kind, x)}>
-                  {x.name}
-                  <small>
-                    {n} {n === 1 ? "paso" : "pasos"}
-                    {job && (
-                      <>
-                        {" "}
-                        · {job.status} ·{" "}
-                        {new Date(job.created).toLocaleString("es", {
-                          day: "numeric",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </>
-                    )}
-                  </small>
-                </button>
+                <div className="grow testInfo">
+                  <button className="testName" onClick={() => edit(kind, x)}>
+                    {x.name}
+                  </button>
+                  {inProgress && job.status === "En curso" ? (
+                    <StepProgress job={job} />
+                  ) : (
+                    <small>
+                      {n} {n === 1 ? "paso" : "pasos"}
+                      {job && active(job) ? (
+                        <span className="text-[var(--purple)]">
+                          {" "}
+                          ·{" "}
+                          {job.status === "Pendiente" ? "En cola" : "En curso"}
+                        </span>
+                      ) : (
+                        job && (
+                          <>
+                            {" "}
+                            · {job.status} ·{" "}
+                            {job.elapsed > 0 && duration(job.elapsed) + " · "}
+                            {new Date(job.created).toLocaleString("es", {
+                              day: "numeric",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </>
+                        )
+                      )}
+                    </small>
+                  )}
+                  {selecting && job?.status === "Fallida" && (
+                    <button className="rowReport" onClick={() => open(job)}>
+                      {failure && (
+                        <span>
+                          Falló {failure.action} {failure.target} ·{" "}
+                        </span>
+                      )}
+                      Ver reporte
+                    </button>
+                  )}
+                </div>
                 <div className="ops tools">
                   <Button
                     variant="outline"
                     size="sm"
-                    title="Ejecutar"
-                    disabled={busy || (!!job && active(job))}
-                    onClick={() => run(kind, x)}
+                    title={
+                      inProgress
+                        ? "Detener"
+                        : job && active(job)
+                          ? "Ver ejecución"
+                          : "Ejecutar"
+                    }
+                    disabled={busy}
+                    onClick={() =>
+                      inProgress
+                        ? stop([job.id])
+                        : job && active(job)
+                          ? open(job)
+                          : run(kind, x)
+                    }
                   >
-                    <Play />
-                    {job && active(job) ? "En curso" : "Ejecutar"}
+                    {inProgress ? (
+                      <>
+                        <Square />
+                        <span className="rowActionLabel">Detener</span>
+                      </>
+                    ) : job && active(job) ? (
+                      "Ver ejecución"
+                    ) : (
+                      <>
+                        <Play />
+                        <span className="rowActionLabel">Ejecutar</span>
+                      </>
+                    )}
                   </Button>
                   <div className="more">
                     <button

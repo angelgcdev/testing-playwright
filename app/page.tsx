@@ -19,6 +19,7 @@ import {
   Search,
   Square,
   RefreshCw,
+  LoaderCircle,
   Pencil,
   ArrowRight,
   Trash2,
@@ -26,6 +27,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ExecutionToolbar } from "@/components/execution-toolbar";
 import { TestList } from "@/components/test-list";
+
 import {
   ProjectDetails,
   ProjectTitle,
@@ -96,9 +98,14 @@ const empty = {
   },
 };
 
-async function request(body?: Row, pid = 0) {
+async function request(body?: Row, pid = 0, runs: string[] = []) {
   const res = await fetch(
-    "/api?project=" + pid,
+    "/api?project=" +
+      pid +
+      runs
+        .filter((key) => key.includes("-"))
+        .map((key) => "&batch=" + encodeURIComponent(key))
+        .join(""),
     body
       ? {
           method: "POST",
@@ -114,6 +121,8 @@ async function request(body?: Row, pid = 0) {
   return res.json();
 }
 export default function Page() {
+  const batches = useRef<string[]>([]);
+  const sequence = useRef(0);
   const [fileEdit, setFileEdit] = useState<FileEdit>();
   const [tab, T] = useState("cases"),
     [data, D] = useState<Row>({ projects: [], jobs: [] }),
@@ -188,8 +197,17 @@ export default function Page() {
   );
   const [title, Icon, noun, subtitle] = nav[tab];
   async function refresh(n = current.current) {
-    const r = await request(undefined, n);
-    if (n === current.current) D({ ...r, loaded: true });
+    const token = ++sequence.current;
+    const r = await request(undefined, n, batches.current);
+    if (n !== current.current || token !== sequence.current) return;
+    batches.current = [
+      ...new Set<string>(
+        r.jobs
+          .filter((j: Row) => active(j) && j.result.batchId)
+          .map((j: Row) => j.result.batchId),
+      ),
+    ];
+    D({ ...r, loaded: true });
   }
   useEffect(() => {
     Dark(localStorage.theme === "dark");
@@ -201,7 +219,13 @@ export default function Page() {
   }, []);
   useEffect(() => {
     if (recording || jobs.some(active)) {
-      const t = setInterval(() => refresh().catch(() => {}), 900);
+      let polling = false;
+      const t = setInterval(async () => {
+        if (polling) return;
+        polling = true;
+        await refresh().catch(() => {});
+        polling = false;
+      }, 900);
       return () => clearInterval(t);
     }
   }, [jobs, recording]);
@@ -233,6 +257,7 @@ export default function Page() {
       return;
     }
     current.current = n;
+    batches.current = [];
     localStorage.project = n;
     D((prev: Row) => ({ ...prev, loaded: false, jobs: [], draft: null }));
     P(n);
@@ -364,6 +389,7 @@ export default function Page() {
       if (p.id === v.id) {
         const next = projects.find((project) => project.id !== v.id);
         current.current = next?.id ?? 0;
+        batches.current = [];
         P(current.current);
         E("");
         if (next) localStorage.project = next.id;
@@ -424,32 +450,36 @@ export default function Page() {
       if (error.code === "MISSING_PASSWORD" && target) edit("envs", target);
       throw error;
     });
+    if (k === "cases") {
+      M("");
+      if (tab !== "cases") go("cases");
+      E(envId);
+    }
     await refresh();
-    open(r);
+    if (k !== "cases") open(r);
   }
   function run(k: string, x: Row) {
     return task(() => launch(k, x));
   }
-  function batch(ids: string[]) {
+  function batch(ids: string[], envId = env.id) {
     task(async () => {
-      await request({
+      const result = await request({
         action: "run",
         kind: "cases",
         id: p.id,
-        env: env.id,
+        env: envId,
         selection: ids,
         version: p.version,
       }).catch((error) => {
-        if (error.code === "MISSING_PASSWORD") edit("envs", env);
+        if (error.code === "MISSING_PASSWORD")
+          edit(
+            "envs",
+            d.envs.find((e: Row) => e.id === envId),
+          );
         throw error;
       });
-      go("jobs");
+      batches.current.push(result.batchId);
       await refresh();
-      notify(
-        ids.length === 1
-          ? "1 prueba en la cola"
-          : ids.length + " pruebas en la cola",
-      );
     });
   }
   function theme() {
@@ -466,6 +496,7 @@ export default function Page() {
   const library = ["cases", "flows"].includes(tab);
   const projectDetail = tab === "envs";
   const config = ["projects", "envs", "files"].includes(tab);
+  const runningCases = jobs.filter((j) => j.kind === "cases" && active(j));
   const history = jobs.filter(
     (j) =>
       (!scope || (j.kind === scope.kind && j.result.itemId === scope.id)) &&
@@ -769,6 +800,12 @@ export default function Page() {
                   )}
                   expanded={expanded}
                   open={open}
+                  stop={(ids) =>
+                    task(async () => {
+                      await request({ action: "stopSelection", id: p.id, ids });
+                      await refresh();
+                    })
+                  }
                   history={(x) => {
                     go("jobs");
                     setScope({ ...x, kind: tab });
@@ -928,6 +965,21 @@ export default function Page() {
             </>
           )}
         </main>
+        {tab !== "cases" && runningCases.length > 0 && (
+          <button
+            className="runMini"
+            onClick={() => {
+              E(runningCases[0].result.envId);
+              go("cases");
+            }}
+          >
+            <LoaderCircle className="motion-safe:animate-spin" />
+            {runningCases.length === 1
+              ? "1 prueba activa"
+              : runningCases.length + " pruebas activas"}
+            <ArrowRight />
+          </button>
+        )}
       </div>
       <dialog
         ref={dialog}

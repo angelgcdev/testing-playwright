@@ -271,12 +271,14 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     expect(saved.data.envs[0].protectedPassword).toBe(loginPassword);
     expect(saved.data.cases[0].steps[1].value).toBe("{{EMAIL}}");
     await ui.getByTitle("Ejecutar", { exact: true }).first().click();
+    await ui.locator(".testRow .mark").first().click();
     await expect(ui.locator("dialog .badge").first()).toHaveText("Exitosa", {
       timeout: 15000,
     });
     await click("Cerrar");
     await ui.getByRole("button", { name: /^Alta de producto/ }).click();
     await click("Guardar y ejecutar");
+    await ui.locator(".testRow .mark").first().click();
     await expect(ui.locator("dialog .badge").first()).toHaveText("Exitosa", {
       timeout: 15000,
     });
@@ -287,6 +289,8 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await expect(ui.locator(".testName")).toHaveCount(2);
     await ui.getByLabel("Seleccionar todas las pruebas visibles").check();
     await click("Ejecutar seleccionadas");
+    await expect(ui.locator(".testRow .mark:enabled")).toHaveCount(2);
+    await click("Historial");
     await expect(ui.locator("tbody .badge")).toHaveCount(4);
     await expect(ui.locator("tbody .badge")).toHaveText(
       Array(4).fill("Exitosa"),
@@ -303,7 +307,7 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
       ui.getByRole("button", { name: /Agregar acción|Agregar validación/ }),
     ).toHaveCount(0);
     await click("Guardar");
-    await expect(original).toContainText("8 pasos");
+    await expect(ui.locator(".testInfo").first()).toContainText("8 pasos");
     await click("Crear prueba");
     await ui.getByLabel("Nombre de la prueba").fill("Visitar inicio");
     await expect(ui.getByRole("checkbox", { name: /Recordar/ })).toHaveCount(0);
@@ -585,6 +589,7 @@ test("Datos aleatorios · generar al ejecutar y reutilizar el correo", async ({
     expect(received).toHaveLength(0);
     for (let i = 0; i < 2; i++) {
       await page.getByTitle("Ejecutar", { exact: true }).click();
+      await page.locator(".testRow .mark").click();
       await expect(page.locator("dialog .badge").first()).toHaveText(
         "Exitosa",
         { timeout: 14000 },
