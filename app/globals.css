@@ -2011,3 +2011,133 @@ dialog.envDrawer {
 .projectList .entry {
   gap: 6px;
 }
+
+.heading .runSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 8px;
+  margin-left: -8px;
+  border-radius: 8px;
+  color: var(--purple);
+  font-size: 13px;
+  font-weight: 550;
+  text-align: left;
+}
+.runSummary:hover { background: var(--wash); }
+.runSummary:active { background: var(--track); }
+.runSummary svg { width: 16px; flex: none; }
+.executionSettings {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.executionSettings p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+}
+.executionSettings fieldset, .executionSettings details {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.executionSettings legend, .executionSettings summary {
+  font-size: 14px;
+  font-weight: 600;
+}
+.executionSettings legend { padding-right: 10px; }
+.executionSettings .inline, .executionSettings summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  cursor: pointer;
+}
+.executionSettings summary { color: var(--purple); }
+.executionSettings summary::-webkit-details-marker { display: none; }
+.executionSettings details[open] svg { transform: rotate(180deg); }
+.executionSettings .inline:hover { color: var(--purple); }
+.executionSettings input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+.executionSettings details p { margin-top: 10px; }
+.executionSettings input, .executionSettings select { scroll-margin-block: 90px; }
+@media (max-width: 540px) {
+  .executionSettings .pair { grid-template-columns: 1fr; gap: 10px; }
+  .executionSettings .inline, .executionSettings summary, .heading .runSummary { min-height: 44px; }
+}
+
+.libraryTabs,
+.selectionBar,
+.selectionBar label {
+  display: flex;
+  align-items: center;
+}
+.libraryTabs {
+  gap: 24px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.libraryTabs button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 14px;
+}
+.libraryTabs span {
+  background: var(--track);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+.libraryTabs button:hover,
+.libraryTabs button[aria-pressed="true"] {
+  color: var(--purple);
+}
+.libraryTabs button[aria-pressed="true"] {
+  border-color: currentColor;
+}
+.libraryTabs button[aria-pressed="true"] span,
+.selectionBar[data-active="true"],
+.testList .testRow[data-selected="true"] {
+  background: var(--wash);
+}
+.selectionBar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 50px;
+  padding: 6px;
+  background: var(--track);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
+  border-bottom: 1px solid var(--line);
+}
+.selectionBar label {
+  gap: 15px;
+  cursor: pointer;
+  min-height: 36px;
+}
+.testList input[type="checkbox"] {
+  flex: none;
+  cursor: pointer;
+  width: 18px;
+  height: 18px;
+}
+.selectionBar .actions { gap: 6px; }
+.selectionBar .removeSelected { color: #b42340; }
+.dark .selectionBar .removeSelected { color: #ff9cae; }
+.selectionBar .removeSelected:hover { background: var(--card); }
+@media (max-width: 600px) {
+  .libraryTabs { gap: 12px; justify-content: space-between; }
+  .libraryTabs button { font-size: 13px; gap: 4px; }
+  .selectionBar .actions { width: 100%; }
+  .selectionBar .actions button { flex: 1; min-height: 42px; }
+  .testRow .testName { overflow-wrap: anywhere; }
+}

@@ -2,7 +2,7 @@
   "name": "testing-playwright",
   "private": true,
   "scripts": {
-    "test": "playwright test tests/recorder.spec.js",
+    "test": "playwright test tests/recorder.spec.js tests/execution.spec.js --workers=1",
     "dev": "node start.cjs dev",
     "build": "next build",
     "start": "node start.cjs start",

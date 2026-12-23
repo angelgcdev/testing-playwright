@@ -1,3 +1,4 @@
+import { ExecutionSettings } from "./execution-settings";
 import {
   hasEditableValue,
   StepValue,
@@ -100,37 +101,7 @@ export function Fields({
     a.splice(j, 0, ...a.splice(i, 1));
     change("steps", a);
   };
-  if (kind === "settings")
-    return (
-      <>
-        {select("browser", "Navegador", ["chromium", "firefox", "webkit"])}
-        <div className="pair">
-          {field("timeout", "Espera por acción (ms)", "number")}
-          {field("slow", "Pausa por acción (ms)", "number")}
-          {field("parallel", "Pruebas en paralelo (1–4)", "number")}
-          {field("retries", "Reintentos (0–3)", "number")}
-          {field("width", "Ancho (px)", "number")}
-          {field("height", "Alto (px)", "number")}
-        </div>
-        <label>
-          Conservar evidencias (días, 0 para siempre)
-          <input
-            type="number"
-            min="0"
-            value={v.retention || 0}
-            onChange={(e) => change("retention", +e.target.value)}
-          />
-        </label>
-        {check("visible", "Mostrar el navegador")}
-        {check("shot", "Capturar al terminar cada prueba")}
-        {check("video", "Grabar video")}
-        {check("trace", "Guardar traza")}
-        <p>
-          Las evidencias pueden incluir datos privados. Firefox y WebKit
-          requieren instalar sus navegadores con Playwright.
-        </p>
-      </>
-    );
+  if (kind === "settings") return <ExecutionSettings v={v} set={set} />;
   return (
     <>
       {field("name", "Nombre")}

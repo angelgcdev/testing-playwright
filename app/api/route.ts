@@ -314,7 +314,10 @@ export async function POST(r: Request) {
       const env = d.envs.find((e) => e.id === b.env);
       const kind = z.enum(["cases", "flows", "suites", "record"]).parse(b.kind);
       let item;
-      let resume;
+      let selection: string[] | undefined;
+      let resume:
+        | { source: string; original: (typeof d.cases)[number]; until: number }
+        | undefined;
       if (b.until !== undefined) {
         if (p.version !== b.version)
           return err("El proyecto cambió. Actualiza antes de continuar.");
@@ -381,15 +384,28 @@ export async function POST(r: Request) {
             steps,
           };
         }
+      } else if (kind === "cases" && b.selection !== undefined && !item) {
+        if (p.version !== b.version)
+          return err(
+            "Actualiza el proyecto y vuelve a seleccionar las pruebas.",
+          );
+        selection = [...new Set(z.array(z.string()).min(1).parse(b.selection))];
+        item = d.cases.find((x) => x.id === selection?.[0]);
       } else if (kind !== "record" && !item)
         item = d[kind].find((x) => x.id === b.item);
       if (!env || !item) return err("Revisa el entorno y el caso");
+      const cases = new Map(d.cases.map((x) => [x.id, x]));
+      const items = selection ? selection.map((key) => cases.get(key)) : [item];
+      if (items.some((x) => !x))
+        return err("Revisa las pruebas seleccionadas.");
       if (
-        item.steps?.some(
-          (step: { action: string; enabled?: boolean; value?: string }) =>
-            step.enabled !== false &&
-            step.action === "Escribir" &&
-            step.value?.includes("{{SECRET_PASSWORD}}"),
+        items.some((x) =>
+          x.steps?.some(
+            (step: { action: string; enabled?: boolean; value?: string }) =>
+              step.enabled !== false &&
+              step.action === "Escribir" &&
+              step.value?.includes("{{SECRET_PASSWORD}}"),
+          ),
         ) &&
         !storedPassword(p.data, env) &&
         !process.env.TESTORA_SECRET_PASSWORD
@@ -401,33 +417,36 @@ export async function POST(r: Request) {
           },
           { status: 400 },
         );
+      const batchId = selection ? crypto.randomUUID() : undefined;
+      const files = assets(p.data);
+      const jobs = items.map((entry) => ({
+        projectId: id,
+        kind,
+        name: entry.name,
+        status: "Pendiente",
+        payload: {
+          ...d,
+          ...(batchId ? { batchId } : {}),
+          files,
+          env,
+          item: entry,
+          only: b.only || [],
+        },
+        result: {
+          ...(resume ? { resume } : {}),
+          ...(b.until ? { until: b.until } : {}),
+          itemId: selection ? entry.id : b.item || "",
+          envId: env.id,
+          env: env.name,
+          browser: d.settings.browser,
+          steps: [],
+          captured: [],
+        },
+      }));
+      if (selection)
+        return Response.json(await db.job.createMany({ data: jobs }));
       return Response.json(
-        await db.job.create({
-          data: {
-            projectId: id,
-            kind,
-            name: item.name,
-            status: "Pendiente",
-            payload: {
-              ...d,
-              files: assets(p.data),
-              env,
-              item,
-              only: b.only || [],
-            },
-            result: {
-              ...(resume ? { resume } : {}),
-              ...(b.until ? { until: b.until } : {}),
-              itemId: b.item || "",
-              envId: env.id,
-              env: env.name,
-              browser: d.settings.browser,
-              steps: [],
-              captured: [],
-            },
-          },
-          select: { id: true },
-        }),
+        await db.job.create({ data: jobs[0], select: { id: true } }),
       );
     } else return err("Acción inválida");
     return Response.json({ ok: true });

@@ -353,6 +353,7 @@ export default function Page() {
         },
         draftId,
       );
+      if (modal === "suites" && tab === "cases") go("suites");
       if (draftId) {
         clearReview(draftId);
         go(modal);
@@ -381,19 +382,32 @@ export default function Page() {
       else notify("Proyecto eliminado");
     });
   }
-  function remove(x: Row) {
+  function remove(entries: Row[]) {
+    const ids = new Set(entries.map((r) => r.id));
     task(async () => {
       if (tab === "envs" && rows.length === 1)
         throw Error("Debes conservar un entorno.");
       if (
         [...d.flows, ...d.cases].some((c) =>
-          c.steps.some((s: Row) => s.target === x.id),
+          c.steps.some((s: Row) => ids.has(s.target)),
         ) ||
-        d.suites.some((s: Row) => s.items.includes(x.id))
+        d.suites.some((s: Row) => s.items.some((id: string) => ids.has(id)))
       )
-        throw Error("El registro está en uso. Quita primero sus referencias.");
-      if (confirm("¿Eliminar " + x.name + "?"))
-        await save({ [tab]: rows.filter((r) => r.id !== x.id) });
+        throw Error(
+          tab === "cases"
+            ? "Hay pruebas en uso. Quítalas de los grupos o referencias antes de eliminar la selección."
+            : "El registro está en uso. Quita primero sus referencias.",
+        );
+      if (
+        confirm(
+          entries.length > 1
+            ? "¿Eliminar las " +
+                ids.size +
+                " pruebas seleccionadas? Esta acción no se puede deshacer."
+            : "¿Eliminar " + entries[0].name + "?",
+        )
+      )
+        await save({ [tab]: rows.filter((r) => !ids.has(r.id)) });
     });
   }
   function open(j: Row) {
@@ -422,31 +436,24 @@ export default function Page() {
   }
   function batch(ids: string[]) {
     task(async () => {
-      let count = 0;
-      try {
-        for (const item of ids) {
-          await request({
-            action: "run",
-            kind: "cases",
-            id: p.id,
-            env: env.id,
-            item,
-          });
-          count++;
-        }
-      } catch {
-        throw Error(
-          "Se enviaron " +
-            count +
-            " de " +
-            ids.length +
-            " pruebas. Revisa el historial antes de reintentar.",
-        );
-      } finally {
-        go("jobs");
-        await refresh();
-      }
-      notify(count + " pruebas en la cola");
+      await request({
+        action: "run",
+        kind: "cases",
+        id: p.id,
+        env: env.id,
+        selection: ids,
+        version: p.version,
+      }).catch((error) => {
+        if (error.code === "MISSING_PASSWORD") edit("envs", env);
+        throw error;
+      });
+      go("jobs");
+      await refresh();
+      notify(
+        ids.length === 1
+          ? "1 prueba en la cola"
+          : ids.length + " pruebas en la cola",
+      );
     });
   }
   function theme() {
@@ -655,8 +662,30 @@ export default function Page() {
                           : origin === "flows"
                             ? "Nuevo flujo"
                             : "¿Qué quieres probar?"
-                        : title}
+                        : tab === "suites"
+                          ? nav.cases[0]
+                          : title}
                     </h1>
+                    {library && (
+                      <button
+                        className="runSummary"
+                        aria-label="Configurar ejecución del proyecto"
+                        onClick={() => edit("settings", d.settings)}
+                      >
+                        <Settings2 />
+                        {
+                          {
+                            chromium: "Chromium",
+                            firefox: "Firefox",
+                            webkit: "WebKit",
+                          }[String(d.settings.browser)]
+                        }
+                        {tab !== "flows" &&
+                          (d.settings.parallel === 1
+                            ? " · Secuencial"
+                            : " · Paralelo ×" + d.settings.parallel)}
+                      </button>
+                    )}
                     {config && !projectDetail && <p>{subtitle}</p>}
                   </div>
                 )}
@@ -745,6 +774,26 @@ export default function Page() {
               {tab === "files" && (
                 <Library key={p.id} p={p} show={setFileEdit} />
               )}
+              {(tab === "cases" || tab === "suites") && (
+                <div
+                  className="libraryTabs"
+                  role="group"
+                  aria-label="Vistas de Mis pruebas"
+                >
+                  <button
+                    aria-pressed={tab === "cases"}
+                    onClick={() => go("cases")}
+                  >
+                    Todas las pruebas <span>{d.cases.length}</span>
+                  </button>
+                  <button
+                    aria-pressed={tab === "suites"}
+                    onClick={() => go("suites")}
+                  >
+                    Grupos guardados <span>{d.suites.length}</span>
+                  </button>
+                </div>
+              )}
               {library && (
                 <TestList
                   key={p.id + tab + env.id}
@@ -772,7 +821,7 @@ export default function Page() {
                   recording={recording}
                   useEnv={E}
                   edit={edit}
-                  remove={remove}
+                  remove={(row) => remove([row])}
                 />
               )}
               {tab === "projects" && (
@@ -932,7 +981,13 @@ export default function Page() {
           e.preventDefault();
           dismiss();
         }}
-        aria-label={modal === "deleteProject" ? "Eliminar proyecto" : "Editor"}
+        aria-label={
+          modal === "settings"
+            ? "Configuración del proyecto"
+            : modal === "deleteProject"
+              ? "Eliminar proyecto"
+              : "Editor"
+        }
       >
         <div className="sectionline">
           <h2>

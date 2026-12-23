@@ -7,8 +7,7 @@ import {
   Copy,
   History,
   Trash2,
-  ListChecks,
-  X,
+  FolderPlus,
   CircleCheck,
   CircleX,
   CircleDashed,
@@ -41,7 +40,7 @@ export function TestList({
   env: Row;
   busy: boolean;
   edit: (k: string, x: Row) => void;
-  remove: (x: Row) => void;
+  remove: (entries: Row[]) => void;
   run: (k: string, x: Row) => void;
   batch: (ids: string[]) => void;
   expanded: boolean;
@@ -49,7 +48,7 @@ export function TestList({
 
   open: (j: Row) => void;
 }) {
-  const [selecting, select] = useState(false);
+  const selecting = kind === "cases";
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState(""),
     [checked, check] = useState<string[]>([]),
@@ -75,8 +74,6 @@ export function TestList({
     if (!expanded) {
       setQuery("");
       setFilter("");
-      select(false);
-      check([]);
     }
   }, [expanded]);
   const last = new Map<string, Row>();
@@ -96,9 +93,8 @@ export function TestList({
       x.name.toLowerCase().includes(query.trim().toLowerCase()) &&
       (!filter || status(x) === filter),
   );
-  const selected = visible
-    .filter((x) => checked.includes(x.id))
-    .map((x) => x.id);
+  const selectedRows = visible.filter((x) => checked.includes(x.id));
+  const selected = selectedRows.map((x) => x.id);
   const all = selected.length === visible.length;
   const Icon =
     kind === "cases" ? FlaskConical : kind === "flows" ? Workflow : Layers;
@@ -114,32 +110,25 @@ export function TestList({
               autoFocus
               placeholder="Buscar…"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                check([]);
+                setQuery(e.target.value);
+              }}
             />
           </label>
           <select
             aria-label="Filtrar por resultado"
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            onChange={(e) => {
+              check([]);
+              setFilter(e.target.value);
+            }}
           >
             <option value="">Todos los resultados</option>
             {Array.from(new Set<string>(rows.map(status))).map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
-          {kind === "cases" && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                select(!selecting);
-                check([]);
-              }}
-            >
-              {selecting ? <X /> : <ListChecks />}
-              {selecting ? "Cancelar" : "Seleccionar varias"}
-            </Button>
-          )}
         </div>
       )}
       {!visible.length ? (
@@ -167,29 +156,56 @@ export function TestList({
       ) : (
         <section className="testList">
           {selecting && (
-            <div className="testRow labels">
-              {kind === "cases" && (
+            <div className="selectionBar" data-active={!!selected.length}>
+              <label>
                 <input
                   aria-label="Seleccionar todas las pruebas visibles"
                   type="checkbox"
+                  ref={(el) => {
+                    if (el) el.indeterminate = selected.length > 0 && !all;
+                  }}
                   checked={all}
                   onChange={() => check(all ? [] : visible.map((x) => x.id))}
                 />
-              )}
-              {selected.length ? (
-                <>
-                  <b>{selected.length} seleccionadas</b>
+                <span aria-live="polite">
+                  {!selected.length
+                    ? "Seleccionar todas"
+                    : selected.length === 1
+                      ? "1 seleccionada"
+                      : selected.length + " seleccionadas"}
+                </span>
+              </label>
+              {selected.length > 0 && (
+                <div className="actions">
                   <Button
                     size="sm"
                     disabled={busy}
                     onClick={() => batch(selected)}
                   >
-                    <Play />
-                    Ejecutar seleccionadas
+                    <Play /> Ejecutar seleccionadas
                   </Button>
-                </>
-              ) : (
-                <>Seleccionar todas</>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() =>
+                      edit("suites", { name: "", items: selected })
+                    }
+                  >
+                    <FolderPlus /> Guardar como grupo
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    className="removeSelected"
+                    onClick={() => {
+                      remove(selectedRows);
+                    }}
+                  >
+                    <Trash2 /> Eliminar seleccionadas
+                  </Button>
+                </div>
               )}
             </div>
           )}
@@ -204,7 +220,11 @@ export function TestList({
                   ? CircleX
                   : Clock;
             return (
-              <div className="testRow" key={x.id}>
+              <div
+                className="testRow"
+                key={x.id}
+                data-selected={checked.includes(x.id)}
+              >
                 {selecting && (
                   <input
                     type="checkbox"
@@ -307,7 +327,7 @@ export function TestList({
                           <History />
                           Ver historial
                         </button>
-                        <button onClick={() => remove(x)}>
+                        <button onClick={() => remove([x])}>
                           <Trash2 />
                           Eliminar
                         </button>

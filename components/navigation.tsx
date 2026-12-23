@@ -17,7 +17,7 @@ import {
 import type { Row } from "./dashboard";
 
 const groups = [
-  { title: "Pruebas", items: ["cases", "suites", "flows"] },
+  { title: "Pruebas", items: ["cases", "flows"] },
   { title: "Ejecuciones", items: ["jobs"] },
   { title: "Recursos", items: ["files", "projects"] },
 ];
@@ -71,7 +71,7 @@ export function Navigation({
   }
   function item(key: string) {
     const [label, Icon] = nav[key];
-    const count = ["cases", "suites", "flows"].includes(key)
+    const count = ["cases", "flows"].includes(key)
       ? project?.data[key].length
       : undefined;
     return (
@@ -81,7 +81,8 @@ export function Navigation({
         aria-label={label}
         title={label}
         aria-current={
-          (tab === "envs" ? "projects" : tab) === key
+          (tab === "envs" ? "projects" : tab === "suites" ? "cases" : tab) ===
+          key
             ? "page"
             : undefined
         }

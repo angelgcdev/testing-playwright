@@ -527,6 +527,48 @@ async function expire() {
     }
   }
 }
+async function runPending(job) {
+  const { count } = await db.job.updateMany({
+    where: { id: job.id, status: "Pendiente" },
+    data: { status: "En curso" },
+  });
+  if (count) await execute(job);
+}
+
+async function runSelection(first) {
+  const { batchId, settings } = first.payload;
+  const limit = bound(settings.parallel, 1, 4);
+  const jobs = await db.job.findMany({
+    where: {
+      projectId: first.projectId,
+      kind: "cases",
+      status: "Pendiente",
+      payload: { path: "$.batchId", equals: batchId },
+    },
+    orderBy: { id: "asc" },
+    select: { id: true },
+  });
+  await Promise.all(
+    Array.from({ length: limit }, async () => {
+      while (jobs.length) {
+        const { id } = jobs.shift();
+        try {
+          const job = await db.job.findUnique({ where: { id } });
+          if (job) await runPending(job);
+        } catch (error) {
+          console.error(error.message);
+          await db.job
+            .updateMany({
+              where: { id, status: "En curso" },
+              data: { status: "Interrumpida" },
+            })
+            .catch((e) => console.error(e.message));
+        }
+      }
+    }),
+  );
+}
+
 async function main() {
   await fs.mkdir("storage", { recursive: true });
   await db.job.updateMany({
@@ -544,17 +586,14 @@ async function main() {
         where: { status: "Pendiente" },
         orderBy: { id: "asc" },
       });
-      if (
-        job &&
-        (
-          await db.job.updateMany({
-            where: { id: job.id, status: "Pendiente" },
-            data: { status: "En curso" },
-          })
-        ).count
+      if (!job) await sleep(600);
+      else if (
+        job.kind === "cases" &&
+        job.payload.batchId &&
+        job.payload.settings.parallel > 1
       )
-        await execute(job);
-      else await sleep(600);
+        await runSelection(job);
+      else await runPending(job);
     } catch (e) {
       console.error(e.message);
       await sleep(2500);

@@ -285,8 +285,6 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     await click("Duplicar");
     await click("Guardar");
     await expect(ui.locator(".testName")).toHaveCount(2);
-    await click("Buscar y filtrar");
-    await click("Seleccionar varias");
     await ui.getByLabel("Seleccionar todas las pruebas visibles").check();
     await click("Ejecutar seleccionadas");
     await expect(ui.locator("tbody .badge")).toHaveCount(4);
