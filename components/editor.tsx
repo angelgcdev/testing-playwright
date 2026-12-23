@@ -169,6 +169,10 @@ export function Fields({
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-1 text-xs font-medium leading-none text-amber-700 dark:text-amber-400">
                     Pendiente de guardar
                   </span>
+                ) : savedPassword && v.removePassword ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-2 py-1 text-xs font-medium leading-none text-red-700 dark:text-red-400">
+                    Se eliminará al guardar
+                  </span>
                 ) : savedPassword ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-1 text-xs font-medium leading-none text-emerald-700 dark:text-emerald-400">
                     <LockKeyhole className="size-3" />
@@ -188,25 +192,31 @@ export function Fields({
                   maxLength={1024}
                   className={
                     "w-full pr-12" +
-                    (savedPassword && !showPassword
+                    (savedPassword && !showPassword && !v.removePassword
                       ? " placeholder:tracking-widest placeholder:text-[var(--ink)]"
                       : "")
                   }
                   placeholder={
-                    savedPassword && !showPassword
+                    savedPassword && !showPassword && !v.removePassword
                       ? "••••••••"
                       : "Contraseña de prueba"
                   }
                   value={
                     v.password
                       ? v.password
-                      : showPassword
+                      : showPassword && !v.removePassword
                         ? revealedPassword || ""
                         : ""
                   }
                   onChange={(e) => {
-                    setRevealedPassword(undefined);
-                    change("password", e.target.value);
+                    const next = e.target.value;
+                    if (!next && savedPassword && showPassword && revealedPassword !== undefined) {
+                      setRevealedPassword("");
+                      set({ ...v, password: "", removePassword: true });
+                    } else {
+                      setRevealedPassword(undefined);
+                      set({ ...v, password: next, removePassword: false });
+                    }
                   }}
                 />
                 <button
