@@ -528,14 +528,20 @@ export async function POST(r: Request) {
         ) &&
         !storedPassword(p.data, env) &&
         !process.env.TESTORA_SECRET_PASSWORD
-      )
+      ) {
+        const missingEmail = !(
+          env.email?.trim() || env.vars.match(/^EMAIL=.+/m)
+        );
         return Response.json(
           {
             code: "MISSING_PASSWORD",
-            error: `Falta la contraseña de prueba de ${env.name}. Escríbela en Credenciales de prueba, guarda el entorno y vuelve a ejecutar.`,
+            error: missingEmail
+              ? `Faltan el correo o usuario y la contraseña de prueba de ${env.name}. Complétalos en Credenciales de prueba, guarda el entorno y vuelve a ejecutar.`
+              : `Falta la contraseña de prueba de ${env.name}. Escríbela en Credenciales de prueba, guarda el entorno y vuelve a ejecutar.`,
           },
           { status: 400 },
         );
+      }
       const batchId = selection ? crypto.randomUUID() : undefined;
       const files = assets(p.data);
       const automatic = d.settings.parallel === "auto";

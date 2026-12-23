@@ -125,6 +125,7 @@ export default function Page() {
   const batches = useRef<string[]>([]);
   const sequence = useRef(0);
   const [fileEdit, setFileEdit] = useState<FileEdit>();
+  const [focusCred, setFocusCred] = useState<"email" | "password">();
   const [credPrompt, setCredPrompt] = useState<{
     target: Row;
     missing: string[];
@@ -178,6 +179,7 @@ export default function Page() {
       go(modal);
     } else if (dirty && !confirm("¿Cerrar sin guardar los cambios?")) return;
     M("");
+    setFocusCred(undefined);
     Err("");
   }
   useEffect(() => {
@@ -497,6 +499,14 @@ export default function Page() {
     M("credentialsPrompt");
     return true;
   }
+  function openEnvCredentials(target: Row, error?: string) {
+    const hasEmail = !!(
+      target.email?.trim() || target.vars?.match(/^EMAIL=.+/m)
+    );
+    setFocusCred(hasEmail ? "password" : "email");
+    edit("envs", target);
+    if (error) Err(error);
+  }
   async function launch(k: string, x: Row, skipCheck = false) {
     const envId = (modal === "detail" && detail?.result.envId) || env.id;
     const target = d.envs.find((e: Row) => e.id === envId);
@@ -515,7 +525,8 @@ export default function Page() {
       env: envId,
       item: x.id,
     }).catch((error) => {
-      if (error.code === "MISSING_PASSWORD" && target) edit("envs", target);
+      if (error.code === "MISSING_PASSWORD" && target)
+        openEnvCredentials(target);
       throw error;
     });
     if (k === "cases") {
@@ -546,7 +557,8 @@ export default function Page() {
         selection: ids,
         version: p.version,
       }).catch((error) => {
-        if (error.code === "MISSING_PASSWORD") edit("envs", target);
+        if (error.code === "MISSING_PASSWORD" && target)
+          openEnvCredentials(target);
         throw error;
       });
       batches.current.push(result.batchId);
@@ -633,6 +645,7 @@ export default function Page() {
         set={V}
         d={d}
         projectId={p?.id}
+        focusField={modal === "envs" ? focusCred : undefined}
       />
       {v.draftId && !draft?.result.resume && (
         <details className="draftOptions">
@@ -1122,7 +1135,7 @@ export default function Page() {
                 onClick={() => {
                   const target = credPrompt.target;
                   setCredPrompt(undefined);
-                  edit("envs", target);
+                  openEnvCredentials(target);
                 }}
               >
                 <KeyRound />

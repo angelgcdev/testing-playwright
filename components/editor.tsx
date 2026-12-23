@@ -7,7 +7,7 @@ import {
 } from "./step-value";
 import { canReuse, protectedValue } from "@/lib/value-sources.cjs";
 import type { ShowFiles } from "./files";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   GripVertical,
   Globe,
@@ -53,6 +53,7 @@ export function Fields({
   set,
   d,
   projectId,
+  focusField,
 }: {
   showFiles: ShowFiles;
   kind: string;
@@ -60,15 +61,28 @@ export function Fields({
   set: (v: Row) => void;
   d: Row;
   projectId?: number;
+  focusField?: "email" | "password";
 }) {
   const [drag, setDrag] = useState(-1);
   const [showPassword, setShowPassword] = useState(false);
   const [revealedPassword, setRevealedPassword] = useState<string>();
   const [revealingPassword, setRevealingPassword] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const savedPassword = !!(v.id && v.hasPassword);
   const currentEmail = v.email ?? v.vars?.match(/^EMAIL=(.*)$/m)?.[1] ?? "";
   const initialEmail = useRef(currentEmail.trim());
   const emailChanged = currentEmail.trim() !== initialEmail.current;
+  useEffect(() => {
+    if (kind !== "envs" || !focusField) return;
+    const el = focusField === "email" ? emailRef.current : passwordRef.current;
+    if (!el) return;
+    const timer = setTimeout(() => {
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      el.focus();
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [kind, focusField, v.id]);
   const change = (k: string, value: any) => set({ ...v, [k]: value });
   const field = (k: string, label: string, type = "text", ph = "") => (
     <label key={k}>
@@ -144,9 +158,15 @@ export function Fields({
                 )}
               </div>
               <input
+                ref={emailRef}
                 id="env-email"
                 autoComplete="off"
                 maxLength={320}
+                className={
+                  focusField && !currentEmail.trim()
+                    ? "border-amber-500 ring-2 ring-amber-500/25 focus:border-[var(--purple)] focus:ring-[var(--purple)]/25"
+                    : "focus:border-[var(--purple)] focus:ring-2 focus:ring-[var(--purple)]/25"
+                }
                 value={currentEmail}
                 onChange={(e) =>
                   set({
@@ -186,12 +206,16 @@ export function Fields({
               </div>
               <div className="relative flex items-center">
                 <input
+                  ref={passwordRef}
                   id="env-password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
                   maxLength={1024}
                   className={
                     "w-full pr-12" +
+                    (focusField && !savedPassword && !v.password
+                      ? " border-amber-500 ring-2 ring-amber-500/25 focus:border-[var(--purple)] focus:ring-[var(--purple)]/25"
+                      : " focus:border-[var(--purple)] focus:ring-2 focus:ring-[var(--purple)]/25") +
                     (savedPassword && !showPassword && !v.removePassword
                       ? " placeholder:tracking-widest placeholder:text-[var(--ink)]"
                       : "")
