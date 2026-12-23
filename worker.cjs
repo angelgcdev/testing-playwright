@@ -5,7 +5,7 @@ const { readPassword } = require("./lib/credentials.cjs");
 const { PrismaClient } = require("@prisma/client");
 const { chromium, firefox, webkit, expect } = require("@playwright/test");
 const { record } = require("./lib/recorder.cjs");
-const { stepLocator } = require("./lib/step-locator.cjs");
+const { resolveLocator, trackReadiness } = require("./lib/step-locator.cjs");
 const fs = require("node:fs/promises");
 const { randomUUID } = require("node:crypto");
 const { execFile } = require("node:child_process");
@@ -181,6 +181,7 @@ async function execute(job, store = db, batch) {
     });
     let page,
       row,
+      previousClick,
       ok = true;
     try {
       if (shared) activeContext = ctx;
@@ -203,6 +204,7 @@ async function execute(job, store = db, batch) {
       if (s.trace)
         await ctx.tracing.start({ screenshots: true, snapshots: true });
       page = await ctx.newPage();
+      const ready = trackReadiness(page);
       if (recording) {
         if (s.browser === "chromium") {
           try {
@@ -233,7 +235,7 @@ async function execute(job, store = db, batch) {
             ? bound(step.timeout, 500, 60000)
             : timeout;
           page.setDefaultTimeout(stepTimeout);
-          const check = expect.configure({ timeout: stepTimeout });
+
           const a = step.action,
             e = step.locator;
           const t = Date.now();
@@ -255,38 +257,24 @@ async function execute(job, store = db, batch) {
               "La contraseña se usa al escribir en el sitio del entorno.",
             );
           const v = await resolveValue(step);
-          let selector = e?.value;
-          // Resolve before executing. Never retry a click that may already have fired.
-          if (
-            selector &&
-            e.alternatives?.length &&
-            !["Cantidad", "Oculto"].includes(a) &&
-            !String(step.value).includes("{{SECRET_")
-          ) {
-            const primary = stepLocator(page, selector);
-            await primary
-              .first()
-              .waitFor({
-                state: "attached",
-                timeout: Math.min(700, stepTimeout),
-              })
-              .catch(() => {});
-            if ((await primary.count()) === 0) {
-              let candidate;
-              for (const alternative of e.alternatives) {
-                const alt = stepLocator(page, alternative);
-                if ((await alt.count()) !== 1) continue;
-                if (candidate && (await alt.and(candidate).count()) !== 1)
-                  throw Error(
-                    "Los localizadores alternativos apuntan a elementos distintos. Revisa el paso.",
-                  );
-                candidate = alt;
-                selector = alternative;
-              }
-              if (candidate) row.alternative = true;
+          const remaining = () => Math.max(1, stepTimeout - (Date.now() - t));
+          const clicking = a === "Clic" || a === "Doble clic";
+          if (clicking) await ready(remaining());
+          let locator;
+          if (e?.value) {
+            const found = await resolveLocator(page, step, remaining());
+            locator = found.locator;
+            if (found.alternative) row.alternative = true;
+            if (clicking) {
+              // Re-evaluate the busy state on each Playwright actionability check.
+              locator = locator.and(
+                page.locator(':not([aria-busy="true"], [aria-busy="true"] *)'),
+              );
             }
           }
-          const l = () => stepLocator(page, selector);
+          page.setDefaultTimeout(remaining());
+          const check = expect.configure({ timeout: remaining() });
+          const l = () => locator;
           switch (a) {
             case "Flujo": {
               const f = d.flows.find((x) => x.id === step.target);
@@ -416,6 +404,9 @@ async function execute(job, store = db, batch) {
             default:
               throw Error("Acción desconocida");
           }
+          previousClick = clicking
+            ? row.target || "el control anterior"
+            : undefined;
           row.ms = Date.now() - t;
           row.status = "Exitosa";
         }
@@ -450,6 +441,15 @@ async function execute(job, store = db, batch) {
       if (row) {
         row.status = "Fallida";
         row.error = message(e);
+        if (/varios elementos posibles|strict mode violation/.test(row.error)) {
+          row.diagnostic =
+            "Hay varias coincidencias. Revisa el elemento y el contenedor de este paso.";
+        } else if (previousClick && /timeout/i.test(row.error)) {
+          row.diagnostic =
+            "Tras el clic en «" +
+            previousClick +
+            "», el siguiente paso no se completó a tiempo. Comprueba en la captura si apareció el contenido esperado.";
+        }
       } else throw e;
     } finally {
       try {

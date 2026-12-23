@@ -700,3 +700,88 @@ test("Mis pruebas conserva el seguimiento y reintenta solo las fallidas", async 
     await db.$disconnect();
   }
 });
+
+test("Dos visores esperan la carga y un clic sin transición se diagnostica sin repetirlo", async () => {
+  const { runSelection } = require("../worker.cjs");
+  const clicks = [];
+  const server = http.createServer((req, res) => {
+    if (req.url.startsWith("/clicked/")) {
+      clicks.push(req.url);
+      return res.end("ok");
+    }
+    if (req.url === "/data") return setTimeout(() => res.end("ok"), 650);
+    res.setHeader("Content-Type", "text/html");
+    res.end(`<main aria-busy="true"><button id="open">Abrir</button></main>
+ <script>
+ const button=document.querySelector("button");
+ let ready=false;
+ button.onclick=()=>{
+   fetch("/clicked"+location.pathname+(ready?"":"-early"));
+   if(ready && location.pathname==="/1")document.body.insertAdjacentHTML("beforeend","<input id='name'>");
+ };
+ fetch("/data").then(r=>r.text()).then(()=>{
+   ready=true;
+   document.querySelector("main").setAttribute("aria-busy","false");
+ });
+ </script>`);
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const jobs = [1, 2].map((id) => ({
+    id,
+    kind: "cases",
+    projectId: 1,
+    status: "Pendiente",
+    result: { steps: [] },
+    payload: {
+      batchId: "visible-sync",
+      settings: {
+        browser: "chromium",
+        visible: true,
+        parallel: 2,
+        width: 800,
+        height: 600,
+        timeout: 4000,
+        retries: 0,
+      },
+      env: { vars: "", url: "http://127.0.0.1:" + server.address().port },
+      item: {
+        id,
+        name: "Prueba " + id,
+        steps: [
+          { action: "Navegar", value: "/" + id },
+          {
+            action: "Clic",
+            locator: { value: 'button:text-is("Abrir")', name: "Abrir" },
+          },
+          {
+            action: "Escribir",
+            value: "OK",
+            locator: { value: "#name", name: "Nombre" },
+            timeout: 800,
+          },
+        ],
+      },
+    },
+  }));
+  const store = {
+    job: {
+      findMany: async () => jobs.map(({ id }) => ({ id })),
+      findUnique: async ({ where }) => jobs[where.id - 1],
+      updateMany: async ({ where, data }) => {
+        const job = jobs[where.id - 1];
+        if (job.status !== where.status) return { count: 0 };
+        job.status = data.status;
+        return { count: 1 };
+      },
+    },
+  };
+  try {
+    await runSelection(jobs[0], store);
+    expect(jobs.map((j) => j.status)).toEqual(["Exitosa", "Fallida"]);
+    expect(clicks.sort()).toEqual(["/clicked/1", "/clicked/2"]);
+    expect(jobs[1].result.steps.at(-1).diagnostic).toContain("Abrir");
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});

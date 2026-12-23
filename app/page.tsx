@@ -1173,9 +1173,10 @@ export default function Page() {
                         Paso {i + 1} · {s.action} {s.target}
                       </b>
                       <div>
-                        {/timeout|tiempo de espera/i.test(s.error)
-                          ? "Se agotó el tiempo de espera. Comprueba que el elemento esté disponible y que el sitio haya terminado de cargar."
-                          : "Revisa los datos y el resultado esperado de este paso antes de repetir la prueba."}
+                        {s.diagnostic ??
+                          (/timeout|tiempo de espera/i.test(s.error)
+                            ? "Se agotó el tiempo de espera. Comprueba que el elemento esté disponible y que el sitio haya terminado de cargar."
+                            : "Revisa los datos y el resultado esperado de este paso antes de repetir la prueba.")}
                       </div>
                       {s.shot && !detail.result.expired && (
                         <a href={"/api?file=" + s.shot} target="_blank">

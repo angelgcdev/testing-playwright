@@ -26,6 +26,59 @@ test("Texto exacto en enlaces con iconos y etiquetas internas", async ({
   await page.setContent("<a>Ver Tienda Online Pro</a>");
   await expect(link).toHaveCount(0);
 });
+test("Carga de imagen con instrucciones en dos líneas, grabación antigua y nueva", async ({
+  page,
+}) => {
+  const server = http.createServer((req, res) => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.end(`<div><div role="button" tabindex="0" onclick="document.querySelector('input').click()"><svg></svg><p>Haz clic aquí o arrastra una imagen</p><p>PNG, JPG o WEBP (máximo 5 MB)</p></div></div>
+      <input hidden type="file" id="imagen-input">
+      <div role="button">Haz clic aquí o arrastra una imagen PNG, JPG o WEBP (máximo 5 MB) extra</div>`);
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const origin = "http://127.0.0.1:" + server.address().port;
+  const steps = [];
+  let stop = false,
+    recording;
+  try {
+    await page.goto(origin);
+    recording = record(page, {
+      origin,
+      steps,
+      env: { vars: "" },
+      files: [{ id: "foto", originalName: "foto.png" }],
+      control: async () => (stop ? "stop" : "play"),
+    });
+    await page.getByText("Validar", { exact: true }).waitFor();
+    const legacy =
+      'div[role="button"]:text-is("Haz clic aquí o arrastra una imagen PNG, JPG o WEBP (máximo 5 MB)")';
+    const file = {
+      name: "foto.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("imagen"),
+    };
+    const path = test.info().outputPath(file.name);
+    await require("node:fs/promises").writeFile(path, file.buffer);
+    const chooser = page.waitForEvent("filechooser");
+    await stepLocator(page, legacy).click({ timeout: 2500 });
+    await (await chooser).setFiles(path);
+    await expect.poll(() => steps.length).toBe(2);
+    await page.getByText("Detener", { exact: true }).click();
+    await recording;
+    expect(steps.map((s) => s.action)).toEqual(["Clic", "Archivo"]);
+    expect(steps[0].locator.value).toContain('"role":"button"');
+    expect(steps[1].fileId).toBe("foto");
+    await page.reload();
+    await stepLocator(page, steps[0].locator.value).click({ timeout: 2500 });
+    const input = stepLocator(page, steps[1].locator.value);
+    await input.setInputFiles(file);
+    expect(await input.evaluate((el) => el.files[0].name)).toBe("foto.png");
+  } finally {
+    stop = true;
+    server.close();
+    await recording;
+  }
+});
 test("Pide la contraseña que falta antes de ejecutar", async ({ page }) => {
   const db = new PrismaClient();
   const project = await db.project.create({
@@ -427,13 +480,17 @@ test("Crear proyecto con credenciales y gestionar entornos independientes", asyn
     await button("Editar nombre").click();
     await page.getByLabel("Nombre del proyecto").fill(name + " móvil");
     await button("Guardar nombre").click();
-    await expect(page.getByRole("heading", { name: name + " móvil" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: name + " móvil" }),
+    ).toBeVisible();
     await expect(button("Nuevo entorno")).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(375);
   } finally {
-    await db.project.deleteMany({ where: { name: { in: [name, name + " móvil"] } } });
+    await db.project.deleteMany({
+      where: { name: { in: [name, name + " móvil"] } },
+    });
     await db.$disconnect();
   }
 });
@@ -748,7 +805,9 @@ test("Interruptor de datos · producto, precio y descripción sin modificar el a
   }
 });
 
-test("Renombrar y eliminar un proyecto con historial desde el menú", async ({ page }) => {
+test("Renombrar y eliminar un proyecto con historial desde el menú", async ({
+  page,
+}) => {
   const db = new PrismaClient();
   const fs = require("node:fs/promises");
   const name = "QA eliminación " + crypto.randomUUID();
@@ -786,11 +845,17 @@ test("Renombrar y eliminar un proyecto con historial desde el menú", async ({ p
     await button("Eliminar proyecto").click();
     await expect(dialog).toContainText(renamed);
     await button("Cancelar").click();
-    const project = await db.project.findFirstOrThrow({ where: { name: renamed } });
+    const project = await db.project.findFirstOrThrow({
+      where: { name: renamed },
+    });
     const job = await db.job.create({
       data: {
-        projectId: project.id, kind: "record", status: "Pausada",
-        name, payload: {}, result: { steps: [] },
+        projectId: project.id,
+        kind: "record",
+        status: "Pausada",
+        name,
+        payload: {},
+        result: { steps: [] },
       },
     });
     await menu.click();
@@ -804,7 +869,9 @@ test("Renombrar y eliminar un proyecto con historial desde el menú", async ({ p
     await fs.writeFile(shot, "QA", { flag: "wx" });
     await confirm.click();
     await expect(button("Crear proyecto")).toBeVisible();
-    expect(await db.project.findUnique({ where: { id: project.id } })).toBeNull();
+    expect(
+      await db.project.findUnique({ where: { id: project.id } }),
+    ).toBeNull();
     expect(await db.job.findUnique({ where: { id: job.id } })).toBeNull();
     await expect(fs.access(shot)).rejects.toMatchObject({ code: "ENOENT" });
   } finally {
@@ -814,4 +881,90 @@ test("Renombrar y eliminar un proyecto con historial desde el menú", async ({ p
     await db.project.deleteMany({ where });
     await db.$disconnect();
   }
+});
+
+test("Grabación semántica mantiene el contexto tras reordenar filas", async ({
+  page,
+}) => {
+  const server = http.createServer((req, res) => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.end(`<label for="radix-123456">Nombre</label><input id="radix-123456">
+ <table><tr><td>Uno</td><td><button>Editar</button></td></tr>
+ <tr><td>Dos</td><td><button><span>Editar</span></button></td></tr></table>
+ <button data-testid="save">Guardar</button>`);
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const origin = "http://127.0.0.1:" + server.address().port;
+  const steps = [];
+  let stop = false,
+    recording;
+  try {
+    await page.goto(origin);
+    recording = record(page, {
+      origin,
+      steps,
+      env: { vars: "" },
+      files: [],
+      control: async () => (stop ? "stop" : "play"),
+    });
+    await page.getByText("Validar", { exact: true }).waitFor();
+    await page.getByLabel("Nombre").fill("Prueba");
+    await page.getByRole("button", { name: "Editar" }).last().click();
+    await page.getByTestId("save").click();
+    await page.getByText("Detener", { exact: true }).click();
+    await recording;
+    expect(steps).toHaveLength(3);
+    const [input, edit, save] = steps.map((s) => s.locator);
+    expect(input.value).toContain('"label":"Nombre"');
+    expect(JSON.stringify(input)).not.toContain("radix-");
+    expect(edit.value).toContain('"role":"button"');
+    expect(save.score).toBe(100);
+    await page.setContent(`<label>Nombre<input id="nuevo"></label>
+ <table><tr><td>Dos</td><td><button id="correcto">Editar</button></td></tr>
+ <tr><td>Uno</td><td><button>Editar</button></td></tr></table>`);
+    await expect(stepLocator(page, input.value)).toHaveId("nuevo");
+    await expect(stepLocator(page, edit.value)).toHaveId("correcto");
+    await page
+      .locator("tr")
+      .first()
+      .evaluate((el) => el.remove());
+    await expect(stepLocator(page, edit.value)).toHaveCount(0);
+    for (const alternative of edit.alternatives)
+      await expect(stepLocator(page, alternative)).toHaveCount(0);
+  } finally {
+    stop = true;
+    server.close();
+    await recording;
+  }
+});
+
+test("Recuperación espera el control tardío y rechaza candidatos incompatibles", async ({
+  page,
+}) => {
+  const { resolveLocator } = require("../lib/step-locator.cjs");
+  const step = {
+    action: "Clic",
+    locator: {
+      value: "#anterior",
+      alternatives: ["#guardar", "button.confirmar"],
+    },
+  };
+  await page.setContent(
+    '<script>setTimeout(()=>document.body.innerHTML=\'<button id="guardar" class="confirmar">Guardar</button>\',800)</script>',
+  );
+  const resolved = await resolveLocator(page, step, 3000);
+  expect(resolved.alternative).toBe(true);
+  await expect(resolved.locator).toHaveId("guardar");
+  await page.setContent(
+    '<button id="guardar"></button><button class="confirmar"></button>',
+  );
+  await expect(resolveLocator(page, step, 2000)).rejects.toThrow(
+    /varios elementos/,
+  );
+  const secret = await resolveLocator(
+    page,
+    { ...step, action: "Escribir", value: "{{SECRET_PASSWORD}}" },
+    1000,
+  );
+  await expect(secret.locator).toHaveCount(0);
 });
