@@ -1854,34 +1854,33 @@ dialog.sideDrawer {
   width: 15px;
   height: 15px;
 }
-.stepPanel .valueSwitch {
+.valueMode {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  gap: 6px;
-  padding: 0;
-  min-height: 38px;
-  font-size: 12px;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 10px;
+}
+.valueMode button {
+  min-height: 32px;
+  padding: 0 11px;
   color: var(--muted);
-  background: transparent;
-  border: 0;
+  font-size: 12px;
+  font-weight: 550;
 }
-.valueSwitch b {
-  font-weight: 500;
-}
-.valueSwitch[aria-checked="false"] b:first-child {
+.valueMode button:hover {
   color: var(--ink);
+  background: var(--track);
 }
-.valueSwitch[aria-checked="true"] b:last-child,
-.stepPanel .valueSwitch:hover {
-  color: var(--purple);
+.valueMode button[data-state="on"] {
+  background: var(--purple);
+  color: var(--bg);
 }
-.valueSwitch:focus-visible {
+.valueMode button:focus-visible {
   outline: 2px solid var(--purple);
   outline-offset: 2px;
 }
-.valueSwitch i,
 .randomControl i {
   display: block;
   width: 36px;
@@ -1890,7 +1889,6 @@ dialog.sideDrawer {
   padding: 3px;
   background: var(--muted);
 }
-.valueSwitch i::before,
 .randomControl i::before {
   content: "";
   display: block;
@@ -1903,10 +1901,10 @@ dialog.sideDrawer {
 .randomControl [aria-checked="true"] {
   color: var(--purple);
 }
-:is(.randomControl button, .valueSwitch)[aria-checked="true"] i {
+.randomControl button[aria-checked="true"] i {
   background: var(--purple);
 }
-:is(.randomControl button, .valueSwitch)[aria-checked="true"] i::before {
+.randomControl button[aria-checked="true"] i::before {
   transform: translateX(15px);
 }
 .stepLabel {
@@ -1942,10 +1940,14 @@ dialog.sideDrawer {
     flex-basis: calc(100% - 110px);
   }
 
-  .valueSwitch,
+  .valueMode,
   .sourceBadge {
     order: 3;
     margin-left: 48px;
+  }
+  .valueMode button {
+    min-height: 38px;
+    padding: 0 8px;
   }
   .randomControl {
     gap: 3px;
@@ -1954,7 +1956,7 @@ dialog.sideDrawer {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .valueSwitch i::before,
+  .valueMode button,
   .randomControl i::before {
     transition: none;
   }

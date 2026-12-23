@@ -245,9 +245,12 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     const productMode = ui
       .locator(".stepPanel")
       .filter({ hasText: "Producto" })
-      .getByRole("switch");
+      .getByRole("radio", { name: "Generado" });
     await expect(productMode).toBeChecked();
-    await productMode.click();
+    await productMode
+      .locator("..")
+      .getByRole("radio", { name: "Manual" })
+      .click();
     await expect(productMode).not.toBeChecked();
     await ui.locator(".stepPanel > summary").nth(7).click();
     const settings = ui.locator(".stepPanel").nth(7);
@@ -524,17 +527,22 @@ test("Datos aleatorios · generar al ejecutar y reutilizar el correo", async ({
     const toggle = page.getByRole("switch", { name: "Datos aleatorios" });
     await expect(toggle).not.toBeChecked();
     await toggle.click();
-    await expect(panel(1).getByRole("switch")).toBeChecked();
+    await expect(
+      panel(1).getByRole("radio", { name: "Generado" }),
+    ).toBeChecked();
     await expect(panel(2).locator(".sourceBadge")).toHaveCount(0);
     await toggle.click();
     await panel(1).locator("summary").first().click();
-    const mode = panel(1).getByRole("switch");
+    const mode = panel(1).getByRole("radio", { name: "Generado" });
     await expect(mode).not.toBeChecked();
     await mode.click();
     await expect(mode).toBeChecked();
     await expect(panel(1).locator(".step input, .step select")).toHaveCount(0);
     await expect(mode).toHaveAttribute("title", /Correo/);
-    await mode.press("Space");
+    await mode.click();
+    await expect(mode).toBeChecked();
+    await mode.press("ArrowLeft");
+    await panel(1).getByRole("radio", { name: "Manual" }).press("Space");
     await expect(panel(1).getByLabel("Valor", { exact: true })).toHaveValue(
       manual,
     );
@@ -654,24 +662,25 @@ test("Interruptor de datos · producto, precio y descripción sin modificar el a
     await expect(page.locator(".credentialSource")).toHaveCount(2);
     await expect(badge(1)).toHaveText("Protegido");
     await expect(page.locator(".stepPanel > summary select")).toHaveCount(0);
-    await expect(panel(4).getByRole("switch")).toBeChecked();
-    await expect(panel(4).getByRole("switch")).toHaveAttribute(
-      "title",
-      /Producto.*Ejemplo/s,
-    );
-    await expect(panel(5).getByRole("switch")).toHaveAttribute(
-      "title",
-      /Precio/,
-    );
-    await expect(panel(6).getByRole("switch")).toHaveAttribute(
-      "title",
-      /Texto/,
-    );
+    await expect(
+      panel(4).getByRole("radio", { name: "Generado" }),
+    ).toBeChecked();
+    await expect(
+      panel(4).getByRole("radio", { name: "Generado" }),
+    ).toHaveAttribute("title", /Producto.*Ejemplo/s);
+    await expect(
+      panel(5).getByRole("radio", { name: "Generado" }),
+    ).toHaveAttribute("title", /Precio/);
+    await expect(
+      panel(6).getByRole("radio", { name: "Generado" }),
+    ).toHaveAttribute("title", /Texto/);
     for (const i of [7, 8, 9]) await expect(badge(i)).toHaveCount(0);
-    await expect(panel(5).locator("summary .valueSwitch")).toBeVisible();
-    const mode = panel(5).getByRole("switch");
+    await expect(panel(5).locator("summary .valueMode")).toBeVisible();
+    const mode = panel(5).getByRole("radio", { name: "Generado" });
     const price = panel(5).getByLabel("Valor", { exact: true });
-    await mode.click();
+    const manualMode = panel(5).getByRole("radio", { name: "Manual" });
+    await manualMode.click();
+    await expect(manualMode).toBeChecked();
     await expect(price).toBeVisible();
     await expect(panel(5).locator(".step details, .step select")).toHaveCount(
       0,
@@ -686,7 +695,7 @@ test("Interruptor de datos · producto, precio y descripción sin modificar el a
     await price.fill("25");
     await mode.click();
     await expect(price).toHaveCount(0);
-    await mode.click();
+    await manualMode.click();
     await expect(price).toHaveValue("25");
     await price.fill("10");
     await panel(5).locator("summary").first().press("Enter");
@@ -697,7 +706,9 @@ test("Interruptor de datos · producto, precio y descripción sin modificar el a
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(375);
     await toggle.click();
-    await expect(panel(4).getByRole("switch")).not.toBeChecked();
+    await expect(
+      panel(4).getByRole("radio", { name: "Generado" }),
+    ).not.toBeChecked();
     await expect(page.locator(".stepPanel > summary").nth(3)).toContainText(
       "producto de prueba",
     );

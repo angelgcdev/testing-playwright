@@ -1,4 +1,5 @@
-import { Zap, LockKeyhole, Link2 } from "lucide-react";
+import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
+import { Pencil, Zap, LockKeyhole, Link2 } from "lucide-react";
 import { labels, protectedValue } from "@/lib/value-sources.cjs";
 import type { Row } from "./dashboard";
 
@@ -220,18 +221,15 @@ export function StepSummary({
             ? "Escribir en " + (step.locator?.name || "el campo")
             : children}
         </div>
-        <button
-          type="button"
-          className="valueSwitch"
-          role="switch"
-          aria-label={"Generado en el paso " + (index + 1)}
-          aria-checked={!!step.generate}
-          title={step.generate ? hint : "Usar un valor generado"}
-          onClick={(event) => {
-            event.preventDefault();
-            const panel = event.currentTarget.closest("details");
-            if (step.generate) {
-              if (panel) panel.open = true;
+        <ToggleGroup
+          type="single"
+          className="valueMode"
+          aria-label={"Modo de entrada del paso " + (index + 1)}
+          value={step.generate ? "generate" : "manual"}
+          onClick={(event) => event.preventDefault()}
+          onValueChange={(mode) => {
+            if (!mode) return;
+            if (mode === "manual") {
               update({
                 generate: undefined,
                 reuse: undefined,
@@ -247,10 +245,22 @@ export function StepSummary({
             }
           }}
         >
-          <b>Manual</b>
-          <i aria-hidden="true" />
-          <b>Generado</b>
-        </button>
+          <ToggleGroupItem
+            value="manual"
+            onClick={(e) => {
+              const panel = e.currentTarget.closest("details");
+              if (panel) panel.open = true;
+            }}
+          >
+            <Pencil aria-hidden="true" size={14} /> Manual
+          </ToggleGroupItem>
+          <ToggleGroupItem
+            value="generate"
+            title={step.generate ? hint : "Usar un valor generado"}
+          >
+            <Zap aria-hidden="true" size={14} /> Generado
+          </ToggleGroupItem>
+        </ToggleGroup>
       </>
     );
   return (
