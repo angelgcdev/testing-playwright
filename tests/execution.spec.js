@@ -2,6 +2,110 @@ const { test, expect } = require("@playwright/test");
 const { PrismaClient } = require("@prisma/client");
 const http = require("node:http");
 
+for (const parallel of [1, 2]) {
+  test(`Selección headless ×${parallel} reutiliza Chromium y aísla los casos`, async () => {
+    const { runSelection } = require("../worker.cjs");
+    const { chromium } = require("@playwright/test");
+    const { mock } = require("node:test");
+    const launch = mock.method(chromium, "launch");
+    const jobs = [];
+    let waiting,
+      firstLoading = false,
+      attempts = 0,
+      cancelled = false;
+    const server = http.createServer((req, res) => {
+      if (parallel === 2 && req.url === "/1") {
+        firstLoading = true;
+        res.on("close", () => {
+          cancelled = true;
+          waiting?.();
+        });
+        return;
+      }
+      const respond = () => {
+        const retry = req.url === "/3" && ++attempts === 1;
+        res.setHeader("Content-Type", "text/html");
+        res.end(`<script>
+          if (${retry}) {
+            document.cookie = 'user=old;path=/';
+            localStorage.user = 'old';
+          } else if (!document.cookie && !localStorage.user) {
+            document.cookie = 'user=' + location.pathname + ';path=/';
+            localStorage.user = location.pathname;
+          }
+          document.title = document.cookie + ':' + localStorage.user;
+        </script>`);
+      };
+      if (parallel === 2 && req.url === "/2" && !cancelled) waiting = respond;
+      else respond();
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    for (const id of [1, 2, 3])
+      jobs.push({
+        id,
+        kind: "cases",
+        projectId: 1,
+        status: "Pendiente",
+        result: { steps: [] },
+        payload: {
+          batchId: "headless",
+          settings: {
+            browser: "chromium",
+            parallel,
+            width: 800,
+            height: 600,
+            timeout: 2000,
+            navigationTimeout: 5000,
+            retries: id === 3 ? 1 : 0,
+          },
+          env: { vars: "", url: "http://127.0.0.1:" + server.address().port },
+          item: {
+            id,
+            name: String(id),
+            steps: [
+              { action: "Navegar", value: "/" + id },
+              { action: "Título", value: `user=/${id}:/${id}`, timeout: 750 },
+            ],
+          },
+        },
+      });
+    const store = {
+      job: {
+        findMany: async () => jobs.map(({ id }) => ({ id })),
+        findUnique: async ({ where, select }) => {
+          const job = jobs[where.id - 1];
+          if (select?.status && job.id === 1 && firstLoading && waiting)
+            job.status = "Detenida";
+          return job;
+        },
+        updateMany: async ({ where, data }) => {
+          const job = jobs[where.id - 1];
+          if (job.status !== where.status) return { count: 0 };
+          job.status = data.status;
+          return { count: 1 };
+        },
+      },
+    };
+    try {
+      await runSelection(jobs[0], store);
+      expect(jobs.map((job) => job.status)).toEqual([
+        parallel === 2 ? "Detenida" : "Exitosa",
+        "Exitosa",
+        "Exitosa",
+      ]);
+      expect(cancelled).toBe(parallel === 2);
+      expect(attempts).toBe(2);
+      expect(launch.mock.callCount()).toBe(1);
+      const browser = await launch.mock.calls[0].result;
+      expect(browser.isConnected()).toBe(false);
+    } finally {
+      launch.mock.restore();
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+}
+
 const { capacity, concurrency } = require("../lib/concurrency.cjs");
 const { centerTestWindow } = require("../lib/test-window.cjs");
 const { openLiveView, streamProfile } = require("../lib/live-view.cjs");

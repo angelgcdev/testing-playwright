@@ -78,6 +78,8 @@ async function execute(job, store = db, batch) {
   );
   const captureTimeout = bound(s.captureTimeout ?? 10000, 500, 60000);
   const recording = kind === "record";
+  const shared = kind === "cases" && !s.visible && batch?.headless;
+  let activeContext;
   if (result.until) s.retries = 0;
   if (recording) {
     s.video = false;
@@ -159,11 +161,14 @@ async function execute(job, store = db, batch) {
         )?.status === "Detenida"
       ) {
         stopped = true;
-        await browser?.close();
+        if (shared) await activeContext?.close();
+        else await browser?.close();
       }
     } catch {}
   }, 500);
   async function run(item, attempt, placement) {
+    if (shared) browser = await shared();
+    if (stopped) return false;
     const ctx = await browser.newContext({
       viewport: recording
         ? null
@@ -178,6 +183,8 @@ async function execute(job, store = db, batch) {
       row,
       ok = true;
     try {
+      if (shared) activeContext = ctx;
+      if (stopped) return false;
       await ctx.route("**/*", (r) => {
         const req = r.request();
         if (
@@ -472,6 +479,7 @@ async function execute(job, store = db, batch) {
         }
       } finally {
         await ctx.close().catch(() => {});
+        if (shared) activeContext = undefined;
       }
       if (row && s.video && !stopped && page?.video()) {
         const video = file("webm");
@@ -495,17 +503,18 @@ async function execute(job, store = db, batch) {
         password = await readPassword(current.protectedPassword);
       s.trace = false;
     }
-    browser = await { chromium, firefox, webkit }[s.browser].launch({
-      headless: !recording,
-      slowMo: bound(s.slow, 0, 2000),
-      args:
-        s.browser === "chromium" && recording
-          ? [
-              "--window-position=60,40",
-              `--window-size=${bound(s.width, 320, 2560)},${bound(s.height, 400, 1600)}`,
-            ]
-          : [],
-    });
+    if (!shared)
+      browser = await { chromium, firefox, webkit }[s.browser].launch({
+        headless: !recording,
+        slowMo: bound(s.slow, 0, 2000),
+        args:
+          s.browser === "chromium" && recording
+            ? [
+                "--window-position=60,40",
+                `--window-size=${bound(s.width, 320, 2560)},${bound(s.height, 400, 1600)}`,
+              ]
+            : [],
+      });
     if (!recording && s.visible) {
       viewer = batch
         ? await batch.viewer()
@@ -543,7 +552,7 @@ async function execute(job, store = db, batch) {
   } finally {
     clearInterval(timer);
     if (!batch) await viewer?.close().catch(() => {});
-    await browser?.close().catch(() => {});
+    if (!shared) await browser?.close().catch(() => {});
     sample();
     await update(failed ? "Fallida" : recording ? "Lista" : "Exitosa");
   }
@@ -580,18 +589,18 @@ async function expire() {
     }
   }
 }
-async function runPending(job, batch) {
-  const { count } = await db.job.updateMany({
+async function runPending(job, batch, store = db) {
+  const { count } = await store.job.updateMany({
     where: { id: job.id, status: "Pendiente" },
     data: { status: "En curso" },
   });
-  if (count) await execute(job, db, batch);
+  if (count) await execute(job, store, batch);
 }
 
-async function runSelection(first) {
+async function runSelection(first, store = db) {
   const { batchId, settings } = first.payload;
 
-  const jobs = await db.job.findMany({
+  const jobs = await store.job.findMany({
     where: {
       projectId: first.projectId,
       kind: "cases",
@@ -607,20 +616,50 @@ async function runSelection(first) {
   );
   let sharedViewer;
   const viewer = () => (sharedViewer ??= chromium.launch({ headless: false }));
+  // A selection has one browser configuration. Share the launch promise,
+  // but always create a fresh context for each case and retry.
+  let sharedBrowser;
+  function headless() {
+    if (!sharedBrowser) {
+      const engine = { chromium, firefox, webkit }[settings.browser];
+      sharedBrowser = engine
+        .launch({
+          headless: true,
+          slowMo: bound(settings.slow, 0, 2000),
+        })
+        .then(
+          (browser) => {
+            browser.once("disconnected", () => {
+              sharedBrowser = undefined;
+            });
+            return browser;
+          },
+          (error) => {
+            sharedBrowser = undefined;
+            throw error;
+          },
+        );
+    }
+    return sharedBrowser;
+  }
   try {
     await Promise.all(
       Array.from({ length: limit }, async (_, index) => {
         while (jobs.length) {
           const { id } = jobs.shift();
           try {
-            const job = await db.job.findUnique({ where: { id } });
+            const job = await store.job.findUnique({ where: { id } });
             if (job) {
               job.result.parallel = limit;
-              await runPending(job, { index, count: limit, viewer });
+              await runPending(
+                job,
+                { index, count: limit, viewer, headless },
+                store,
+              );
             }
           } catch (error) {
             console.error(error.message);
-            await db.job
+            await store.job
               .updateMany({
                 where: { id, status: "En curso" },
                 data: { status: "Interrumpida" },
@@ -631,6 +670,7 @@ async function runSelection(first) {
       }),
     );
   } finally {
+    await sharedBrowser?.then((browser) => browser.close()).catch(() => {});
     await sharedViewer?.then((browser) => browser.close()).catch(() => {});
   }
 }
@@ -656,7 +696,9 @@ async function main() {
       else if (
         job.kind === "cases" &&
         job.payload.batchId &&
-        (job.payload.automatic || job.payload.settings.parallel > 1)
+        (!job.payload.settings.visible ||
+          job.payload.automatic ||
+          job.payload.settings.parallel > 1)
       )
         await runSelection(job);
       else await runPending(job);
@@ -667,4 +709,4 @@ async function main() {
   }
 }
 if (require.main === module) main();
-module.exports = { execute };
+module.exports = { execute, runSelection };
