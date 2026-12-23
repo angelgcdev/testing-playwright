@@ -25,6 +25,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ExecutionToolbar } from "@/components/execution-toolbar";
 import { TestList } from "@/components/test-list";
 import {
   ProjectDetails,
@@ -275,7 +276,7 @@ export default function Page() {
         : cached || next,
     );
   }
-  async function save(patch: Row, draftId?: number, name = p.name) {
+  async function persist(patch: Row, draftId?: number, name = p.name) {
     await request({
       action: "save",
       id: p.id,
@@ -285,8 +286,11 @@ export default function Page() {
       draft: draftId,
     });
     await refresh();
-    M("");
     notify("Cambios guardados");
+  }
+  async function save(patch: Row, draftId?: number, name = p.name) {
+    await persist(patch, draftId, name);
+    M("");
   }
   function commit(play = false) {
     task(async () => {
@@ -666,26 +670,6 @@ export default function Page() {
                           ? nav.cases[0]
                           : title}
                     </h1>
-                    {library && (
-                      <button
-                        className="runSummary"
-                        aria-label="Configurar ejecución del proyecto"
-                        onClick={() => edit("settings", d.settings)}
-                      >
-                        <Settings2 />
-                        {
-                          {
-                            chromium: "Chromium",
-                            firefox: "Firefox",
-                            webkit: "WebKit",
-                          }[String(d.settings.browser)]
-                        }
-                        {tab !== "flows" &&
-                          (d.settings.parallel === 1
-                            ? " · Secuencial"
-                            : " · Paralelo ×" + d.settings.parallel)}
-                      </button>
-                    )}
                     {config && !projectDetail && <p>{subtitle}</p>}
                   </div>
                 )}
@@ -740,6 +724,19 @@ export default function Page() {
                   </Button>
                 )}
               </div>
+              {library && (
+                <ExecutionToolbar
+                  settings={d.settings}
+                  showMode={tab !== "flows"}
+                  busy={busy}
+                  open={() => edit("settings", d.settings)}
+                  update={(patch) =>
+                    task(() =>
+                      persist({ settings: { ...d.settings, ...patch } }),
+                    )
+                  }
+                />
+              )}
               {draft && !library && tab !== "record" && (
                 <button className="draftLink" onClick={() => go("record")}>
                   <CircleDot />

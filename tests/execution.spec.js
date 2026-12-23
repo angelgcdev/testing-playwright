@@ -58,17 +58,54 @@ test("Ajustes del proyecto y ejecución de selecciones", async ({ page }) => {
     const summary = page.getByRole("button", {
       name: "Configurar ejecución del proyecto",
     });
-    await expect(summary).toContainText("Secuencial");
+    const mode = page.getByRole("combobox", { name: "Modo de ejecución" });
+    const browser = page.getByRole("combobox", {
+      name: "Navegador",
+      exact: true,
+    });
+    const visible = page.getByRole("switch", { name: "Mostrar navegador" });
+    await expect(mode).toContainText("Secuencial");
+    for (const name of ["Firefox", "WebKit", "Chromium"]) {
+      await browser.click();
+      await page.getByRole("option", { name, exact: true }).click();
+      await expect(browser).toContainText(name);
+      await expect(browser).toBeEnabled();
+    }
+    const track = visible.locator(".runTrack");
+    const thumb = track.locator("span");
+    const offColor = await track.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
+    await track.click();
+    await expect(visible).toBeChecked();
+    await expect(track).not.toHaveCSS("background-color", offColor);
+    await expect(thumb).toHaveCSS("transform", "matrix(1, 0, 0, 1, 12, 0)");
+    await expect(visible).toBeEnabled();
+    await page.reload();
+    await expect(visible).toBeChecked();
+    await visible.click();
+    await expect(visible).not.toBeChecked();
+    await expect(track).toHaveCSS("background-color", offColor);
+    await expect(thumb).toHaveCSS("transform", "none");
     for (const limit of [2, 1]) {
       peak = 0;
       await page.setViewportSize({
         width: limit === 2 ? 375 : 1280,
         height: 760,
       });
+      await mode.click();
+      await page
+        .getByRole("option", {
+          name: limit === 2 ? "Paralelo ×2" : "Secuencial",
+        })
+        .click();
+      await expect(mode).toContainText(
+        limit === 2 ? "Paralelo ×2" : "Secuencial",
+      );
       await summary.click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByLabel("Ancho (px)")).toBeHidden();
-      await dialog.getByLabel("Modo de ejecución").selectOption(String(limit));
+      await expect(dialog.getByRole("combobox")).toHaveCount(0);
       await dialog.getByText("Opciones avanzadas").click();
       await expect(dialog.getByLabel("Ancho (px)")).toBeVisible();
       expect(
@@ -80,7 +117,7 @@ test("Ajustes del proyecto y ejecución de selecciones", async ({ page }) => {
       await expect(dialog).toBeHidden();
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.reload();
-      await expect(summary).toContainText(
+      await expect(mode).toContainText(
         limit === 2 ? "Paralelo ×2" : "Secuencial",
       );
       await page.getByLabel("Seleccionar todas las pruebas visibles").check();
@@ -115,7 +152,9 @@ test("Ajustes del proyecto y ejecución de selecciones", async ({ page }) => {
     await page.getByText("Todas las pruebas").click();
     await page.getByLabel("Seleccionar todas las pruebas visibles").check();
     await page.getByText("Eliminar seleccionadas").click();
-    await expect(page.locator("main").getByRole("alert")).toContainText("en uso");
+    await expect(page.locator("main").getByRole("alert")).toContainText(
+      "en uso",
+    );
     await expect(page.locator(".testName")).toHaveCount(3);
     await page.getByText("Grupos guardados").click();
     await page.getByLabel("Opciones de Regresión").click();

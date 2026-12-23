@@ -2012,22 +2012,6 @@ dialog.envDrawer {
   gap: 6px;
 }
 
-.heading .runSummary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 4px 8px;
-  margin-left: -8px;
-  border-radius: 8px;
-  color: var(--purple);
-  font-size: 13px;
-  font-weight: 550;
-  text-align: left;
-}
-.runSummary:hover { background: var(--wash); }
-.runSummary:active { background: var(--track); }
-.runSummary svg { width: 16px; flex: none; }
 .executionSettings {
   display: grid;
   gap: 12px;
@@ -2065,7 +2049,7 @@ dialog.envDrawer {
 .executionSettings input, .executionSettings select { scroll-margin-block: 90px; }
 @media (max-width: 540px) {
   .executionSettings .pair { grid-template-columns: 1fr; gap: 10px; }
-  .executionSettings .inline, .executionSettings summary, .heading .runSummary { min-height: 44px; }
+  .executionSettings .inline, .executionSettings summary { min-height: 44px; }
 }
 
 .libraryTabs,
@@ -2140,4 +2124,87 @@ dialog.envDrawer {
   .selectionBar .actions { width: 100%; }
   .selectionBar .actions button { flex: 1; min-height: 42px; }
   .testRow .testName { overflow-wrap: anywhere; }
+}
+
+.runBar, .runControl, .runChoice, .runOptions [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.runBar {
+  flex-wrap: wrap;
+  margin: -4px 0 16px;
+}
+.runBar .runControl, .runOptions {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+.runBar .runControl {
+  height: 38px;
+  padding: 0 11px;
+}
+.runBar .runMore { width: 38px; padding: 0; }
+.runBar .runControl:hover:not(:disabled),
+.runBar .runControl[aria-expanded="true"] {
+  background: var(--track);
+  border-color: color-mix(in srgb, var(--purple) 35%, var(--line));
+}
+.runBar .runControl:disabled { opacity: .6; }
+.runBar svg, .runOptions svg { width: 16px; height: 16px; color: var(--muted); }
+.runBar .runMore svg { width: 18px; height: 18px; }
+.runBar [role="combobox"] { min-width: 150px; justify-content: space-between; }
+.runOptions {
+  min-width: var(--radix-select-trigger-width);
+  max-height: var(--radix-select-content-available-height);
+  padding: 4px;
+  box-shadow: 0 8px 28px #1017291c;
+  z-index: 20;
+}
+.runOptions [role="option"] {
+  cursor: pointer;
+  justify-content: space-between;
+  padding: 8px;
+  border-radius: 6px;
+  outline: none;
+}
+.runOptions [data-highlighted] { background: var(--wash); }
+.runOptions [aria-selected="true"] svg { color: var(--purple); }
+.runHint {
+  z-index: 21;
+  font-size: 12px;
+  max-width: min(260px, 90vw);
+  padding: 7px 10px;
+  border-radius: 7px;
+  color: var(--card);
+  background: var(--ink);
+}
+.runTrack {
+  display: flex;
+  width: 30px;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--muted);
+  margin-left: auto;
+}
+.runTrack span {
+  width: 12px;
+  height: 12px;
+  background: var(--card);
+  border-radius: 50%;
+}
+.runVisible[aria-checked="true"] .runTrack { background: var(--purple); }
+.runVisible[aria-checked="true"] .runTrack span { transform: translateX(12px); }
+@media (prefers-reduced-motion: no-preference) {
+  .runTrack span { transition: transform 150ms ease; }
+}
+@media (max-width: 680px) {
+  .runBar .runControl { height: 44px; padding: 0 8px; }
+  .runBar [role="combobox"] { flex: 1 1 44%; min-width: 132px; }
+  .runBar .runVisible { flex: 1 1 190px; }
+  .runBar .runMore { width: 44px; }
+  .runOptions [role="option"] { min-height: 44px; }
 }
