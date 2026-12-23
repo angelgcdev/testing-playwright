@@ -377,6 +377,11 @@ export function TestList({
                       Ver reporte
                     </button>
                   )}
+                  {selecting && job?.status === "Exitosa" && (
+                    <button className="rowReport" onClick={() => open(job)}>
+                      Ver detalles
+                    </button>
+                  )}
                 </div>
                 <div className="ops tools">
                   <Button
