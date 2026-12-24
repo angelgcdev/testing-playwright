@@ -519,9 +519,17 @@ export default function Page() {
   }
   function tool(I: typeof Sun, name: string, action: () => void) {
     return (
-      <button title={name} aria-label={name} onClick={action}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-8 text-muted-foreground hover:text-foreground"
+        title={name}
+        aria-label={name}
+        onClick={action}
+      >
         <I />
-      </button>
+      </Button>
     );
   }
   const library = ["cases", "flows"].includes(tab);
@@ -703,9 +711,16 @@ export default function Page() {
       {editing && (
         <main className="workspace">
           <div className="workspaceTop">
-            <button className="back" disabled={busy} onClick={dismiss}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="pl-0 text-primary hover:bg-transparent hover:text-primary/80"
+              disabled={busy}
+              onClick={dismiss}
+            >
               ← {nav[modal][0]}
-            </button>
+            </Button>
             <span>
               {env.name} · {p.name}
             </span>
@@ -749,14 +764,26 @@ export default function Page() {
           {p && data.loaded && (
             <>
               {tab === "record" && (
-                <button className="back" onClick={() => go(origin)}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="mb-3 pl-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
+                  onClick={() => go(origin)}
+                >
                   ← {nav[origin][0]}
-                </button>
+                </Button>
               )}
               {projectDetail && (
-                <button className="back" onClick={() => go("projects")}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="mb-3 pl-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
+                  onClick={() => go("projects")}
+                >
                   ← Proyectos
-                </button>
+                </Button>
               )}
               <div className="heading">
                 {projectDetail ? (
@@ -794,17 +821,24 @@ export default function Page() {
                   <div className="actions">
                     <div className="tools">
                       {tab === "cases" && (
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 text-muted-foreground hover:text-foreground"
                           title="Guía de Mis pruebas"
                           aria-label="Guía de Mis pruebas"
                           onClick={() => startCasesTour({ dark })}
                         >
                           <HelpCircle />
-                        </button>
+                        </Button>
                       )}
                       {rows.length > 0 && (
-                        <button
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 text-muted-foreground hover:text-foreground"
                           data-tour={tab === "cases" ? "cases-search" : undefined}
                           title="Buscar y filtrar"
                           aria-label="Buscar y filtrar"
@@ -812,7 +846,7 @@ export default function Page() {
                           onClick={() => toggle(!expanded)}
                         >
                           {expanded ? <X /> : <Search />}
-                        </button>
+                        </Button>
                       )}
                     </div>
                     <Button
@@ -848,13 +882,19 @@ export default function Page() {
                 )}
               </div>
               {draft && !library && tab !== "record" && (
-                <button className="draftLink" onClick={() => go("record")}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="mb-4"
+                  onClick={() => go("record")}
+                >
                   <CircleDot />
                   {recording
                     ? "Grabación en curso"
                     : "Revisar grabación"} · {draft.name}
                   <ArrowRight />
-                </button>
+                </Button>
               )}
             </>
           )}
@@ -1030,19 +1070,21 @@ export default function Page() {
           )}
         </main>
         {tab !== "cases" && runningCases.length > 0 && (
-          <button
-            className="runMini"
+          <Button
+            type="button"
+            variant="outline"
+            className="fixed right-4 bottom-4 z-20 h-11 rounded-xl bg-card px-4 shadow-lg"
             onClick={() => {
               E(runningCases[0].result.envId);
               go("cases");
             }}
           >
-            <LoaderCircle className="motion-safe:animate-spin" />
+            <LoaderCircle className="motion-safe:animate-spin text-primary" />
             {runningCases.length === 1
               ? "1 prueba activa"
               : runningCases.length + " pruebas activas"}
             <ArrowRight />
-          </button>
+          </Button>
         )}
           </SidebarInset>
         </SidebarProvider>

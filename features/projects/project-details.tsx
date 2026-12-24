@@ -13,6 +13,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import type { Row } from "@/shared/types/domain";
 
@@ -165,13 +172,13 @@ export function ProjectDetails({
                   </Button>
                 )}
                 <RowMenu name={row.name} disabled={recording}>
-                  <button onClick={() => edit("envs", row)}>
+                  <DropdownMenuItem onSelect={() => edit("envs", row)}>
                     <Pencil />
                     Editar
-                  </button>
-                  <button
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
                     title="Duplicar sin contraseña"
-                    onClick={() =>
+                    onSelect={() =>
                       edit("envs", {
                         ...row,
                         id: undefined,
@@ -182,12 +189,18 @@ export function ProjectDetails({
                   >
                     <Copy />
                     Duplicar
-                  </button>
+                  </DropdownMenuItem>
                   {environments.length > 1 && (
-                    <button className="deleteEnv" onClick={() => remove(row)}>
-                      <Trash2 />
-                      Eliminar
-                    </button>
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onSelect={() => remove(row)}
+                      >
+                        <Trash2 />
+                        Eliminar
+                      </DropdownMenuItem>
+                    </>
                   )}
                 </RowMenu>
               </div>
@@ -208,35 +221,22 @@ export function RowMenu({
   disabled: boolean;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <div
-      className="more"
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          setOpen(false);
-          e.currentTarget.querySelector("button")?.focus();
-        }
-      }}
-    >
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={disabled}
-        aria-label={"Opciones de " + name}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <Ellipsis />
-      </Button>
-      {open && (
-        <div className="popup" onClick={() => setOpen(false)}>
-          {children}
-        </div>
-      )}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8"
+          disabled={disabled}
+          aria-label={"Opciones de " + name}
+        >
+          <Ellipsis />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

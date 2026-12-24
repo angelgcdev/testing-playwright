@@ -165,8 +165,11 @@ export function Library({ p, show }: { p: Row; show: ShowFiles }) {
                   {ext(f.originalName)} · {size(f.size)}
                 </small>
                 <div className="sectionline">
-                  <button
-                    className="uselink"
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0"
                     onClick={() => show({ asset: f })}
                   >
                     {uses.length === 1
@@ -174,23 +177,35 @@ export function Library({ p, show }: { p: Row; show: ShowFiles }) {
                       : uses.length
                         ? uses.length + " referencias"
                         : "Sin usar"}
-                  </button>
+                  </Button>
                   <div className="tools">
-                    <button
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
                       title="Editar o reemplazar"
+                      aria-label="Editar o reemplazar"
                       onClick={() => show({ asset: f })}
                     >
                       <Pencil />
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 hover:text-destructive"
                       disabled={!!uses.length}
                       title={
+                        uses.length ? "Archivo en uso" : "Eliminar archivo"
+                      }
+                      aria-label={
                         uses.length ? "Archivo en uso" : "Eliminar archivo"
                       }
                       onClick={() => show({ asset: f, remove: true })}
                     >
                       <Trash2 />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>

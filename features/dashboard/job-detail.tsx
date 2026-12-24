@@ -140,10 +140,12 @@ export function JobDetail({
                   );
                 }
                 return (
-                  <button
+                  <Button
                     key={key}
                     type="button"
-                    className="font-medium text-[var(--purple)] hover:underline"
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0"
                     onClick={() =>
                       onPreview({
                         kind: key,
@@ -153,7 +155,7 @@ export function JobDetail({
                     }
                   >
                     {label}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -172,9 +174,10 @@ export function JobDetail({
                       : "Revisa los datos y el resultado esperado de este paso antes de repetir la prueba.")}
                 </div>
                 {step.shot && !detail.result.expired && (
-                  <button
+                  <Button
                     type="button"
-                    className="block w-full text-left"
+                    variant="ghost"
+                    className="block h-auto w-full p-0 text-left hover:bg-transparent"
                     onClick={() =>
                       onPreview({
                         kind: "shot",
@@ -188,7 +191,7 @@ export function JobDetail({
                       src={"/api?file=" + step.shot}
                       alt={"Captura del paso " + (index + 1)}
                     />
-                  </button>
+                  </Button>
                 )}
                 <details>
                   <summary>Detalles técnicos</summary>

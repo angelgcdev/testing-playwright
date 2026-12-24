@@ -91,13 +91,10 @@ export function History({
               onClick={() => open(job)}
             >
               <TableCell>
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-2.5 text-left font-medium text-foreground"
-                >
+                <span className="inline-flex items-center gap-2.5 text-left font-medium text-foreground">
                   <Icon className="size-4 shrink-0 text-muted-foreground" />
                   <span>{job.name}</span>
-                </button>
+                </span>
               </TableCell>
               <TableCell>
                 <Status value={job.status} />

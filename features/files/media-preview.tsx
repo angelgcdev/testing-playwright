@@ -113,14 +113,16 @@ export function MediaPreviewModal({
                   >
                     <ZoomOut />
                   </Button>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     title="Restablecer zoom"
                     onClick={() => setZoom(1)}
-                    className="min-w-12 rounded-md px-2 py-1 text-xs font-medium opacity-80 hover:opacity-100"
+                    className="min-w-12 px-2 text-xs font-medium opacity-80 hover:opacity-100"
                   >
                     {Math.round(zoom * 100)}%
-                  </button>
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"

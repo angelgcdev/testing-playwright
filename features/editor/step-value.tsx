@@ -1,3 +1,5 @@
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Pencil, Zap, LockKeyhole, Link2 } from "lucide-react";
 import { labels, protectedValue } from "@/shared/value-sources.cjs";
@@ -138,13 +140,11 @@ export function RandomSwitch({
           {count} {count === 1 ? "campo generado" : "campos generados"}
         </small>
       )}
-      <button
-        type="button"
-        role="switch"
+      <Switch
         aria-label="Datos aleatorios"
-        aria-checked={active}
+        checked={active}
         disabled={!active && !available}
-        onClick={toggle}
+        onCheckedChange={toggle}
         title={
           active
             ? "Volver a los valores originales"
@@ -152,9 +152,11 @@ export function RandomSwitch({
               ? "Generar datos para los campos reconocidos"
               : "Sin campos reconocidos para generar automáticamente"
         }
-      >
-        <Zap /> Datos aleatorios <i />
-      </button>
+      />
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+        <Zap className="size-3.5 text-primary" />
+        Datos aleatorios
+      </span>
     </div>
   );
 }
@@ -294,7 +296,7 @@ export function StepValue({
 }: Pick<StepProps, "step" | "update">) {
   if (!hasEditableValue(step)) return null;
   return (
-    <input
+    <Input
       aria-label="Valor"
       value={step.value ?? ""}
       placeholder={

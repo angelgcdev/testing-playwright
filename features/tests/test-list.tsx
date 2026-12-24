@@ -315,14 +315,17 @@ export function TestList({
                     }
                   />
                 )}
-                <button
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
                   className={
-                    "mark " +
+                    "size-8 shrink-0 " +
                     (job?.status === "Exitosa"
-                      ? "passed"
+                      ? "text-emerald-600 hover:text-emerald-600 dark:text-emerald-400"
                       : job?.status === "Fallida"
-                        ? "failed"
-                        : "")
+                        ? "text-rose-600 hover:text-rose-600 dark:text-rose-400"
+                        : "text-muted-foreground")
                   }
                   aria-label={status(x) + " · " + x.name}
                   title={
@@ -338,15 +341,20 @@ export function TestList({
                   <Mark
                     className={
                       job?.status === "En curso"
-                        ? "motion-safe:animate-spin text-[var(--purple)]"
-                        : ""
+                        ? "size-5 motion-safe:animate-spin text-primary"
+                        : "size-5"
                     }
                   />
-                </button>
+                </Button>
                 <div className="grow testInfo">
-                  <button className="testName" onClick={() => edit(kind, x)}>
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto p-0 text-left text-[15px] font-semibold text-foreground hover:text-primary"
+                    onClick={() => edit(kind, x)}
+                  >
                     {x.name}
-                  </button>
+                  </Button>
                   {inProgress && job.status === "En curso" ? (
                     <StepProgress job={job} />
                   ) : (
@@ -376,19 +384,31 @@ export function TestList({
                     </small>
                   )}
                   {selecting && job?.status === "Fallida" && (
-                    <button className="rowReport" onClick={() => open(job)}>
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="mt-1 block h-auto p-0 text-left text-xs"
+                      onClick={() => open(job)}
+                    >
                       {failure && (
-                        <span>
+                        <span className="text-destructive">
                           Falló {failure.action} {failure.target} ·{" "}
                         </span>
                       )}
                       Ver reporte
-                    </button>
+                    </Button>
                   )}
                   {selecting && job?.status === "Exitosa" && (
-                    <button className="rowReport" onClick={() => open(job)}>
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="mt-1 block h-auto p-0 text-left text-xs"
+                      onClick={() => open(job)}
+                    >
                       Ver detalles
-                    </button>
+                    </Button>
                   )}
                 </div>
                 <div

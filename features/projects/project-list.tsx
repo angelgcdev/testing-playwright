@@ -1,5 +1,10 @@
 import { ArrowRight, FolderKanban, Pencil, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { RowMenu } from "@/features/projects/project-details";
 import type { Row } from "@/shared/types/domain";
 
@@ -57,23 +62,27 @@ export function ProjectList({
                 {item.data.envs[0].url}
               </div>
             </button>
-            <button
+            <Button
               type="button"
-              className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+              variant="ghost"
+              size="icon"
+              className="size-8 text-muted-foreground hover:text-foreground"
               disabled={recording}
               title="Abrir proyecto"
               aria-label={"Abrir " + item.name}
               onClick={() => onOpen(item.id)}
             >
               <ArrowRight className="size-4" />
-            </button>
+            </Button>
             <RowMenu name={item.name} disabled={busy || recording}>
-              <button onClick={() => onRename(item)}>
+              <DropdownMenuItem onSelect={() => onRename(item)}>
                 <Pencil />
                 Renombrar
-              </button>
-              <button
-                onClick={() =>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() =>
                   onDelete({
                     id: item.id,
                     name: item.name,
@@ -83,7 +92,7 @@ export function ProjectList({
               >
                 <Trash2 />
                 Eliminar proyecto
-              </button>
+              </DropdownMenuItem>
             </RowMenu>
           </div>
         ))}

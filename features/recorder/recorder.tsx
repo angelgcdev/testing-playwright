@@ -188,15 +188,17 @@ export function Recorder({
                 )}
               </span>
               {(!trimmedPath || originMismatch) && (
-                <button
+                <Button
                   type="button"
+                  variant="link"
+                  size="sm"
                   onClick={() =>
                     setCustomUrl({ envId: env.id, value: baseUrl })
                   }
-                  className="text-xs font-medium text-[var(--purple)] hover:underline"
+                  className="h-auto p-0 text-xs"
                 >
                   Usar {baseUrl}
-                </button>
+                </Button>
               )}
             </div>
             {visibleError && (
@@ -205,16 +207,18 @@ export function Recorder({
                   {visibleError}
                 </span>
                 {matchedEnv && onSelectEnv && (
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => {
                       onSelectEnv(matchedEnv.id);
                       setCustomUrl({ envId: matchedEnv.id, value: trimmedPath });
                     }}
-                    className="rounded-md border border-[var(--line)] bg-[var(--card)] px-2 py-1 text-xs font-medium text-[var(--ink)] hover:bg-[var(--track)]"
+                    className="h-7 px-2 text-xs"
                   >
                     Cambiar a {matchedEnv.name}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
@@ -283,14 +287,17 @@ export function Recorder({
           </div>
           <div className="actions" data-tour="rec-controls">
             <div className="tools">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8"
                 title="Guía de grabación"
                 aria-label="Guía de grabación"
                 onClick={() => startRecordingTour({ dark })}
               >
                 <HelpCircle />
-              </button>
+              </Button>
             </div>
             {(status === "En curso" || paused) && (
               <Button
@@ -394,8 +401,11 @@ export function Recorder({
                 (status === "En curso" || paused) &&
                 i >= (resume?.until ?? 0) && (
                   <div className="tools">
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 hover:text-destructive"
                       disabled={busy}
                       title="Eliminar"
                       aria-label={`Eliminar paso ${i + 1}`}
@@ -409,7 +419,7 @@ export function Recorder({
                       }
                     >
                       <Trash2 />
-                    </button>
+                    </Button>
                   </div>
                 )}
             </div>

@@ -14,6 +14,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
   Sidebar,
@@ -224,9 +225,11 @@ export function AppHeader({
           </Breadcrumb>
           <div className="flex-1" />
           {recording && (
-            <button
+            <Button
               type="button"
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-red-500 hover:bg-accent"
+              variant="ghost"
+              size="sm"
+              className="text-destructive hover:text-destructive"
               aria-label="Ver grabación"
               title="Ver grabación"
               onClick={() => {
@@ -237,7 +240,7 @@ export function AppHeader({
             >
               <CircleDot className="size-4" />
               <span className="hidden sm:inline">Grabación</span>
-            </button>
+            </Button>
           )}
           <ProjectSwitcher
             projects={projects}
