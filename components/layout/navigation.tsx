@@ -116,7 +116,7 @@ export function AppSidebar({
               <svg
                 viewBox="0 0 64 64"
                 fill="none"
-                className="size-8 shrink-0"
+                className="size-8! shrink-0"
                 aria-hidden="true"
               >
                 <g transform="rotate(-6 26 28)">
@@ -145,7 +145,7 @@ export function AppSidebar({
                   />
                 </g>
               </svg>
-              <span className="truncate text-[15px] font-bold tracking-tight">
+              <span className="truncate text-[15px] font-bold tracking-tight group-data-[collapsible=icon]:hidden">
                 Testing Playwright
               </span>
             </SidebarMenuButton>
@@ -153,18 +153,38 @@ export function AppSidebar({
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
+      <div
+        aria-hidden="true"
+        className="mx-auto my-1 hidden h-px w-6 bg-sidebar-border/80 group-data-[collapsible=icon]:block"
+      />
+
+      <SidebarContent className="group-data-[collapsible=icon]:gap-0">
         {project &&
-          NAV_GROUPS.map((group) => (
-            <SidebarGroup key={group.title}>
-              <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
-              <SidebarMenu>{group.items.map(renderNavItem)}</SidebarMenu>
-            </SidebarGroup>
+          NAV_GROUPS.map((group, index) => (
+            <div key={group.title}>
+              {index > 0 && (
+                <div
+                  aria-hidden="true"
+                  className="mx-auto my-2 hidden h-px w-6 bg-sidebar-border/80 group-data-[collapsible=icon]:block"
+                />
+              )}
+              <SidebarGroup className="group-data-[collapsible=icon]:py-1">
+                <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
+                <SidebarMenu className="gap-1.5">
+                  {group.items.map(renderNavItem)}
+                </SidebarMenu>
+              </SidebarGroup>
+            </div>
           ))}
       </SidebarContent>
 
+      <div
+        aria-hidden="true"
+        className="mx-auto my-1 hidden h-px w-6 bg-sidebar-border/80 group-data-[collapsible=icon]:block"
+      />
+
       <SidebarFooter>
-        <SidebarMenu>
+        <SidebarMenu className="gap-1.5">
           {project && renderNavItem("settings")}
           <SidebarMenuItem>
             <SidebarMenuButton
