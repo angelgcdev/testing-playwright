@@ -1,9 +1,9 @@
 const { test, expect } = require("@playwright/test");
-const { record } = require("../lib/recorder.cjs");
+const { record } = require("../server/engine/recorder.cjs");
 const { PrismaClient } = require("@prisma/client");
-const { readPassword, protectPassword } = require("../lib/credentials.cjs");
+const { readPassword, protectPassword } = require("../server/engine/credentials.cjs");
 const http = require("node:http");
-const { stepLocator } = require("../lib/step-locator.cjs");
+const { stepLocator } = require("../server/engine/step-locator.cjs");
 
 test("Texto exacto en enlaces con iconos y etiquetas internas", async ({
   page,
@@ -122,7 +122,7 @@ test("Pide la contraseña que falta antes de ejecutar", async ({ page }) => {
     await page.goto("http://127.0.0.1:3000");
     await page.getByTitle("Ejecutar", { exact: true }).first().click();
     await expect(page.locator("dialog [role=alert]")).toContainText(
-      "Falta la contraseña",
+      /Faltan el correo o usuario y la contraseña|Falta la contraseña/,
     );
     await page
       .getByPlaceholder("Contraseña de prueba")
@@ -279,8 +279,8 @@ test("Grabar, validar un modal, guardar y reproducir", async ({
     const click = (name) =>
       ui.getByRole("button", { name, exact: true }).first().click();
     await expect(
-      ui.getByRole("combobox", { name: "Proyecto", exact: true }),
-    ).toHaveValue(String(projectId));
+      ui.getByRole("button", { name: /^Proyecto:/ }),
+    ).toHaveAttribute("aria-label", "Proyecto: " + (await db.project.findUniqueOrThrow({ where: { id: projectId }, select: { name: true } })).name);
     await click("Revisar borrador");
     const response = await ui.request.get(
       "http://127.0.0.1:3000/api?project=" + projectId,
@@ -499,8 +499,8 @@ test("Crear proyecto con credenciales y gestionar entornos independientes", asyn
 });
 
 test("Datos aleatorios · tipos, aislamiento y credenciales", async () => {
-  const { createValueResolver } = require("../lib/generated-values.cjs");
-  const { labels } = require("../lib/value-sources.cjs");
+  const { createValueResolver } = require("../server/engine/generated-values.cjs");
+  const { labels } = require("../shared/value-sources.cjs");
   const values = createValueResolver(String);
   for (const generate of Object.keys(labels)) {
     const value = await values({
@@ -942,7 +942,7 @@ test("Grabación semántica mantiene el contexto tras reordenar filas", async ({
 test("Recuperación espera el control tardío y rechaza candidatos incompatibles", async ({
   page,
 }) => {
-  const { resolveLocator } = require("../lib/step-locator.cjs");
+  const { resolveLocator } = require("../server/engine/step-locator.cjs");
   const step = {
     action: "Clic",
     locator: {

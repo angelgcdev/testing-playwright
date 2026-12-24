@@ -1,5 +1,5 @@
 const { randomUUID } = require("node:crypto");
-const { protectedValue, canReuse } = require("./value-sources.cjs");
+const { protectedValue, canReuse } = require("../../shared/value-sources.cjs");
 
 async function generate(kind, length) {
   const { faker } = await import("@faker-js/faker/locale/es");

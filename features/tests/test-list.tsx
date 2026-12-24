@@ -17,8 +17,9 @@ import {
   FlaskConical,
   Workflow,
 } from "lucide-react";
-import { Button } from "./ui/button";
-import { active, duration, type Row } from "./dashboard";
+import { Button } from "@/components/ui/button";
+import { active, duration } from "@/shared/jobs";
+import type { Row } from "@/shared/types/domain";
 
 function StepProgress({ job }: { job: Row }) {
   const { steps, totalSteps: total } = job.result;

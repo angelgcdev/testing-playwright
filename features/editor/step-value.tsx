@@ -1,7 +1,7 @@
-import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Pencil, Zap, LockKeyhole, Link2 } from "lucide-react";
-import { labels, protectedValue } from "@/lib/value-sources.cjs";
-import type { Row } from "./dashboard";
+import { labels, protectedValue } from "@/shared/value-sources.cjs";
+import type { Row } from "@/shared/types/domain";
 
 const types: Record<string, string> = labels;
 function suggest(step: Row) {

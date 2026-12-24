@@ -1,10 +1,6 @@
 import { Layers, Workflow, FlaskConical, ChevronRight } from "lucide-react";
-export type Row = Record<string, any>;
-export const duration = (ms: number) =>
-  ms
-    ? (ms / 1000).toLocaleString("es", { maximumFractionDigits: 2 }) + " s"
-    : "—";
-export const active = (j: Row) => ["Pendiente", "En curso"].includes(j.status);
+import { duration } from "@/shared/jobs";
+import type { Row } from "@/shared/types/domain";
 export function Status({ value }: { value: string }) {
   return (
     <span className={"badge " + value.split(" ")[0]}>

@@ -1,11 +1,15 @@
 "use client";
-import { Library, FileDialog, type FileEdit } from "@/components/files";
-import { Navigation } from "@/components/navigation";
-import { EnvironmentSwitcher } from "@/components/switcher-menu";
+import {
+  Library,
+  FileDialog,
+  type FileEdit,
+} from "@/features/files/files";
+import { Navigation } from "@/components/layout/navigation";
+import { EnvironmentSwitcher } from "@/features/projects/switcher-menu";
 import {
   MediaPreviewModal,
   type MediaPreviewItem,
-} from "@/components/media-preview";
+} from "@/features/files/media-preview";
 import { FolderOpen } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -21,7 +25,6 @@ import {
   X,
   Check,
   Search,
-  Square,
   RefreshCw,
   LoaderCircle,
   Pencil,
@@ -35,24 +38,21 @@ import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { hasSeenTour, startCasesTour, startTour } from "@/lib/tour";
 import { toast } from "sonner";
-import { ExecutionToolbar } from "@/components/execution-toolbar";
-import { TestList } from "@/components/test-list";
+import { ExecutionToolbar } from "@/features/tests/execution-toolbar";
+import { TestList } from "@/features/tests/test-list";
 
 import {
   ProjectDetails,
   ProjectTitle,
   RowMenu,
-} from "@/components/project-details";
-import { Recorder } from "@/components/recorder";
-import { Fields } from "@/components/editor";
-import { applyAutomaticRandom } from "@/components/step-value";
-import {
-  History as Runs,
-  Status,
-  active,
-  duration,
-  type Row,
-} from "@/components/dashboard";
+} from "@/features/projects/project-details";
+import { Recorder } from "@/features/recorder/recorder";
+import { Fields } from "@/features/editor/editor";
+import { applyAutomaticRandom } from "@/features/editor/step-value";
+import { History as Runs } from "@/features/dashboard/dashboard";
+import { JobDetail } from "@/features/dashboard/job-detail";
+import { active } from "@/shared/jobs";
+import type { Row } from "@/shared/types/domain";
 
 const nav: Record<string, [string, typeof Sun, string?, string?]> = {
   projects: [
@@ -1176,195 +1176,20 @@ export default function Page() {
             </div>
           </div>
         ) : modal === "detail" && detail ? (
-          <div className="form">
-            <div className="actions">
-              <Status value={detail.status} />
-              <span>
-                #{detail.id} · {detail.result.env} · {detail.result.browser} ·{" "}
-                {duration(detail.elapsed)}
-                {detail.result.parallel &&
-                  " · Límite del lote ×" + detail.result.parallel}
-              </span>
-              {active(detail) ? (
-                <Button
-                  variant="destructive"
-                  onClick={() =>
-                    task(async () => {
-                      await request({ action: "stop", id: detail.id });
-                      await refresh();
-                    })
-                  }
-                >
-                  <Square />
-                  Detener
-                </Button>
-              ) : (
-                <>
-                  <Button variant="outline" onClick={() => window.print()}>
-                    Imprimir / PDF
-                  </Button>
-                  {detail.status === "Fallida" &&
-                    ["cases", "flows"].includes(detail.kind) &&
-                    d[detail.kind].some(
-                      (x: Row) => x.id === detail.result.itemId,
-                    ) && (
-                      <Button
-                        variant="outline"
-                        onClick={() =>
-                          edit(
-                            detail.kind,
-                            d[detail.kind].find(
-                              (x: Row) => x.id === detail.result.itemId,
-                            ),
-                          )
-                        }
-                      >
-                        <Pencil />
-                        Editar {nav[detail.kind][2]}
-                      </Button>
-                    )}
-                  {!detail.result.until &&
-                    ["cases", "flows"].includes(detail.kind) &&
-                    d[detail.kind]?.some?.((x: Row) =>
-                      detail.result.itemId
-                        ? x.id === detail.result.itemId
-                        : x.name === detail.name,
-                    ) && (
-                      <Button
-                        onClick={() =>
-                          run(
-                            detail.kind,
-                            d[detail.kind].find((x: Row) =>
-                              detail.result.itemId
-                                ? x.id === detail.result.itemId
-                                : x.name === detail.name,
-                            ),
-                          )
-                        }
-                      >
-                        <RefreshCw />
-                        Repetir
-                      </Button>
-                    )}
-                </>
-              )}
-            </div>
-            {active(detail) && (
-              <div role="status" className="hint">
-                <RefreshCw />
-                <span>
-                  {detail.status === "Pendiente"
-                    ? "En la cola de ejecución"
-                    : detail.result.steps.filter(
-                        (s: Row) => s.status === "Exitosa",
-                      ).length + " pasos completados"}
-                </span>
-              </div>
-            )}
-            {detail.result.resources && (
-              <p className="resourceSummary">
-                Servidor durante la ejecución
-                {detail.result.resources.peakCpu != null && (
-                  <> · Pico de CPU {detail.result.resources.peakCpu} %</>
-                )}
-                {" · RAM disponible mínima "}
-                {detail.result.resources.minAvailableMiB} MiB
-              </p>
-            )}
-            {detail.result.expired && (
-              <p>Evidencias eliminadas por la política de conservación.</p>
-            )}
-            {detail.result.error && (
-              <div className="error">{detail.result.error}</div>
-            )}
-            <div>
-              {detail.result.steps.map((s: Row, i: number) => (
-                <div key={i}>
-                  <div className="entry">
-                    <span>{i + 1}</span>
-                    <div className="grow">
-                      <b>
-                        {s.action} {s.target}
-                      </b>
-                      <p>
-                        {s.name} · Intento {s.attempt}
-                      </p>
-                    </div>
-                    {s.alternative && <small>Localizador alternativo</small>}
-                    <small>{duration(s.ms)}</small>
-                    <Status value={s.status} />
-                    {["shot", "video", "trace"].map((k, idx) => {
-                      if (!s[k]) return null;
-                      const label = ["Captura", "Video", "Traza"][idx];
-                      const src = "/api?file=" + s[k];
-                      if (k === "trace") {
-                        return (
-                          <a key={k} target="_blank" href={src}>
-                            {label}
-                          </a>
-                        );
-                      }
-                      return (
-                        <button
-                          key={k}
-                          type="button"
-                          className="font-medium text-[var(--purple)] hover:underline"
-                          onClick={() =>
-                            setMediaPreview({
-                              kind: k as "shot" | "video",
-                              src,
-                              title: `${label} · Paso ${i + 1} (${s.action} ${s.target || ""})`.trim(),
-                            })
-                          }
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {s.captureWarning && (
-                    <p className="captureWarning">{s.captureWarning}</p>
-                  )}
-                  {s.error && (
-                    <div className="error">
-                      <b>
-                        Paso {i + 1} · {s.action} {s.target}
-                      </b>
-                      <div>
-                        {s.diagnostic ??
-                          (/timeout|tiempo de espera/i.test(s.error)
-                            ? "Se agotó el tiempo de espera. Comprueba que el elemento esté disponible y que el sitio haya terminado de cargar."
-                            : "Revisa los datos y el resultado esperado de este paso antes de repetir la prueba.")}
-                      </div>
-                      {s.shot && !detail.result.expired && (
-                        <button
-                          type="button"
-                          className="block w-full text-left"
-                          onClick={() =>
-                            setMediaPreview({
-                              kind: "shot",
-                              src: "/api?file=" + s.shot,
-                              title: `Captura · Paso ${i + 1} (${s.action} ${s.target || ""})`.trim(),
-                            })
-                          }
-                        >
-                          <img
-                            className="failureShot cursor-zoom-in"
-                            src={"/api?file=" + s.shot}
-                            alt={"Captura del paso " + (i + 1)}
-                          />
-                        </button>
-                      )}
-                      <details>
-                        <summary>Detalles técnicos</summary>
-                        {s.error}
-                      </details>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+          <JobDetail
+            detail={detail}
+            data={d}
+            kindLabel={(kind) => nav[kind][2] || ""}
+            onStop={(jobId) =>
+              task(async () => {
+                await request({ action: "stop", id: jobId });
+                await refresh();
+              })
+            }
+            onEdit={edit}
+            onRun={run}
+            onPreview={setMediaPreview}
+          />
         ) : (
           modal && modal !== "detail" && !editing && form
         )}

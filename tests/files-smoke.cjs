@@ -65,7 +65,13 @@ const server = require("http").createServer((req, res) => {
     await page.goto("http://127.0.0.1:3000");
     const btn = (name) =>
       page.getByRole("button", { name, exact: true }).first().click();
-    await page.getByLabel("Proyecto", { exact: true }).selectOption(String(id));
+    const project = await read();
+    await page
+      .getByRole("button", { name: /^Proyecto:/ })
+      .click();
+    await page
+      .getByRole("option", { name: new RegExp("^" + project.name) })
+      .click();
     await btn("Mis pruebas");
     await page.locator(".testName").first().click();
     await page.locator(".stepPanel > summary").nth(1).click();

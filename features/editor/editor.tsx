@@ -5,8 +5,8 @@ import {
   StepSummary,
   RandomSwitch,
 } from "./step-value";
-import { canReuse, protectedValue } from "@/lib/value-sources.cjs";
-import type { ShowFiles } from "./files";
+import { canReuse, protectedValue } from "@/shared/value-sources.cjs";
+import type { ShowFiles } from "@/features/files/files";
 import { useState, useRef, useEffect } from "react";
 import {
   GripVertical,
@@ -29,7 +29,7 @@ import {
   EyeOff,
   type LucideIcon,
 } from "lucide-react";
-import type { Row } from "./dashboard";
+import type { Row } from "@/shared/types/domain";
 const stepIcons: Record<string, LucideIcon> = {
   Navegar: Globe,
   Flujo: Workflow,

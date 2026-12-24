@@ -8,9 +8,9 @@ import {
   X,
   FileImage,
 } from "lucide-react";
-import { Button } from "./ui/button";
-import { imageType, maxSize, references, type Asset } from "@/lib/files";
-import type { Row } from "./dashboard";
+import { Button } from "@/components/ui/button";
+import { imageType, maxSize, references, type Asset } from "@/shared/files";
+import type { Row } from "@/shared/types/domain";
 
 export type FileEdit = {
   asset?: Asset;

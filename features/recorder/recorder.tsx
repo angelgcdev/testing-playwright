@@ -9,8 +9,8 @@ import {
   X,
 } from "lucide-react";
 import { startRecordingTour } from "@/lib/tour";
-import { Button } from "./ui/button";
-import type { Row } from "./dashboard";
+import { Button } from "@/components/ui/button";
+import type { Row } from "@/shared/types/domain";
 
 function safeOrigin(value: string) {
   try {

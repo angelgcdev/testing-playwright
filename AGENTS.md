@@ -51,7 +51,7 @@ Guía de referencia obligatoria para asistentes de IA y desarrolladores antes de
    - Cada proyecto permite un solo borrador pendiente de grabación a la vez. La navegación está limitada al origen del entorno activo.
    - Los archivos de prueba viven en `storage/uploads/<projectId>/` (límite de 25 MB) y no se eliminan con la política de retención de evidencias (`retention`), que solo limpia `storage/` para ejecuciones pasadas.
 5. **Historial heredado:**
-   - El módulo de **Grupos** (`suites`) fue retirado de la UI, API y worker; solo se conserva el ícono para `j.kind === "suites"` en `components/dashboard.tsx` para visualizar tareas históricas existentes en MySQL.
+   - El módulo de **Grupos** (`suites`) fue retirado de la UI, API y worker; solo se conserva el ícono para `j.kind === "suites"` en `features/dashboard/dashboard.tsx` para visualizar tareas históricas existentes en MySQL.
 
 ---
 

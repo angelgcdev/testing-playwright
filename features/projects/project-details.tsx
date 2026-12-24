@@ -10,8 +10,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { Button } from "./ui/button";
-import type { Row } from "./dashboard";
+import { Button } from "@/components/ui/button";
+import type { Row } from "@/shared/types/domain";
 
 export function ProjectTitle({
   name,

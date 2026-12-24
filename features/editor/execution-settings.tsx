@@ -1,6 +1,6 @@
-import type { Row } from "./dashboard";
+import type { Row } from "@/shared/types/domain";
 import { ChevronDown, RotateCcw } from "lucide-react";
-import { Button } from "./ui/button";
+import { Button } from "@/components/ui/button";
 
 const DEFAULT_EXECUTION_OPTIONS = {
   timeout: 5000,

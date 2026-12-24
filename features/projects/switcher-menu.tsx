@@ -9,7 +9,7 @@ import {
   Search,
   Settings2,
 } from "lucide-react";
-import type { Row } from "./dashboard";
+import type { Row } from "@/shared/types/domain";
 
 function usePopover() {
   const [open, setOpen] = useState(false);

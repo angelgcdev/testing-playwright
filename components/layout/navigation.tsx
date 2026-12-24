@@ -11,8 +11,8 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import type { Row } from "./dashboard";
-import { ProjectSwitcher } from "./switcher-menu";
+import type { Row } from "@/shared/types/domain";
+import { ProjectSwitcher } from "@/features/projects/switcher-menu";
 
 const groups = [
   { title: "Pruebas", items: ["cases", "flows"] },

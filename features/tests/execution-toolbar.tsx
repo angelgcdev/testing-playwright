@@ -16,8 +16,8 @@ import firefox from "@browser-logos/firefox/firefox_48x48.png";
 import webkit from "@browser-logos/webkit/webkit_48x48.png";
 import { useEffect, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
-import type { Row } from "./dashboard";
-import { Button } from "./ui/button";
+import type { Row } from "@/shared/types/domain";
+import { Button } from "@/components/ui/button";
 
 const browsers = [
   { value: "chromium", label: "Chromium", logo: chromium },

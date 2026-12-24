@@ -106,9 +106,9 @@ for (const parallel of [1, 2]) {
   });
 }
 
-const { capacity, concurrency } = require("../lib/concurrency.cjs");
-const { centerTestWindow } = require("../lib/test-window.cjs");
-const { openLiveView, streamProfile } = require("../lib/live-view.cjs");
+const { capacity, concurrency } = require("../server/engine/concurrency.cjs");
+const { centerTestWindow } = require("../server/engine/test-window.cjs");
+const { openLiveView, streamProfile } = require("../server/engine/live-view.cjs");
 
 test("El visor ajusta los FPS y la calidad según el paralelismo", () => {
   for (const [count, fps, quality] of [
@@ -412,12 +412,20 @@ test("Ajustes del proyecto y ejecución de selecciones", async ({ page }) => {
       );
       await summary.click();
       const dialog = page.getByRole("dialog");
-      await expect(dialog.getByLabel("Ancho (px)")).toBeHidden();
+      await expect(
+        dialog.getByRole("spinbutton", { name: "Ancho px" }),
+      ).toBeHidden();
       await expect(dialog.getByRole("combobox")).toHaveCount(0);
       await dialog.getByText("Opciones avanzadas").click();
-      await expect(dialog.getByLabel("Ancho (px)")).toBeVisible();
-      await expect(dialog.getByLabel("Navegación (ms)")).toHaveValue("30000");
-      await expect(dialog.getByLabel("Captura (ms)")).toHaveValue("10000");
+      await expect(
+        dialog.getByRole("spinbutton", { name: "Ancho px" }),
+      ).toBeVisible();
+      await expect(
+        dialog.getByRole("spinbutton", { name: "Navegación ms" }),
+      ).toHaveValue("30000");
+      await expect(
+        dialog.getByRole("spinbutton", { name: "Captura ms" }),
+      ).toHaveValue("10000");
       const layout = dialog.getByLabel("Ventanas en paralelo");
       await expect(layout).toHaveValue(limit === 2 ? "tile" : "cascade");
       if (limit === 2) await layout.selectOption("cascade");
