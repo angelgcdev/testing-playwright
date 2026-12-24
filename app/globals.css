@@ -116,31 +116,22 @@
   font-size: 15px;
 }
 .shell {
-  --bg: #f7f8fc;
-  --card: #fff;
-  --ink: #192036;
-  --legacy-muted: #606c83;
-  --line: #e4e7ef;
-  --purple: #4f46e5;
-  --wash: #eeefff;
+  --bg: var(--background);
+  --ink: var(--foreground);
+  --legacy-muted: var(--muted-foreground);
+  --line: var(--border);
+  --purple: var(--primary);
+  --wash: var(--accent);
   --green: #13ac86;
-  --red: #f16376;
-  --track: #f2f3fa;
-  background: var(--bg);
-  color: var(--ink);
+  --red: var(--destructive);
+  --track: var(--muted);
+  background: var(--background);
+  color: var(--foreground);
   min-height: 100dvh;
   font-size: 14px;
 }
 .dark {
   color-scheme: dark;
-  --bg: #10121a;
-  --card: #191d2a;
-  --ink: #f3f5ff;
-  --legacy-muted: #acb6cd;
-  --line: #303649;
-  --purple: #ae9bff;
-  --wash: #302950;
-  --track: #272d40;
 }
 button,
 select,
@@ -173,17 +164,17 @@ select:focus-visible {
 }
 .primary,
 .danger {
-  background: #4f46e5;
-  color: white;
-  box-shadow: 0 2px 3px #4732a22a;
-  border: 1px solid #583acf;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: 1px solid var(--primary);
 }
 .primary:hover {
-  background: #5836d1;
+  background: color-mix(in srgb, var(--primary) 90%, transparent);
 }
 .danger {
-  background: #bc344b;
-  border-color: #bc344b;
+  background: var(--destructive);
+  color: var(--destructive-foreground);
+  border-color: var(--destructive);
 }
 .outlineBtn,
 input:not([type="checkbox"]),
@@ -811,7 +802,7 @@ button:disabled {
   opacity: 0.55;
 }
 .danger:hover {
-  background: #a3263d;
+  background: color-mix(in srgb, var(--destructive) 90%, transparent);
 }
 .dark .Exitosa {
   background: #143d38;
@@ -881,11 +872,7 @@ button:disabled {
   }
 }
 
-.shell:not(.dark) {
-  --bg: #fff;
-  --track: #f5f6fa;
-  --line: #e6e8ee;
-}
+
 header {
   height: 70px;
   padding: 0 max(4%, (100% - 1180px)/2);
