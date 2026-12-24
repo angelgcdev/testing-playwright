@@ -215,11 +215,11 @@ export function TestList({
           </p>
         </Card>
       ) : (
-        <section className="border-t border-border/50">
+        <section className="flex flex-col gap-3">
           {selecting && (
             <div
-              className={`flex min-h-[52px] flex-wrap items-center justify-between gap-2 border-b border-border/50 px-4 py-2.5 text-[13px] font-medium text-muted-foreground ${
-                selected.length ? "bg-accent" : "bg-muted/60"
+              className={`flex min-h-[52px] flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-[13px] font-medium text-muted-foreground shadow-[0_2px_12px_rgba(13,27,42,0.06)] transition-colors dark:shadow-[0_2px_12px_rgba(0,0,0,0.35)] ${
+                selected.length ? "bg-accent" : "bg-card"
               }`}
               data-active={!!selected.length}
               data-tour="cases-selection"
@@ -306,9 +306,9 @@ export function TestList({
               job?.status === "Fallida" &&
               job.result.steps.findLast((s: Row) => s.status === "Fallida");
             return (
-              <div
-                className={`flex min-h-[84px] items-center gap-4 border-b border-border/50 px-4 py-5 transition-colors ${
-                  checked.includes(x.id) ? "bg-accent" : "hover:bg-muted/40"
+              <Card
+                className={`flex-row items-center gap-4 px-5 py-4 shadow-[0_2px_12px_rgba(13,27,42,0.06)] transition-[background-color,box-shadow] hover:shadow-[0_6px_20px_rgba(13,27,42,0.09)] md:gap-4 md:py-5 dark:shadow-[0_2px_12px_rgba(0,0,0,0.35)] dark:hover:shadow-[0_6px_20px_rgba(0,0,0,0.45)] ${
+                  checked.includes(x.id) ? "bg-accent" : "hover:bg-muted/30"
                 }`}
                 key={x.id}
                 data-selected={checked.includes(x.id)}
@@ -503,7 +503,7 @@ export function TestList({
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
-              </div>
+              </Card>
             );
           })}
         </section>
