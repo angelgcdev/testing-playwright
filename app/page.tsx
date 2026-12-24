@@ -20,7 +20,6 @@ import { AppHeader, AppSidebar } from "@/components/layout/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { Toaster } from "@/components/ui/sonner";
 import { HistoryView } from "@/features/dashboard/history-view";
 import {
   FileDialog,
@@ -670,7 +669,6 @@ export default function Page() {
         item={mediaPreview}
         onClose={() => setMediaPreview(undefined)}
       />
-      <Toaster theme={dark ? "dark" : "light"} position="bottom-right" />
     </div>
   );
 }
