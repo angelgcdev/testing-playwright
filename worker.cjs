@@ -1,200 +1,29 @@
+const fs = require("node:fs/promises");
+const { randomUUID } = require("node:crypto");
+const { PrismaClient } = require("@prisma/client");
+const { chromium, firefox, webkit } = require("@playwright/test");
 const { trackResources } = require("./server/engine/resource-sampler.cjs");
 const { concurrency } = require("./server/engine/concurrency.cjs");
 const { createValueResolver } = require("./server/engine/generated-values.cjs");
 const { readPassword } = require("./server/engine/credentials.cjs");
-const { PrismaClient } = require("@prisma/client");
-const { chromium, firefox, webkit, expect } = require("@playwright/test");
 const { record } = require("./server/engine/recorder.cjs");
 const { resolveLocator, trackReadiness } = require("./server/engine/step-locator.cjs");
-const fs = require("node:fs/promises");
-const { randomUUID } = require("node:crypto");
-const { execFile } = require("node:child_process");
+const { executeStep } = require("./server/engine/step-runner.cjs");
+const { expireEvidence } = require("./server/engine/retention.cjs");
+const {
+  arrangeRecordingWindows,
+  restoreHostWindows,
+} = require("./server/engine/window-manager.cjs");
 const {
   openLiveView,
   openGridViewer,
   moveLiveCursor,
 } = require("./server/engine/live-view.cjs");
+
 const db = new PrismaClient();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const bound = (v, min, max) => Math.max(min, Math.min(max, Number(v) || 0));
-async function arrangeRecordingWindows(page, { index = 0, count = 1, dockHost = true } = {}) {
-  if (process.platform !== "win32") return [];
-  const marker = randomUUID();
-  const originalTitle = await page.title().catch(() => "");
-  const safeIndex = Math.max(0, Number(index) || 0);
-  const safeCount = Math.max(1, Number(count) || 1);
-  const dockFlag = dockHost ? "$true" : "$false";
-  await page.evaluate((title) => (document.title = title), marker).catch(() => {});
-  const script = `
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type @"
-using System;
-using System.Text;
-using System.Runtime.InteropServices;
-public class TestoraWin {
-  [StructLayout(LayoutKind.Sequential)]
-  public struct RECT { public int Left, Top, Right, Bottom; }
-  public delegate bool Callback(IntPtr hWnd, IntPtr data);
-  [DllImport("user32.dll")] public static extern bool EnumWindows(Callback cb, IntPtr data);
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int size);
-  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hWnd);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
-  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
-  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
-  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hWnd, int attr, out RECT value, int size);
-  public static void PlaceExact(IntPtr hWnd, IntPtr after, int x, int y, int width, int height) {
-    ShowWindow(hWnd, 9);
-    SetWindowPos(hWnd, after, x, y, width, height, 0x0040);
-    RECT wr, er;
-    if (!GetWindowRect(hWnd, out wr) || DwmGetWindowAttribute(hWnd, 9, out er, Marshal.SizeOf(typeof(RECT))) != 0) return;
-    int padL = er.Left - wr.Left;
-    int padT = er.Top - wr.Top;
-    int padR = wr.Right - er.Right;
-    int padB = wr.Bottom - er.Bottom;
-    SetWindowPos(hWnd, after, x - padL, y - padT, width + padL + padR, height + padT + padB, 0x0040);
-  }
-  public static IntPtr Find(string marker) {
-    IntPtr result = IntPtr.Zero;
-    var text = new StringBuilder(256);
-    EnumWindows((hWnd, data) => {
-      if (GetWindowText(hWnd, text, text.Capacity) == 0 || !text.ToString().Contains(marker)) return true;
-      result = hWnd;
-      return false;
-    }, IntPtr.Zero);
-    return result;
-  }
-}
-"@
-$area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-$leftAreaW = [int][Math]::Floor($area.Width * 0.70)
-$rightX = $area.X + $leftAreaW
-$rightW = $area.Width - $leftAreaW
-$count = ${safeCount}
-$index = ${safeIndex}
-$cols = [int][Math]::Ceiling([Math]::Sqrt($count))
-$rows = [int][Math]::Ceiling($count / $cols)
-$col = $index % $cols
-$row = [int][Math]::Floor($index / $cols)
-$cellW = [int][Math]::Floor($leftAreaW / $cols)
-$cellH = [int][Math]::Floor($area.Height / $rows)
-$winX = $area.X + $col * $cellW
-$winY = $area.Y + $row * $cellH
-$winW = if ($col -eq ($cols - 1)) { $leftAreaW - ($cols - 1) * $cellW } else { $cellW }
-$winH = if ($row -eq ($rows - 1)) { $area.Height - ($rows - 1) * $cellH } else { $cellH }
-$saved = @()
-for ($i = 0; $i -lt 10; $i++) {
-  $h = [TestoraWin]::Find('${marker}')
-  if ($h -ne [IntPtr]::Zero) {
-    if (${dockFlag}) {
-      $hostWins = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -notlike '*ms-playwright*' -and $_.MainWindowTitle -like '*Testing Playwright*' }
-      foreach ($hw in $hostWins) {
-        $hh = $hw.MainWindowHandle
-        $rect = New-Object TestoraWin+RECT
-        $zoomed = [TestoraWin]::IsZoomed($hh)
-        if ([TestoraWin]::GetWindowRect($hh, [ref]$rect)) {
-          $saved += [pscustomobject]@{
-            hwnd = $hh.ToInt64()
-            maximized = [bool]$zoomed
-            left = $rect.Left
-            top = $rect.Top
-            width = $rect.Right - $rect.Left
-            height = $rect.Bottom - $rect.Top
-          }
-        }
-        [TestoraWin]::PlaceExact($hh, [IntPtr]::Zero, $rightX, $area.Y, $rightW, $area.Height)
-      }
-    }
-    [TestoraWin]::PlaceExact($h, [IntPtr](-1), $winX, $winY, $winW, $winH)
-    [TestoraWin]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x0003) | Out-Null
-    [TestoraWin]::SetForegroundWindow($h) | Out-Null
-    break
-  }
-  Start-Sleep -Milliseconds 50
-}
-if ($saved.Count -gt 0) {
-  ConvertTo-Json -InputObject @($saved) -Compress
-}`;
-  const encoded = Buffer.from(script, "utf16le").toString("base64");
-  try {
-    return await new Promise((resolve) => {
-      execFile(
-        "powershell.exe",
-        [
-          "-NoProfile",
-          "-NonInteractive",
-          "-WindowStyle",
-          "Hidden",
-          "-EncodedCommand",
-          encoded,
-        ],
-        { windowsHide: true, timeout: 5000 },
-        (error, stdout) => {
-          if (error || !stdout?.trim()) return resolve([]);
-          try {
-            const parsed = JSON.parse(stdout.trim());
-            resolve(Array.isArray(parsed) ? parsed : []);
-          } catch {
-            resolve([]);
-          }
-        },
-      );
-    });
-  } finally {
-    await page
-      .evaluate((title) => (document.title = title), originalTitle)
-      .catch(() => {});
-  }
-}
-async function restoreHostWindows(saved) {
-  if (process.platform !== "win32" || !saved.length) return;
-  const entries = saved
-    .filter((w) =>
-      [w.hwnd, w.left, w.top, w.width, w.height].every(Number.isSafeInteger),
-    )
-    .map(
-      (w) =>
-        `@{ hwnd = [IntPtr]::new(${w.hwnd}); maximized = $${Boolean(w.maximized)}; left = ${w.left}; top = ${w.top}; width = ${w.width}; height = ${w.height} }`,
-    );
-  if (!entries.length) return;
-  const script = `
-Add-Type @"
-using System;
-using System.Runtime.InteropServices;
-public class TestoraRestore {
-  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hWnd);
-  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
-  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
-}
-"@
-foreach ($w in @(${entries.join(", ")})) {
-  if (-not [TestoraRestore]::IsWindow($w.hwnd)) { continue }
-  if ($w.maximized) {
-    [TestoraRestore]::ShowWindow($w.hwnd, 3) | Out-Null
-  } else {
-    [TestoraRestore]::ShowWindow($w.hwnd, 9) | Out-Null
-    [TestoraRestore]::SetWindowPos($w.hwnd, [IntPtr]::Zero, $w.left, $w.top, $w.width, $w.height, 0x0040) | Out-Null
-  }
-  [TestoraRestore]::SetForegroundWindow($w.hwnd) | Out-Null
-}`;
-  const encoded = Buffer.from(script, "utf16le").toString("base64");
-  await new Promise((resolve) => {
-    execFile(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-WindowStyle",
-        "Hidden",
-        "-EncodedCommand",
-        encoded,
-      ],
-      { windowsHide: true, timeout: 5000 },
-      () => resolve(),
-    );
-  });
-}
+
 async function execute(job, store = db, batch) {
   const { id, kind, payload: d, result } = job;
   const start = Date.now(),
@@ -427,137 +256,29 @@ async function execute(job, store = db, batch) {
             await moveLiveCursor(liveView, page, locator, a);
           }
           page.setDefaultTimeout(remaining());
-          const check = expect.configure({ timeout: remaining() });
-          const l = () => locator;
-          switch (a) {
-            case "Flujo": {
-              const f = d.flows.find((x) => x.id === step.target);
-              if (!f) throw Error("Flujo inexistente");
-              row.target = f.name;
-              row.status = "Incluido";
-              await steps(f.steps, depth + 1);
-              continue;
-            }
-            case "Navegar":
-              await page.goto(url(v), {
-                waitUntil: "domcontentloaded",
-                timeout: step.timeout ? stepTimeout : navigationTimeout,
-              });
-              break;
-            case "Clic":
-              await l().click();
-              break;
-            case "Doble clic":
-              await l().dblclick();
-              break;
-            case "Escribir":
-              if (String(step.value).includes("{{SECRET_PASSWORD}}")) {
-                const input = l().and(page.locator('input[type="password"]'));
-                await input.fill(v);
-              } else if (step.generate || step.reuse) {
-                const input = l();
-                if (
-                  await input.evaluate((el) =>
-                    el.matches(
-                      'input[type=password], [autocomplete*="password"], [autocomplete="one-time-code"]',
-                    ),
-                  )
-                )
-                  throw Error(
-                    "No se permite generar datos en un campo de contraseña.",
-                  );
-                await input.fill(v);
-              } else await l().fill(v);
-              break;
-            case "Limpiar":
-              await l().clear();
-              break;
-            case "Seleccionar":
-              await l().selectOption(v);
-              break;
-            case "Marcar":
-              await l().check();
-              break;
-            case "Desmarcar":
-              await l().uncheck();
-              break;
-            case "Pasar cursor":
-              await l().hover();
-              break;
-            case "Tecla":
-              await l().press(v);
-              break;
-            case "Desplazar":
-              await l().scrollIntoViewIfNeeded();
-              break;
-            case "Archivo":
-              if (step.fileId) {
-                const file = d.files?.find((f) => f.id === step.fileId);
-                if (!file || !/^[a-f0-9-]{36}$/.test(file.key))
-                  throw Error("Archivo de prueba no disponible");
-                row.target += " · " + file.name;
-                const buffer = await fs.readFile(
-                  "storage/uploads/" + job.projectId + "/" + file.key,
-                );
-                await l().setInputFiles({
-                  name: file.originalName,
-                  mimeType: file.mimeType,
-                  buffer,
-                });
-                break;
-              }
-              throw Error("Selecciona un archivo de prueba");
-            case "Visible":
-              await check(l()).toBeVisible();
-              break;
-            case "Oculto":
-              await check(l()).toBeHidden();
-              break;
-            case "Texto exacto":
-              await check(l()).toHaveText(v);
-              break;
-            case "Contiene":
-              await check(l()).toContainText(v);
-              break;
-            case "Valor":
-              await check(l()).toHaveValue(v);
-              break;
-            case "Habilitado":
-              await check(l()).toBeEnabled();
-              break;
-            case "Deshabilitado":
-              await check(l()).toBeDisabled();
-              break;
-            case "Obligatorio":
-              await check(l()).toHaveJSProperty("required", true);
-              break;
-            case "Sin marcar":
-              await check(l()).not.toBeChecked();
-              break;
-            case "Marcado":
-              await check(l()).toBeChecked();
-              break;
-            case "Cantidad":
-              await check(l()).toHaveCount(Number(v));
-              break;
-            case "URL":
-              await check(page).toHaveURL(url(v));
-              break;
-            case "Título":
-              await check(page).toHaveTitle(v);
-              break;
-            case "Captura": {
-              const shot = file("png");
-              await page.screenshot({
-                path: "storage/" + shot,
-                timeout: step.timeout ? stepTimeout : captureTimeout,
-              });
-              row.shot = shot;
-              break;
-            }
-            default:
-              throw Error("Acción desconocida");
+          if (a === "Flujo") {
+            const f = d.flows.find((x) => x.id === step.target);
+            if (!f) throw Error("Flujo inexistente");
+            row.target = f.name;
+            row.status = "Incluido";
+            await steps(f.steps, depth + 1);
+            continue;
           }
+          await executeStep({
+            page,
+            step,
+            value: v,
+            locator,
+            row,
+            projectId: job.projectId,
+            files: d.files,
+            remaining,
+            stepTimeout,
+            navigationTimeout,
+            captureTimeout,
+            resolveUrl: url,
+            makeFile: file,
+          });
           previousClick = clicking
             ? row.target || "el control anterior"
             : undefined;
@@ -724,38 +445,7 @@ async function execute(job, store = db, batch) {
     await update(failed ? "Fallida" : recording ? "Lista" : "Exitosa");
   }
 }
-async function expire() {
-  for (const p of await db.project.findMany()) {
-    const days = p.data.settings.retention;
-    if (!days || days < 1) continue;
-    const old = await db.job.findMany({
-      where: {
-        projectId: p.id,
-        kind: { not: "record" },
-        created: { lt: new Date(Date.now() - days * 86400000) },
-        status: { notIn: ["Pendiente", "En curso"] },
-      },
-      select: { id: true, result: true },
-    });
-    for (const { id, result } of old) {
-      if (result.expired) continue;
-      for (const row of result.steps)
-        for (const key of ["shot", "trace", "video"]) {
-          const file = row[key];
-          if (
-            file &&
-            /^\d+-[\da-f-]+\.(png|zip|webm)$/.test(file) &&
-            file.startsWith(id + "-")
-          ) {
-            await fs.rm("storage/" + file, { force: true });
-            delete row[key];
-          }
-        }
-      result.expired = true;
-      await db.job.update({ where: { id }, data: { result } });
-    }
-  }
-}
+
 async function runPending(job, batch, store = db) {
   const { count } = await store.job.updateMany({
     where: { id: job.id, status: "Pendiente" },
@@ -888,7 +578,7 @@ async function main() {
   for (;;) {
     if (Date.now() > nextCleanup) {
       nextCleanup = Date.now() + 3600000;
-      await expire().catch((e) => console.error(e.message));
+      await expireEvidence(db).catch((e) => console.error(e.message));
     }
     try {
       const job = await db.job.findFirst({
@@ -911,5 +601,6 @@ async function main() {
     }
   }
 }
+
 if (require.main === module) main();
 module.exports = { execute, runSelection };
