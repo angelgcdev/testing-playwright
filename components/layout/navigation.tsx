@@ -91,7 +91,7 @@ export function AppSidebar({
           <span>{label}</span>
           {key === "jobs" && running && (
             <i
-              className="ml-auto size-2 rounded-full bg-emerald-500"
+              className="ml-auto size-2 rounded-full bg-success"
               aria-label="Ejecución activa"
             />
           )}
@@ -110,25 +110,43 @@ export function AppSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
-              aria-label="Testora, inicio"
+              aria-label="Testing Playwright, inicio"
               onClick={() => visit("cases")}
             >
               <svg
-                viewBox="0 0 36 36"
+                viewBox="0 0 64 64"
                 fill="none"
                 className="size-8 shrink-0"
+                aria-hidden="true"
               >
-                <rect width="36" height="36" rx="11" fill="#4f46e5" />
-                <path
-                  d="m8 18 7 7 13-15M9 10h8"
-                  stroke="white"
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
+                <g transform="rotate(-6 26 28)">
+                  <rect x="7" y="9" width="38" height="36" rx="7" fill="#03A9F4" />
+                  <rect x="7" y="18" width="38" height="2" fill="#FFFFFF" />
+                  <circle cx="13" cy="13.5" r="1.8" fill="#FFFFFF" />
+                  <circle cx="18.5" cy="13.5" r="1.8" fill="#FFFFFF" />
+                  <circle cx="24" cy="13.5" r="1.8" fill="#FFFFFF" />
+                </g>
+                <g transform="rotate(4 39 36)">
+                  <rect x="19" y="18" width="38" height="36" rx="7" fill="#01579B" />
+                  <rect x="19" y="27" width="38" height="2" fill="#FFFFFF" />
+                  <circle cx="25" cy="22.5" r="1.8" fill="#FFFFFF" />
+                  <circle cx="30.5" cy="22.5" r="1.8" fill="#FFFFFF" />
+                  <circle cx="36" cy="22.5" r="1.8" fill="#FFFFFF" />
+                  <path
+                    d="M32 34.5c0-1.1 1.2-1.8 2.2-1.2l9.5 5.7c.9.5.9 1.9 0 2.4l-9.5 5.7c-1 .6-2.2-.1-2.2-1.2V34.5Z"
+                    fill="#FFFFFF"
+                  />
+                  <path
+                    d="m41.5 47.5 3.6 3.5 6.8-7.2"
+                    stroke="#FFFFFF"
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </g>
               </svg>
-              <span className="truncate text-base font-bold tracking-tight">
-                Testora
+              <span className="truncate text-[15px] font-bold tracking-tight">
+                Testing Playwright
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>

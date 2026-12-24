@@ -331,9 +331,9 @@ export function TestList({
                   className={
                     "size-8 shrink-0 " +
                     (job?.status === "Exitosa"
-                      ? "text-emerald-600 hover:text-emerald-600 dark:text-emerald-400"
+                      ? "text-success hover:text-success"
                       : job?.status === "Fallida"
-                        ? "text-rose-600 hover:text-rose-600 dark:text-rose-400"
+                        ? "text-error hover:text-error"
                         : "text-muted-foreground")
                   }
                   aria-label={status(x) + " · " + x.name}

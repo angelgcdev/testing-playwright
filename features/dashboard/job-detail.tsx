@@ -180,7 +180,7 @@ export function JobDetail({
               })}
             </div>
             {step.captureWarning && (
-              <p className="mx-4 mb-3 rounded-lg border-l-[3px] border-amber-500 bg-amber-500/10 px-3.5 py-2.5 text-[13px] text-foreground">
+              <p className="mx-4 mb-3 rounded-lg border-l-[3px] border-warning bg-warning/10 px-3.5 py-2.5 text-[13px] text-foreground">
                 {step.captureWarning}
               </p>
             )}

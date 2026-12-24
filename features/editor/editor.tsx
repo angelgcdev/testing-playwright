@@ -160,11 +160,11 @@ export function Fields({
                   Correo o usuario
                 </Label>
                 {emailChanged ? (
-                  <Badge variant="outline" className="border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400">
+                  <Badge variant="outline" className="border-warning/40 bg-warning/15 text-warning">
                     Pendiente de guardar
                   </Badge>
                 ) : currentEmail.trim() ? (
-                  <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                  <Badge variant="outline" className="border-success/40 bg-success/15 text-success">
                     Guardado
                   </Badge>
                 ) : (
@@ -178,7 +178,7 @@ export function Fields({
                 maxLength={320}
                 className={
                   focusField && !currentEmail.trim()
-                    ? "border-amber-500 ring-2 ring-amber-500/25"
+                    ? "border-warning ring-2 ring-warning/25"
                     : undefined
                 }
                 value={currentEmail}
@@ -200,13 +200,13 @@ export function Fields({
                   Contraseña
                 </Label>
                 {v.password ? (
-                  <Badge variant="outline" className="border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400">
+                  <Badge variant="outline" className="border-warning/40 bg-warning/15 text-warning">
                     Pendiente de guardar
                   </Badge>
                 ) : savedPassword && v.removePassword ? (
                   <Badge variant="destructive">Se eliminará al guardar</Badge>
                 ) : savedPassword ? (
-                  <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                  <Badge variant="outline" className="border-success/40 bg-success/15 text-success">
                     <LockKeyhole className="size-3" />
                     Guardada
                   </Badge>
@@ -224,7 +224,7 @@ export function Fields({
                   className={
                     "w-full pr-12" +
                     (focusField && !savedPassword && !v.password
-                      ? " border-amber-500 ring-2 ring-amber-500/25"
+                      ? " border-warning ring-2 ring-warning/25"
                       : "") +
                     (savedPassword && !showPassword && !v.removePassword
                       ? " placeholder:tracking-widest placeholder:text-foreground"
@@ -305,7 +305,7 @@ export function Fields({
               </div>
             </div>
             <small className="leading-relaxed">
-              Testora guarda la contraseña cifrada. Si cambias el sitio o el
+              Testing Playwright guarda la contraseña cifrada. Si cambias el sitio o el
               puerto, vuelve a ingresarla.
             </small>
           </div>
@@ -453,7 +453,7 @@ export function Fields({
                       aria-hidden="true"
                       className={
                         Icon === CircleCheck
-                          ? "shrink-0 text-emerald-600 dark:text-emerald-400"
+                          ? "shrink-0 text-success"
                           : "shrink-0 text-muted-foreground group-open:text-primary"
                       }
                       size={17}

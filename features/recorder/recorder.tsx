@@ -176,7 +176,7 @@ export function Recorder({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span id="start-url-help" className="text-xs text-muted-foreground">
                 {urlMatchesEnv ? (
-                  <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                  <span className="font-medium text-success">
                     Coincide con {env.name}.
                   </span>
                 ) : (

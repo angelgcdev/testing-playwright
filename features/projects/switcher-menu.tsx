@@ -36,13 +36,13 @@ function envCredStatus(env: Row) {
   if (hasEmail && hasPassword) {
     return {
       label: "Listo",
-      dotClass: "bg-emerald-500",
+      dotClass: "bg-success",
     };
   }
   if (hasEmail || hasPassword) {
     return {
       label: hasEmail ? "Falta contraseña" : "Falta correo",
-      dotClass: "bg-amber-500",
+      dotClass: "bg-warning",
     };
   }
   return {

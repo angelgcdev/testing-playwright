@@ -16,7 +16,7 @@ const googleSansCode = Google_Sans_Code({
   display: "swap",
 });
 
-export const metadata = { title: "Testora · Pruebas web" };
+export const metadata = { title: "Testing Playwright · Pruebas web" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

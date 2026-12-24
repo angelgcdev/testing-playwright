@@ -67,7 +67,7 @@ export function EditorForm({
     >
       {value.draftId && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Check className="size-4 text-emerald-500" />
+          <Check className="size-4 text-success" />
           Grabación terminada. Puedes corregir cualquier paso.
         </div>
       )}

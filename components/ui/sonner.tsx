@@ -14,10 +14,10 @@ function Toaster({ ...props }: ToasterProps) {
     <Sonner
       className="toaster group"
       icons={{
-        success: <CircleCheckIcon className="size-4 text-emerald-500" />,
-        info: <InfoIcon className="size-4 text-sky-500" />,
-        warning: <TriangleAlertIcon className="size-4 text-amber-500" />,
-        error: <OctagonXIcon className="size-4 text-destructive" />,
+        success: <CircleCheckIcon className="size-4 text-success" />,
+        info: <InfoIcon className="size-4 text-info" />,
+        warning: <TriangleAlertIcon className="size-4 text-warning" />,
+        error: <OctagonXIcon className="size-4 text-error" />,
         loading: (
           <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
         ),
@@ -25,7 +25,7 @@ function Toaster({ ...props }: ToasterProps) {
       toastOptions={{
         classNames: {
           toast:
-            "font-sans text-[13px] rounded-xl border border-border bg-popover text-popover-foreground shadow-lg",
+            "font-sans text-[13px] rounded-xl border border-border bg-popover text-popover-foreground shadow-floating",
           description: "text-muted-foreground",
           actionButton: "bg-primary text-primary-foreground",
           cancelButton: "bg-secondary text-secondary-foreground",

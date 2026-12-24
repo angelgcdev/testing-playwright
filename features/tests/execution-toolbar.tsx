@@ -250,7 +250,7 @@ export function ExecutionToolbar({
       </div>
       {showMode && manualCount > estimate && (
         <div
-          className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border-l-[3px] border-amber-500 bg-amber-500/10 px-3.5 py-2.5 text-[13px] text-foreground"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border-l-[3px] border-warning bg-warning/10 px-3.5 py-2.5 text-[13px] text-foreground"
           role="status"
         >
           <span>

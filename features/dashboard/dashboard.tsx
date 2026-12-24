@@ -12,24 +12,20 @@ import { duration } from "@/shared/jobs";
 import type { Row } from "@/shared/types/domain";
 
 const STATUS_DOT_CLASS: Record<string, string> = {
-  Exitosa: "bg-emerald-500",
-  Fallida: "bg-rose-500",
-  Interrumpida: "bg-rose-500",
-  Detenida: "bg-amber-500",
-  "En curso": "bg-primary animate-pulse",
+  Exitosa: "bg-success",
+  Fallida: "bg-error",
+  Interrumpida: "bg-error",
+  Detenida: "bg-warning",
+  "En curso": "bg-info animate-pulse",
   Pendiente: "bg-muted-foreground",
 };
 
 const STATUS_BADGE_CLASS: Record<string, string> = {
-  Exitosa:
-    "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-  Fallida:
-    "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400",
-  Interrumpida:
-    "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400",
-  Detenida:
-    "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  "En curso": "border-primary/30 bg-primary/10 text-primary",
+  Exitosa: "border-success/30 bg-success/10 text-success",
+  Fallida: "border-error/30 bg-error/10 text-error",
+  Interrumpida: "border-error/30 bg-error/10 text-error",
+  Detenida: "border-warning/30 bg-warning/10 text-warning",
+  "En curso": "border-info/30 bg-info/10 text-info",
   Pendiente: "border-border bg-muted text-muted-foreground",
 };
 
