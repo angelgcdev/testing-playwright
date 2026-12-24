@@ -24,40 +24,22 @@ import {
   Sun,
   Plus,
   X,
-  Check,
   Search,
-  RefreshCw,
   LoaderCircle,
   ArrowRight,
-  Trash2,
   HelpCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
 import { hasSeenTour, startCasesTour, startTour } from "@/lib/tour";
 import { toast } from "sonner";
 import { ExecutionToolbar } from "@/features/tests/execution-toolbar";
 import { TestList } from "@/features/tests/test-list";
+import {
+  findMissingCredentials,
+  hasEnvEmail,
+} from "@/features/tests/credentials-check";
 
 import {
   ProjectDetails,
@@ -65,19 +47,17 @@ import {
 } from "@/features/projects/project-details";
 import { ProjectList } from "@/features/projects/project-list";
 import {
-  CredentialsPromptDialog,
-  DeleteProjectDialog,
-  type CredentialsPromptState,
-} from "@/features/projects/project-dialogs";
+  EditorForm,
+  EditorModal,
+} from "@/features/projects/editor-modal";
+import type { CredentialsPromptState } from "@/features/projects/project-dialogs";
 import {
   EMPTY_PROJECT_DATA,
   useProjectData,
 } from "@/features/projects/use-project-data";
 import { Recorder } from "@/features/recorder/recorder";
-import { Fields } from "@/features/editor/editor";
 import { applyAutomaticRandom } from "@/features/editor/step-value";
-import { History as Runs } from "@/features/dashboard/dashboard";
-import { JobDetail } from "@/features/dashboard/job-detail";
+import { HistoryView } from "@/features/dashboard/history-view";
 import { apiRequest as request } from "@/shared/api";
 import { active } from "@/shared/jobs";
 import type { Row } from "@/shared/types/domain";
@@ -401,57 +381,14 @@ export default function Page() {
     target: Row | undefined,
     proceed: () => void,
   ) {
-    if (!target) return false;
-    let needsEmailVar = false;
-    let hasPasswordStep = false;
-    let hasEmailStep = false;
-    let hasPasswordVar = false;
-    const visit = (steps: Row[] = [], depth = 0) => {
-      if (depth > 5) return;
-      for (const s of steps) {
-        if (s.enabled === false) continue;
-        if (s.action === "Flujo") {
-          const flow = d.flows.find((f: Row) => f.id === s.target);
-          if (flow) visit(flow.steps, depth + 1);
-          continue;
-        }
-        const val = String(s.value || "");
-        if (val.includes("{{SECRET_PASSWORD}}")) hasPasswordVar = true;
-        if (val.includes("{{EMAIL}}")) needsEmailVar = true;
-        if (s.action === "Escribir") {
-          const field = `${s.inputType ?? ""} ${s.locator?.name ?? ""} ${s.locator?.value ?? ""}`;
-          if (
-            s.inputType === "password" ||
-            /password|contrase[ñn]a/i.test(field)
-          )
-            hasPasswordStep = true;
-          if (/e-?mail|correo/i.test(field)) hasEmailStep = true;
-        }
-      }
-    };
-    for (const item of items) {
-      if (item?.steps) visit(item.steps);
-    }
-    const hasEmail = !!(
-      target.email?.trim() || target.vars?.match(/^EMAIL=.+/m)
-    );
-    const hasPassword = !!target.hasPassword;
-    // Let the backend's strict MISSING_PASSWORD block handle missing secret password directly.
-    if (hasPasswordVar && !hasPassword) return false;
-    const missing: string[] = [];
-    if ((needsEmailVar || (hasPasswordStep && hasEmailStep)) && !hasEmail)
-      missing.push("correo");
-    if (hasPasswordStep && !hasPassword) missing.push("contraseña");
-    if (!missing.length) return false;
+    const missing = findMissingCredentials(items, d.flows, target);
+    if (!target || !missing.length) return false;
     setCredPrompt({ target, missing, proceed });
     M("credentialsPrompt");
     return true;
   }
   function openEnvCredentials(target: Row, error?: string) {
-    const hasEmail = !!(
-      target.email?.trim() || target.vars?.match(/^EMAIL=.+/m)
-    );
-    setFocusCred(hasEmail ? "password" : "email");
+    setFocusCred(hasEnvEmail(target) ? "password" : "email");
     edit("envs", target);
     if (error) Err(error);
   }
@@ -517,21 +454,6 @@ export default function Page() {
     localStorage.theme = dark ? "light" : "dark";
     Dark(!dark);
   }
-  function tool(I: typeof Sun, name: string, action: () => void) {
-    return (
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-8 text-muted-foreground hover:text-foreground"
-        title={name}
-        aria-label={name}
-        onClick={action}
-      >
-        <I />
-      </Button>
-    );
-  }
   const library = ["cases", "flows"].includes(tab);
   const projectDetail = tab === "envs";
   const config = ["projects", "envs", "files"].includes(tab);
@@ -574,79 +496,32 @@ export default function Page() {
     />
   );
   const form = modal && modal !== "detail" && (
-    <form
-      className="grid min-w-0 grid-cols-1 gap-4 p-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        commit();
-      }}
-    >
-      {v.draftId && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Check className="size-4 text-emerald-500" />
-          Grabación terminada. Puedes corregir cualquier paso.
-        </div>
-      )}
-      <Fields
-        showFiles={setFileEdit}
-        kind={modal}
-        v={v}
-        set={V}
-        d={d}
-        projectId={p?.id}
-        focusField={modal === "envs" ? focusCred : undefined}
-      />
-      {v.draftId && !draft?.result.resume && (
-        <details className="text-sm">
-          <summary className="cursor-pointer text-muted-foreground">
-            Opciones de grabación
-          </summary>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => M(modal === "cases" ? "flows" : "cases")}
-            >
-              {modal === "cases"
-                ? "Guardar como flujo"
-                : "Guardar como prueba"}
-            </Button>
-          </div>
-        </details>
-      )}
-      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-card py-3.5">
-        {v.draftId && (
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={busy}
-            onClick={() => {
-              if (confirm("¿Descartar esta grabación y sus cambios?"))
-                task(async () => {
-                  await request({
-                    action: "control",
-                    command: "discard",
-                    id: v.draftId,
-                  });
-                  clearReview(v.draftId);
-                  await refresh();
-                  go(modal);
-                });
-            }}
-          >
-            <Trash2 />
-            Descartar grabación
-          </Button>
-        )}
-        <Button variant="outline" type="button" onClick={dismiss}>
-          {v.draftId ? "Salir del editor" : "Cancelar"}
-        </Button>
-        <Button disabled={busy}>
-          <Check />
-          {busy ? "Guardando…" : "Guardar"}
-        </Button>
-      </div>
-    </form>
+    <EditorForm
+      modal={modal}
+      value={v}
+      projectData={d}
+      projectId={p?.id}
+      draft={draft}
+      busy={busy}
+      focusCred={focusCred}
+      onChange={V}
+      onSwitchKind={(kind) => M(kind)}
+      onShowFiles={setFileEdit}
+      onDiscardDraft={(draftId) =>
+        task(async () => {
+          await request({
+            action: "control",
+            command: "discard",
+            id: draftId,
+          });
+          clearReview(draftId);
+          await refresh();
+          go(modal);
+        })
+      }
+      onDismiss={dismiss}
+      onSubmit={commit}
+    />
   );
   const modalTitle =
     modal === "deleteProject"
@@ -666,51 +541,6 @@ export default function Page() {
         : modal === "credentialsPrompt"
           ? "Credenciales recomendadas"
           : "Editor";
-  const modalBody = (
-    <>
-      {!editing && message}
-      {modal === "credentialsPrompt" && credPrompt ? (
-        <CredentialsPromptDialog
-          prompt={credPrompt}
-          onRunAnyway={() => {
-            const next = credPrompt.proceed;
-            setCredPrompt(undefined);
-            M("");
-            next();
-          }}
-          onAddCredentials={() => {
-            const target = credPrompt.target;
-            setCredPrompt(undefined);
-            openEnvCredentials(target);
-          }}
-        />
-      ) : modal === "deleteProject" ? (
-        <DeleteProjectDialog
-          name={v.name}
-          busy={busy}
-          onCancel={dismiss}
-          onConfirm={deleteProject}
-        />
-      ) : modal === "detail" && detail ? (
-        <JobDetail
-          detail={detail}
-          data={d}
-          kindLabel={(kind) => nav[kind][2] || ""}
-          onStop={(jobId) =>
-            task(async () => {
-              await request({ action: "stop", id: jobId });
-              await refresh();
-            })
-          }
-          onEdit={edit}
-          onRun={run}
-          onPreview={setMediaPreview}
-        />
-      ) : (
-        modal && modal !== "detail" && !editing && form
-      )}
-    </>
-  );
   return (
     <div
       className={
@@ -998,44 +828,14 @@ export default function Page() {
                 />
               )}
               {tab === "jobs" && (
-                <section className="overflow-hidden rounded-xl border border-border bg-card text-card-foreground">
-                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                    {search}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Select
-                        value={filter || "__all__"}
-                        onValueChange={(value) =>
-                          Filter(value === "__all__" ? "" : value)
-                        }
-                      >
-                        <SelectTrigger aria-label="Estado" className="w-[180px]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__all__">
-                            Todos los estados
-                          </SelectItem>
-                          {[
-                            "Exitosa",
-                            "Fallida",
-                            "Pendiente",
-                            "En curso",
-                            "Detenida",
-                            "Interrumpida",
-                          ].map((x) => (
-                            <SelectItem key={x} value={x}>
-                              {x}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {tool(RefreshCw, "Actualizar", () =>
-                        task(() => refresh()),
-                      )}
-                    </div>
-                  </div>
-                  <Runs jobs={history} open={open} />
-                </section>
+                <HistoryView
+                  jobs={history}
+                  filter={filter}
+                  search={search}
+                  onFilterChange={Filter}
+                  onRefresh={() => task(() => refresh())}
+                  onOpen={open}
+                />
               )}
 
               {tab === "record" && (
@@ -1106,47 +906,44 @@ export default function Page() {
           </SidebarInset>
         </SidebarProvider>
       </div>
-      <Sheet
-        open={modal === "envs"}
-        onOpenChange={(open) => {
-          if (!open) dismiss();
+      <EditorModal
+        modal={modal}
+        editing={editing}
+        value={v}
+        detail={detail}
+        projectData={d}
+        busy={busy}
+        credPrompt={credPrompt}
+        title={modalTitle}
+        ariaLabel={modalAriaLabel}
+        alert={message}
+        form={form}
+        kindLabel={(kind) => nav[kind][2] || ""}
+        onDismiss={dismiss}
+        onRunAnyway={() => {
+          if (!credPrompt) return;
+          const next = credPrompt.proceed;
+          setCredPrompt(undefined);
+          M("");
+          next();
         }}
-      >
-        <SheetContent
-          side="right"
-          aria-label={modalAriaLabel}
-          aria-describedby={undefined}
-          className="w-full gap-0 overflow-y-auto p-0 sm:max-w-[480px]"
-        >
-          <SheetHeader className="sticky top-0 z-10 border-b border-border bg-card px-5 py-4">
-            <SheetTitle>{modalTitle}</SheetTitle>
-          </SheetHeader>
-          {modal === "envs" && modalBody}
-        </SheetContent>
-      </Sheet>
-      <Dialog
-        open={!!modal && !editing && modal !== "envs"}
-        onOpenChange={(open) => {
-          if (!open) dismiss();
+        onAddCredentials={() => {
+          if (!credPrompt) return;
+          const target = credPrompt.target;
+          setCredPrompt(undefined);
+          openEnvCredentials(target);
         }}
-      >
-        <DialogContent
-          aria-label={modalAriaLabel}
-          aria-describedby={undefined}
-          className={
-            modal === "detail"
-              ? "max-h-[90dvh] w-[min(96vw,1120px)] max-w-none gap-0 overflow-y-auto p-0 sm:max-w-[1120px]"
-              : modal === "settings"
-                ? "max-h-[90dvh] w-[min(94vw,660px)] max-w-none gap-0 overflow-y-auto p-0 sm:max-w-[660px]"
-                : "max-h-[90dvh] w-[min(94vw,500px)] max-w-none gap-0 overflow-y-auto p-0 sm:max-w-[500px]"
-          }
-        >
-          <DialogHeader className="sticky top-0 z-10 border-b border-border bg-card px-5 py-4">
-            <DialogTitle>{modalTitle}</DialogTitle>
-          </DialogHeader>
-          {modal && !editing && modal !== "envs" && modalBody}
-        </DialogContent>
-      </Dialog>
+        onDeleteProject={deleteProject}
+        onStopJob={(jobId) =>
+          task(async () => {
+            await request({ action: "stop", id: jobId });
+            await refresh();
+          })
+        }
+        onEdit={edit}
+        onRun={run}
+        onPreview={setMediaPreview}
+      />
       {fileEdit && p && (
         <FileDialog
           p={p}
