@@ -448,7 +448,7 @@ export default function Page() {
               {!data.loaded ? (
                 <p>Cargando datos…</p>
               ) : !project ? (
-                <section className="grid max-w-xl gap-4 rounded-xl border border-border bg-card p-6 text-card-foreground">
+                <section className="grid max-w-xl gap-4 rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-card">
                   <h2 className="text-base font-semibold">
                     Configura tu primer proyecto
                   </h2>

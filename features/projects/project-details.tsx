@@ -148,7 +148,7 @@ export function ProjectDetails({
                     </Badge>
                   )}
                 </div>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="truncate font-mono text-xs text-muted-foreground">
                   {row.url}
                 </p>
                 <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
