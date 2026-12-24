@@ -11,7 +11,7 @@ export const envSchema = z.object({
   email: z.string().max(320).optional(),
 });
 
-export const envInputSchema = envSchema.extend({
+const envInputSchema = envSchema.extend({
   password: z.string().max(1024).optional(),
   removePassword: z.boolean().optional(),
 });

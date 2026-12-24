@@ -96,4 +96,4 @@ Antes de reorganizar carpetas, dividir módulos o crear nuevos endpoints, consul
 - TypeScript estricto (incluye código sin usar): `npx tsc --noEmit --incremental false --noUnusedLocals --noUnusedParameters`
 - Compilación de producción: `npm run build`
 - Pruebas E2E (con Testora activo en el puerto `3000`): `npm test`
-- Si se modifica [worker.cjs](worker.cjs) o algún módulo `lib/*.cjs` usado por el worker, reiniciar `npm run dev` para que cargue el nuevo código.
+- Si se modifica [worker.cjs](worker.cjs) o algún módulo `server/engine/*.cjs` / `shared/value-sources.cjs` usado por el worker, reiniciar `npm run dev` para que cargue el nuevo código.
