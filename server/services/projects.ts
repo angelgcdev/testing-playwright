@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { capacity } from "@/server/engine/concurrency.cjs";
 import { protectPassword, readPassword } from "@/server/engine/credentials.cjs";
+import { getSavedSessionsMap } from "@/server/engine/session-cache.cjs";
 import { db } from "@/server/db";
 import { AppError } from "@/server/http";
 import { assets } from "@/server/services/files";
@@ -96,21 +97,29 @@ export async function getDashboardData(
   }
 
   return {
-    projects: projects.map((project) => {
-      const config = projectConfigSchema.parse(project.data);
-      return {
-        ...project,
-        data: {
-          ...config,
-          files: assets(project.data),
-          envs: config.envs.map((env) => ({
-            ...env,
-            hasPassword: !!storedPassword(project.data, env),
-          })),
-        },
-        recommended: capacity(config.settings),
-      };
-    }),
+    projects: await Promise.all(
+      projects.map(async (project) => {
+        const config = projectConfigSchema.parse(project.data);
+        const savedSessions = await getSavedSessionsMap({
+          projectId: project.id,
+          envs: config.envs,
+          flows: config.flows,
+        });
+        return {
+          ...project,
+          data: {
+            ...config,
+            files: assets(project.data),
+            envs: config.envs.map((env) => ({
+              ...env,
+              hasPassword: !!storedPassword(project.data, env),
+            })),
+          },
+          recommended: capacity(config.settings),
+          savedSessions,
+        };
+      }),
+    ),
     jobs,
     draft,
   };

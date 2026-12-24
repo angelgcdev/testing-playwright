@@ -1,4 +1,5 @@
 import { capacity } from "@/server/engine/concurrency.cjs";
+import { clearAllSessions } from "@/server/engine/session-cache.cjs";
 import {
   handleApiError,
   isLocalRequest,
@@ -106,6 +107,8 @@ export async function POST(request: Request) {
         return Response.json(await stopJob(stopJobSchema.parse(body).id));
       case "run":
         return Response.json(await runJob(runJobSchema.parse(body)));
+      case "clearSessions":
+        return Response.json(await clearAllSessions());
       default:
         return jsonError("Acción inválida");
     }

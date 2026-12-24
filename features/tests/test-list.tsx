@@ -16,6 +16,8 @@ import {
   RotateCcw,
   FlaskConical,
   Workflow,
+  Info,
+  Eraser,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -99,7 +101,8 @@ export function TestList({
   toolbar,
   expanded,
   history,
-
+  savedFlowIds,
+  onClearSessions,
   open,
 }: {
   rows: Row[];
@@ -116,7 +119,8 @@ export function TestList({
   stop: (ids: number[]) => void;
   expanded: boolean;
   history: (x: Row) => void;
-
+  savedFlowIds?: string[];
+  onClearSessions?: () => void;
   open: (j: Row) => void;
 }) {
   const selecting = kind === "cases";
@@ -158,6 +162,30 @@ export function TestList({
   return (
     <>
       {toolbar(selected.length)}
+      {kind === "flows" && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3 text-xs text-muted-foreground shadow-[0_2px_12px_rgba(13,27,42,0.06)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.35)]">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <Info className="size-4 shrink-0 text-primary" />
+            <span>
+              Al ejecutar un flujo correctamente se guarda su sesión (cookies y
+              datos del navegador) por 30 min para que las pruebas que lo usen
+              no repitan el inicio de sesión.
+            </span>
+          </div>
+          {onClearSessions && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={onClearSessions}
+            >
+              <Eraser />
+              Limpiar sesiones
+            </Button>
+          )}
+        </div>
+      )}
       {expanded && (
         <div className="mb-3.5 flex flex-wrap items-center gap-2">
           <label className="relative flex min-w-[160px] flex-1 items-center">
@@ -358,14 +386,21 @@ export function TestList({
                   />
                 </Button>
                 <div className="min-w-0 flex-1 break-words">
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="h-auto p-0 text-left text-[15px] font-semibold text-foreground hover:text-primary"
-                    onClick={() => edit(kind, x)}
-                  >
-                    {x.name}
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="h-auto p-0 text-left text-[15px] font-semibold text-foreground hover:text-primary"
+                      onClick={() => edit(kind, x)}
+                    >
+                      {x.name}
+                    </Button>
+                    {kind === "flows" && savedFlowIds?.includes(x.id) && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-medium text-success">
+                        Sesión guardada
+                      </span>
+                    )}
+                  </div>
                   {inProgress && job.status === "En curso" ? (
                     <StepProgress job={job} />
                   ) : (

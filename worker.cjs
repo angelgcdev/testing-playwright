@@ -11,6 +11,12 @@ const { resolveLocator, trackReadiness } = require("./server/engine/step-locator
 const { executeStep } = require("./server/engine/step-runner.cjs");
 const { expireEvidence } = require("./server/engine/retention.cjs");
 const {
+  getSessionKey,
+  loadSession,
+  saveSession,
+  clearSession,
+} = require("./server/engine/session-cache.cjs");
+const {
   arrangeRecordingWindows,
   restoreHostWindows,
 } = require("./server/engine/window-manager.cjs");
@@ -126,6 +132,27 @@ async function execute(job, store = db, batch) {
   async function run(item, attempt, placement) {
     if (shared) browser = await shared();
     if (stopped) return false;
+    const leadingFlowStep = item.steps.find((x) => x.enabled !== false);
+    const leadingFlow =
+      leadingFlowStep?.action === "Flujo"
+        ? d.flows.find((x) => x.id === leadingFlowStep.target)
+        : undefined;
+    const leadingFlowKey = leadingFlow
+      ? getSessionKey({
+          projectId: job.projectId,
+          envId: d.env.id,
+          envOrigin: base.origin,
+          flow: leadingFlow,
+        })
+      : null;
+    let cachedSession = null;
+    if (leadingFlowKey) {
+      if (attempt === 1) {
+        cachedSession = await loadSession(leadingFlowKey, base.origin);
+      } else {
+        await clearSession(leadingFlowKey);
+      }
+    }
     const ctx = await browser.newContext({
       viewport: recording
         ? null
@@ -134,6 +161,7 @@ async function execute(job, store = db, batch) {
             height: bound(s.height, 400, 1600),
           },
       serviceWorkers: "block",
+      storageState: cachedSession?.storageState,
       recordVideo: s.video ? { dir: "storage" } : undefined,
     });
     let page,
@@ -259,9 +287,36 @@ async function execute(job, store = db, batch) {
           if (a === "Flujo") {
             const f = d.flows.find((x) => x.id === step.target);
             if (!f) throw Error("Flujo inexistente");
+            const isLeadingFlow = depth === 0 && step === leadingFlowStep;
+            if (isLeadingFlow && cachedSession) {
+              await page.goto(cachedSession.finalUrl, {
+                waitUntil: "domcontentloaded",
+                timeout: navigationTimeout,
+              });
+              const landed = new URL(page.url());
+              const expected = new URL(cachedSession.finalUrl);
+              if (
+                landed.origin === expected.origin &&
+                landed.pathname === expected.pathname
+              ) {
+                row.target = f.name + " (sesión reutilizada)";
+                row.status = "Incluido";
+                row.ms = Date.now() - t;
+                continue;
+              }
+              await clearSession(leadingFlowKey);
+              cachedSession = null;
+            }
             row.target = f.name;
             row.status = "Incluido";
             await steps(f.steps, depth + 1);
+            if (
+              isLeadingFlow &&
+              leadingFlowKey &&
+              new URL(page.url()).origin === base.origin
+            ) {
+              await saveSession(leadingFlowKey, ctx, page.url());
+            }
             continue;
           }
           await executeStep({
@@ -287,6 +342,19 @@ async function execute(job, store = db, batch) {
         }
       }
       await steps(item.steps);
+      if (
+        kind === "flows" &&
+        item.id &&
+        new URL(page.url()).origin === base.origin
+      ) {
+        const selfFlowKey = getSessionKey({
+          projectId: job.projectId,
+          envId: d.env.id,
+          envOrigin: base.origin,
+          flow: item,
+        });
+        await saveSession(selfFlowKey, ctx, page.url());
+      }
       if (recording) {
         result.captured = structuredClone(item.steps);
         result.ready = true;

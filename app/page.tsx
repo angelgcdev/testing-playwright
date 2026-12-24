@@ -528,6 +528,30 @@ export default function Page() {
                         go("jobs");
                         setScope({ ...item, kind: tab });
                       }}
+                      savedFlowIds={project.savedSessions?.[env.id]}
+                      onClearSessions={async () => {
+                        const confirmed = await confirm({
+                          title: "¿Limpiar las sesiones guardadas?",
+                          description:
+                            "Se borrarán las cookies y datos de sesión guardados por los flujos. La próxima prueba que use un flujo volverá a ejecutar todos sus pasos.",
+                          confirmLabel: "Limpiar sesiones",
+                          variant: "destructive",
+                        });
+                        if (!confirmed) return;
+                        task(async () => {
+                          const { cleared } = await request({
+                            action: "clearSessions",
+                          });
+                          await refresh();
+                          toast[cleared ? "success" : "info"](
+                            cleared
+                              ? cleared === 1
+                                ? "1 sesión eliminada"
+                                : `${cleared} sesiones eliminadas`
+                              : "No había sesiones guardadas",
+                          );
+                        });
+                      }}
                     />
                   )}
                   {projectDetail && (
