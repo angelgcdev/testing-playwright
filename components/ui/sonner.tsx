@@ -19,14 +19,14 @@ function Toaster({ ...props }: ToasterProps) {
         warning: <TriangleAlertIcon className="size-4 text-amber-500" />,
         error: <OctagonXIcon className="size-4 text-[var(--red)]" />,
         loading: (
-          <Loader2Icon className="size-4 animate-spin text-[var(--muted)]" />
+          <Loader2Icon className="size-4 animate-spin text-[var(--legacy-muted)]" />
         ),
       }}
       toastOptions={{
         classNames: {
           toast:
             "font-sans text-[13px] rounded-xl border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] shadow-lg",
-          description: "text-[var(--muted)]",
+          description: "text-[var(--legacy-muted)]",
           actionButton: "bg-[var(--purple)] text-white",
           cancelButton: "bg-[var(--track)] text-[var(--ink)]",
         },

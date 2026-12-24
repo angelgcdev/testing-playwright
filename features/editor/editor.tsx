@@ -142,7 +142,7 @@ export function Fields({
                     Guardado
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/15 px-2 py-1 text-xs font-medium leading-none text-[var(--muted)]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/15 px-2 py-1 text-xs font-medium leading-none text-[var(--legacy-muted)]">
                     Sin guardar
                   </span>
                 )}
@@ -189,7 +189,7 @@ export function Fields({
                     Guardada
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/15 px-2 py-1 text-xs font-medium leading-none text-[var(--muted)]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/15 px-2 py-1 text-xs font-medium leading-none text-[var(--legacy-muted)]">
                     Sin guardar
                   </span>
                 )}
@@ -241,7 +241,7 @@ export function Fields({
                     showPassword ? "Ocultar contraseña" : "Ver contraseña"
                   }
                   aria-pressed={showPassword}
-                  className="absolute right-2 grid size-8 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--track)] hover:text-[var(--ink)] disabled:opacity-50"
+                  className="absolute right-2 grid size-8 place-items-center rounded-md text-[var(--legacy-muted)] hover:bg-[var(--track)] hover:text-[var(--ink)] disabled:opacity-50"
                   onClick={async () => {
                     if (showPassword) {
                       setShowPassword(false);

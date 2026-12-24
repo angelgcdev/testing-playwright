@@ -27,13 +27,10 @@ import {
   Search,
   RefreshCw,
   LoaderCircle,
-  Pencil,
   ArrowRight,
   Trash2,
-  KeyRound,
   HelpCircle,
 } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { hasSeenTour, startCasesTour, startTour } from "@/lib/tour";
@@ -44,13 +41,23 @@ import { TestList } from "@/features/tests/test-list";
 import {
   ProjectDetails,
   ProjectTitle,
-  RowMenu,
 } from "@/features/projects/project-details";
+import { ProjectList } from "@/features/projects/project-list";
+import {
+  CredentialsPromptDialog,
+  DeleteProjectDialog,
+  type CredentialsPromptState,
+} from "@/features/projects/project-dialogs";
+import {
+  EMPTY_PROJECT_DATA,
+  useProjectData,
+} from "@/features/projects/use-project-data";
 import { Recorder } from "@/features/recorder/recorder";
 import { Fields } from "@/features/editor/editor";
 import { applyAutomaticRandom } from "@/features/editor/step-value";
 import { History as Runs } from "@/features/dashboard/dashboard";
 import { JobDetail } from "@/features/dashboard/job-detail";
+import { apiRequest as request } from "@/shared/api";
 import { active } from "@/shared/jobs";
 import type { Row } from "@/shared/types/domain";
 
@@ -90,63 +97,12 @@ const nav: Record<string, [string, typeof Sun, string?, string?]> = {
   settings: ["Configuración", Settings2],
 };
 const id = () => crypto.randomUUID();
-const empty = {
-  envs: [],
-  cases: [],
-  flows: [],
-  settings: {
-    browser: "chromium",
-    slow: 0,
-    timeout: 5000,
-    navigationTimeout: 30000,
-    captureTimeout: 10000,
-    retries: 0,
-    retention: 0,
-    parallel: 1,
-    width: 1280,
-    height: 800,
-    windowLayout: "tile",
-    shot: true,
-  },
-};
-
-async function request(body?: Row, pid = 0, runs: string[] = []) {
-  const res = await fetch(
-    "/api?project=" +
-      pid +
-      runs
-        .filter((key) => key.includes("-"))
-        .map((key) => "&batch=" + encodeURIComponent(key))
-        .join(""),
-    body
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      : { cache: "no-store" },
-  );
-  if (!res.ok) {
-    const { error, code } = await res.json();
-    throw Object.assign(Error(error), { code });
-  }
-  return res.json();
-}
 export default function Page() {
-  const batches = useRef<string[]>([]);
-  const sequence = useRef(0);
   const [fileEdit, setFileEdit] = useState<FileEdit>();
   const [mediaPreview, setMediaPreview] = useState<MediaPreviewItem>();
   const [focusCred, setFocusCred] = useState<"email" | "password">();
-  const [credPrompt, setCredPrompt] = useState<{
-    target: Row;
-    missing: string[];
-    proceed: () => void;
-  }>();
+  const [credPrompt, setCredPrompt] = useState<CredentialsPromptState>();
   const [tab, T] = useState("cases"),
-    [data, D] = useState<Row>({ projects: [], jobs: [] }),
-    [pid, P] = useState(0),
-    [eid, E] = useState(""),
     [modal, M] = useState(""),
     [v, V] = useState<Row>({}),
     [error, Err] = useState(""),
@@ -157,6 +113,20 @@ export default function Page() {
     [job, J] = useState(0),
     [busy, B] = useState(false),
     [filter, Filter] = useState("");
+  const {
+    data,
+    projects,
+    jobs,
+    project: p,
+    projectData: d,
+    env,
+    setEnvId: E,
+    draft,
+    recording,
+    refresh,
+    selectProject,
+    trackBatch,
+  } = useProjectData(Err);
   const reviews = useRef(new Map<string, Row>());
   function clearReview(id: number) {
     reviews.current.delete("cases" + id);
@@ -198,14 +168,7 @@ export default function Page() {
   const [expanded, toggle] = useState(false);
   const editing = modal === "cases" || modal === "flows";
   const dialog = useRef<HTMLDialogElement>(null);
-  const current = useRef(0);
-  const projects: Row[] = data.projects,
-    jobs: Row[] = data.jobs,
-    p = projects.find((x) => x.id === pid) || projects[0],
-    d: Row = p?.data || empty,
-    env = d.envs.find((x: Row) => x.id === eid) || d.envs[0];
-  const detail = jobs.find((j) => j.id === job),
-    draft = data.draft;
+  const detail = jobs.find((j) => j.id === job);
   useEffect(() => {
     if (tourChecked.current || !data.loaded || !p || modal || editing) return;
     tourChecked.current = true;
@@ -213,51 +176,21 @@ export default function Page() {
     const timer = setTimeout(() => startTour({ dark }), 600);
     return () => clearTimeout(timer);
   }, [data.loaded, p, modal, editing, dark]);
-  const recording =
-    !!draft &&
-    ["Pendiente", "En curso", "Pausada", "Finalizando"].includes(draft.status);
   const rows: Row[] = tab === "projects" ? projects : d[tab] || [];
   const visible = rows.filter((x) =>
     x.name.toLowerCase().includes(query.toLowerCase()),
   );
-  const [title, Icon, noun, subtitle] = nav[tab];
-  async function refresh(n = current.current) {
-    const token = ++sequence.current;
-    const r = await request(undefined, n, batches.current);
-    if (n !== current.current || token !== sequence.current) return;
-    batches.current = [
-      ...new Set<string>(
-        r.jobs
-          .filter((j: Row) => active(j) && j.result.batchId)
-          .map((j: Row) => j.result.batchId),
-      ),
-    ];
-    D({ ...r, loaded: true });
-  }
+  const [title, , noun, subtitle] = nav[tab];
   useEffect(() => {
     Dark(localStorage.theme === "dark");
     const savedTab = localStorage.tab;
     if (savedTab && savedTab in nav && savedTab !== "settings") {
       T(savedTab);
     }
-    current.current = Number(localStorage.project) || 0;
-    P(current.current);
-    refresh().catch(() =>
-      Err("No se pudo conectar. Comprueba MySQL en Laragon."),
-    );
   }, []);
   useEffect(() => {
-    if (recording || jobs.some(active)) {
-      let polling = false;
-      const t = setInterval(async () => {
-        if (polling) return;
-        polling = true;
-        await refresh().catch(() => {});
-        polling = false;
-      }, 900);
-      return () => clearInterval(t);
-    }
-  }, [jobs, recording]);
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
   useEffect(() => {
     if (editing) {
       dialog.current?.close();
@@ -286,12 +219,7 @@ export default function Page() {
       go("record");
       return;
     }
-    current.current = n;
-    batches.current = [];
-    localStorage.project = n;
-    D((prev: Row) => ({ ...prev, loaded: false, jobs: [], draft: null }));
-    P(n);
-    E("");
+    selectProject(n);
     go(destination);
     refresh(n).catch(() => Err("No se pudo abrir el proyecto"));
   }
@@ -349,7 +277,7 @@ export default function Page() {
           version: v.version,
           name: v.name,
           data: v.data || {
-            ...empty,
+            ...EMPTY_PROJECT_DATA,
             envs: [
               {
                 id: id(),
@@ -417,12 +345,7 @@ export default function Page() {
       });
       if (p.id === v.id) {
         const next = projects.find((project) => project.id !== v.id);
-        current.current = next?.id ?? 0;
-        batches.current = [];
-        P(current.current);
-        E("");
-        if (next) localStorage.project = next.id;
-        else localStorage.removeItem("project");
+        selectProject(next?.id ?? 0);
       }
       go("projects");
       await refresh();
@@ -571,7 +494,7 @@ export default function Page() {
           openEnvCredentials(target);
         throw error;
       });
-      batches.current.push(result.batchId);
+      trackBatch(result.batchId);
       await refresh();
     });
   }
@@ -916,66 +839,17 @@ export default function Page() {
                 />
               )}
               {tab === "projects" && (
-                <section className="card flush projectList">
-                  <div className="sectionline">
-                    {search}
-                    <small>{visible.length} registros</small>
-                  </div>
-                  {!visible.length && (
-                    <p className="empty">Sin coincidencias. </p>
-                  )}
-                  {visible.map((x) => (
-                    <div className="entry" key={x.id}>
-                      <span className="tile">
-                        <Icon />
-                      </span>
-                      <button
-                        className="grow projectName"
-                        disabled={recording}
-                        onClick={() =>
-                          p.id === x.id ? go("envs") : choose(x.id, "envs")
-                        }
-                      >
-                        <b>{x.name}</b>
-                        <p>
-                          {x.data.envs.length}{" "}
-                          {x.data.envs.length === 1 ? "entorno" : "entornos"} ·{" "}
-                          {x.data.envs[0].url}
-                        </p>
-                      </button>
-                      <div className="tools">
-                        <button
-                          disabled={recording}
-                          title="Abrir proyecto"
-                          aria-label={"Abrir " + x.name}
-                          onClick={() =>
-                            p.id === x.id ? go("envs") : choose(x.id, "envs")
-                          }
-                        >
-                          <ArrowRight />
-                        </button>
-                      </div>
-                      <RowMenu name={x.name} disabled={busy || recording}>
-                        <button onClick={() => edit("projects", x)}>
-                          <Pencil />
-                          Renombrar
-                        </button>
-                        <button
-                          onClick={() =>
-                            edit("deleteProject", {
-                              id: x.id,
-                              name: x.name,
-                              version: x.version,
-                            })
-                          }
-                        >
-                          <Trash2 />
-                          Eliminar proyecto
-                        </button>
-                      </RowMenu>
-                    </div>
-                  ))}
-                </section>
+                <ProjectList
+                  projects={visible}
+                  busy={busy}
+                  recording={recording}
+                  search={search}
+                  onOpen={(projectId) =>
+                    p.id === projectId ? go("envs") : choose(projectId, "envs")
+                  }
+                  onRename={(project) => edit("projects", project)}
+                  onDelete={(project) => edit("deleteProject", project)}
+                />
               )}
               {tab === "jobs" && (
                 <section className="card flush">
@@ -1113,68 +987,27 @@ export default function Page() {
         </div>
         {!editing && message}
         {modal === "credentialsPrompt" && credPrompt ? (
-          <div className="form">
-            <Alert>
-              <KeyRound />
-              <AlertTitle>
-                Flujo de autenticación detectado
-              </AlertTitle>
-              <AlertDescription>
-                <p>
-                  El entorno <strong>{credPrompt.target.name}</strong> no tiene
-                  configurado:{" "}
-                  <strong>{credPrompt.missing.join(" ni ")}</strong>. Puedes
-                  añadir tus credenciales ahora o ejecutar la prueba tal como
-                  está.
-                </p>
-              </AlertDescription>
-            </Alert>
-            <div className="actions end">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  const next = credPrompt.proceed;
-                  setCredPrompt(undefined);
-                  M("");
-                  next();
-                }}
-              >
-                Ejecutar de todos modos
-              </Button>
-              <Button
-                onClick={() => {
-                  const target = credPrompt.target;
-                  setCredPrompt(undefined);
-                  openEnvCredentials(target);
-                }}
-              >
-                <KeyRound />
-                Añadir credenciales
-              </Button>
-            </div>
-          </div>
+          <CredentialsPromptDialog
+            prompt={credPrompt}
+            onRunAnyway={() => {
+              const next = credPrompt.proceed;
+              setCredPrompt(undefined);
+              M("");
+              next();
+            }}
+            onAddCredentials={() => {
+              const target = credPrompt.target;
+              setCredPrompt(undefined);
+              openEnvCredentials(target);
+            }}
+          />
         ) : modal === "deleteProject" ? (
-          <div className="form">
-            <p>
-              Se eliminarán <strong className="projectName">{v.name}</strong> y
-              todos sus entornos, credenciales, pruebas, flujos, archivos e
-              historial de ejecuciones.
-            </p>
-            <strong>Esta acción no se puede deshacer.</strong>
-            <div className="actions end">
-              <Button variant="outline" disabled={busy} onClick={dismiss}>
-                Cancelar
-              </Button>
-              <Button
-                variant="destructive"
-                disabled={busy}
-                onClick={deleteProject}
-              >
-                <Trash2 />
-                {busy ? "Eliminando…" : "Eliminar proyecto"}
-              </Button>
-            </div>
-          </div>
+          <DeleteProjectDialog
+            name={v.name}
+            busy={busy}
+            onCancel={dismiss}
+            onConfirm={deleteProject}
+          />
         ) : modal === "detail" && detail ? (
           <JobDetail
             detail={detail}

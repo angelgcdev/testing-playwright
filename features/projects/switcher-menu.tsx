@@ -65,7 +65,7 @@ function envCredStatus(env: Row) {
   }
   return {
     label: "Sin credenciales",
-    dotClass: "bg-[var(--muted)]/50",
+    dotClass: "bg-[var(--legacy-muted)]/50",
   };
 }
 

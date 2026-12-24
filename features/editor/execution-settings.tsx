@@ -50,12 +50,12 @@ export function ExecutionSettings({ v, set }: Props) {
           }
           className="w-full !pr-11"
         />
-        <span className="pointer-events-none absolute right-3 text-xs font-normal text-[var(--muted)]">
+        <span className="pointer-events-none absolute right-3 text-xs font-normal text-[var(--legacy-muted)]">
           {unit}
         </span>
       </div>
       {hint && (
-        <span className="text-[11px] font-normal text-[var(--muted)]">
+        <span className="text-[11px] font-normal text-[var(--legacy-muted)]">
           {hint}
         </span>
       )}
@@ -91,7 +91,7 @@ export function ExecutionSettings({ v, set }: Props) {
         </summary>
         <div className="mt-4 grid gap-6">
           <section className="grid gap-3">
-            <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+            <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-[var(--legacy-muted)]">
               Tiempos
             </h4>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -118,7 +118,7 @@ export function ExecutionSettings({ v, set }: Props) {
 
           <section className="grid gap-4 border-t border-[var(--line)] pt-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-[var(--legacy-muted)]">
                 Pantalla y ventanas
               </h4>
               <div className="flex flex-wrap gap-2">
@@ -139,7 +139,7 @@ export function ExecutionSettings({ v, set }: Props) {
                       className={`rounded-md border px-3 py-1 text-[11px] font-medium transition-colors ${
                         active
                           ? "border-[var(--purple)] bg-[var(--purple)]/10 text-[var(--purple)]"
-                          : "border-[var(--line)] bg-transparent text-[var(--muted)] hover:bg-[var(--track)] hover:text-[var(--ink)]"
+                          : "border-[var(--line)] bg-transparent text-[var(--legacy-muted)] hover:bg-[var(--track)] hover:text-[var(--ink)]"
                       }`}
                     >
                       {preset.label}
@@ -166,7 +166,7 @@ export function ExecutionSettings({ v, set }: Props) {
           </section>
 
           <section className="grid gap-3 border-t border-[var(--line)] pt-6">
-            <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+            <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-[var(--legacy-muted)]">
               Estabilidad y limpieza
             </h4>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -182,7 +182,7 @@ export function ExecutionSettings({ v, set }: Props) {
               size="sm"
               disabled={isDefault}
               onClick={() => set({ ...v, ...DEFAULT_EXECUTION_OPTIONS })}
-              className="text-xs text-[var(--muted)] hover:text-[var(--ink)]"
+              className="text-xs text-[var(--legacy-muted)] hover:text-[var(--ink)]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Restablecer valores por defecto

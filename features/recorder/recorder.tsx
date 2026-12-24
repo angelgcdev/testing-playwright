@@ -142,7 +142,7 @@ export function Recorder({
               <label htmlFor="start-url" className="m-0">
                 URL de inicio
               </label>
-              <span className="text-xs text-[var(--muted)]">
+              <span className="text-xs text-[var(--legacy-muted)]">
                 Entorno: <strong className="text-[var(--ink)]">{env.name}</strong>
               </span>
             </div>
