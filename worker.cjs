@@ -13,10 +13,13 @@ const { openLiveView, moveLiveCursor } = require("./server/engine/live-view.cjs"
 const db = new PrismaClient();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const bound = (v, min, max) => Math.max(min, Math.min(max, Number(v) || 0));
-async function arrangeRecordingWindows(page) {
-  if (process.platform !== "win32") return;
+async function arrangeRecordingWindows(page, { index = 0, count = 1, dockHost = true } = {}) {
+  if (process.platform !== "win32") return [];
   const marker = randomUUID();
   const originalTitle = await page.title().catch(() => "");
+  const safeIndex = Math.max(0, Number(index) || 0);
+  const safeCount = Math.max(1, Number(count) || 1);
+  const dockFlag = dockHost ? "$true" : "$false";
   await page.evaluate((title) => (document.title = title), marker).catch(() => {});
   const script = `
 Add-Type -AssemblyName System.Windows.Forms
@@ -32,7 +35,6 @@ public class TestoraWin {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int size);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
   [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hWnd);
-  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
@@ -61,31 +63,45 @@ public class TestoraWin {
 }
 "@
 $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-$leftW = [int][Math]::Floor($area.Width * 0.70)
-$rightX = $area.X + $leftW
-$rightW = $area.Width - $leftW
+$leftAreaW = [int][Math]::Floor($area.Width * 0.70)
+$rightX = $area.X + $leftAreaW
+$rightW = $area.Width - $leftAreaW
+$count = ${safeCount}
+$index = ${safeIndex}
+$cols = [int][Math]::Ceiling([Math]::Sqrt($count))
+$rows = [int][Math]::Ceiling($count / $cols)
+$col = $index % $cols
+$row = [int][Math]::Floor($index / $cols)
+$cellW = [int][Math]::Floor($leftAreaW / $cols)
+$cellH = [int][Math]::Floor($area.Height / $rows)
+$winX = $area.X + $col * $cellW
+$winY = $area.Y + $row * $cellH
+$winW = if ($col -eq ($cols - 1)) { $leftAreaW - ($cols - 1) * $cellW } else { $cellW }
+$winH = if ($row -eq ($rows - 1)) { $area.Height - ($rows - 1) * $cellH } else { $cellH }
 $saved = @()
 for ($i = 0; $i -lt 10; $i++) {
   $h = [TestoraWin]::Find('${marker}')
   if ($h -ne [IntPtr]::Zero) {
-    $hostWins = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -notlike '*ms-playwright*' -and ($_.MainWindowTitle -like '*Testing Playwright*' -or $_.MainWindowTitle -like '*Testora*') }
-    foreach ($hw in $hostWins) {
-      $hh = $hw.MainWindowHandle
-      $rect = New-Object TestoraWin+RECT
-      $zoomed = [TestoraWin]::IsZoomed($hh)
-      if ([TestoraWin]::GetWindowRect($hh, [ref]$rect)) {
-        $saved += [pscustomobject]@{
-          hwnd = $hh.ToInt64()
-          maximized = [bool]$zoomed
-          left = $rect.Left
-          top = $rect.Top
-          width = $rect.Right - $rect.Left
-          height = $rect.Bottom - $rect.Top
+    if (${dockFlag}) {
+      $hostWins = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -notlike '*ms-playwright*' -and $_.MainWindowTitle -like '*Testing Playwright*' }
+      foreach ($hw in $hostWins) {
+        $hh = $hw.MainWindowHandle
+        $rect = New-Object TestoraWin+RECT
+        $zoomed = [TestoraWin]::IsZoomed($hh)
+        if ([TestoraWin]::GetWindowRect($hh, [ref]$rect)) {
+          $saved += [pscustomobject]@{
+            hwnd = $hh.ToInt64()
+            maximized = [bool]$zoomed
+            left = $rect.Left
+            top = $rect.Top
+            width = $rect.Right - $rect.Left
+            height = $rect.Bottom - $rect.Top
+          }
         }
+        [TestoraWin]::PlaceExact($hh, [IntPtr]::Zero, $rightX, $area.Y, $rightW, $area.Height)
       }
-      [TestoraWin]::PlaceExact($hh, [IntPtr]::Zero, $rightX, $area.Y, $rightW, $area.Height)
     }
-    [TestoraWin]::PlaceExact($h, [IntPtr](-1), $area.X, $area.Y, $leftW, $area.Height)
+    [TestoraWin]::PlaceExact($h, [IntPtr](-1), $winX, $winY, $winW, $winH)
     [TestoraWin]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x0003) | Out-Null
     [TestoraWin]::SetForegroundWindow($h) | Out-Null
     break
@@ -334,8 +350,17 @@ async function execute(job, store = db, batch) {
             return undefined;
           },
         );
-        if (liveView && (!placement?.count || placement.count === 1)) {
-          savedHostWindows = await arrangeRecordingWindows(liveView);
+        if (liveView) {
+          const shouldDockHost = batch ? batch.claimHostDock() : true;
+          const saved = await arrangeRecordingWindows(liveView, {
+            index: placement?.index ?? 0,
+            count: placement?.count ?? 1,
+            dockHost: shouldDockHost,
+          });
+          if (saved.length) {
+            if (batch) batch.saveHost(saved);
+            else savedHostWindows = saved;
+          }
         }
       }
       page.setDefaultTimeout(timeout);
@@ -746,6 +771,15 @@ async function runSelection(first, store = db) {
   );
   let sharedViewer;
   const viewer = () => (sharedViewer ??= chromium.launch({ headless: false }));
+  const hostState = { docked: false, saved: [] };
+  const claimHostDock = () => {
+    if (hostState.docked) return false;
+    hostState.docked = true;
+    return true;
+  };
+  const saveHost = (saved) => {
+    if (!hostState.saved.length) hostState.saved = saved;
+  };
   // A selection has one browser configuration. Share the launch promise,
   // but always create a fresh context for each case and retry.
   let sharedBrowser;
@@ -783,7 +817,7 @@ async function runSelection(first, store = db) {
               job.result.parallel = limit;
               await runPending(
                 job,
-                { index, count: limit, viewer, headless },
+                { index, count: limit, viewer, headless, claimHostDock, saveHost },
                 store,
               );
             }
@@ -802,6 +836,7 @@ async function runSelection(first, store = db) {
   } finally {
     await sharedBrowser?.then((browser) => browser.close()).catch(() => {});
     await sharedViewer?.then((browser) => browser.close()).catch(() => {});
+    if (hostState.saved.length) await restoreHostWindows(hostState.saved);
   }
 }
 
