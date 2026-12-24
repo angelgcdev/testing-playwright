@@ -19,6 +19,7 @@ import {
   Info,
   Eraser,
   GitBranch,
+  Puzzle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -38,6 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isFlowSequence } from "@/features/flows/flow-builder";
 import { active, duration } from "@/shared/jobs";
 import type { Row } from "@/shared/types/domain";
 
@@ -105,6 +107,7 @@ export function TestList({
   savedFlowIds,
   onClearSessions,
   onOpenBuilder,
+  onEditSequence,
   open,
 }: {
   rows: Row[];
@@ -124,6 +127,7 @@ export function TestList({
   savedFlowIds?: string[];
   onClearSessions?: () => void;
   onOpenBuilder?: () => void;
+  onEditSequence?: (flow: Row) => void;
   open: (j: Row) => void;
 }) {
   const selecting = kind === "cases";
@@ -333,30 +337,181 @@ export function TestList({
               )}
             </div>
           )}
-          {visible.map((x, idx) => {
-            const job = last.get(x.id),
-              n = x.steps.length;
-            const Mark = !job
-              ? CircleDashed
-              : job.status === "Exitosa"
-                ? CircleCheck
-                : job.status === "Fallida"
-                  ? CircleX
-                  : job.status === "En curso"
-                    ? LoaderCircle
-                    : Clock;
-            const inProgress = selecting && job && active(job);
-            const failure =
-              job?.status === "Fallida" &&
-              job.result.steps.findLast((s: Row) => s.status === "Fallida");
-            return (
-              <Card
-                className={`flex-row items-center gap-4 px-5 py-4 shadow-[0_2px_12px_rgba(13,27,42,0.06)] transition-[background-color,box-shadow] hover:shadow-[0_6px_20px_rgba(13,27,42,0.09)] md:gap-4 md:py-5 dark:shadow-[0_2px_12px_rgba(0,0,0,0.35)] dark:hover:shadow-[0_6px_20px_rgba(0,0,0,0.45)] ${
-                  checked.includes(x.id) ? "bg-accent" : "hover:bg-muted/30"
-                }`}
-                key={x.id}
-                data-selected={checked.includes(x.id)}
-              >
+          {(() => {
+            const renderCard = (x: Row, idx: number) => {
+              const job = last.get(x.id),
+                n = x.steps.length;
+              const sequence = kind === "flows" && isFlowSequence(x);
+              const handleEdit = () =>
+                sequence && onEditSequence ? onEditSequence(x) : edit(kind, x);
+              const Mark = !job
+                ? CircleDashed
+                : job.status === "Exitosa"
+                  ? CircleCheck
+                  : job.status === "Fallida"
+                    ? CircleX
+                    : job.status === "En curso"
+                      ? LoaderCircle
+                      : Clock;
+              const inProgress = selecting && job && active(job);
+              const failure =
+                job?.status === "Fallida" &&
+                job.result.steps.findLast((s: Row) => s.status === "Fallida");
+
+              if (kind === "flows" && !sequence) {
+                const hasSession = Boolean(savedFlowIds?.includes(x.id));
+                return (
+                  <div
+                    key={x.id}
+                    className="group relative flex size-36 flex-col items-center justify-between rounded-2xl bg-card p-3 text-center text-card-foreground shadow-[0_2px_14px_rgba(13,27,42,0.08)] transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(13,27,42,0.12)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.4)] dark:hover:shadow-[0_8px_24px_rgba(0,0,0,0.55)]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -left-2 top-1/2 size-4 -translate-y-1/2 rounded-full bg-card"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -right-2 top-1/2 size-4 -translate-y-1/2 rounded-full bg-card"
+                    />
+                    {hasSession && (
+                      <span
+                        className="absolute left-3 top-3 size-2 rounded-full bg-success"
+                        title="Sesión guardada"
+                        aria-label="Sesión guardada"
+                      />
+                    )}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-2 top-2 size-6 rounded-full text-muted-foreground opacity-80 hover:opacity-100"
+                          aria-label={"Opciones de " + x.name}
+                        >
+                          <Ellipsis className="size-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-44">
+                        <DropdownMenuItem onSelect={handleEdit}>
+                          <Pencil />
+                          Editar
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => duplicate(kind, x)}>
+                          <Copy />
+                          Duplicar
+                        </DropdownMenuItem>
+                        {job && (
+                          <DropdownMenuItem onSelect={() => open(job)}>
+                            <Clock />
+                            Ver resultado
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem onSelect={() => history(x)}>
+                          <History />
+                          Ver historial
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onSelect={() => remove([x])}
+                        >
+                          <Trash2 />
+                          Eliminar
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+
+                    <div className="flex flex-1 flex-col items-center justify-center gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={handleEdit}
+                        className="grid size-11 place-items-center rounded-xl bg-muted text-foreground transition-colors hover:bg-primary/15 hover:text-primary"
+                        title={"Editar " + x.name}
+                        aria-label={"Editar " + x.name}
+                      >
+                        <Puzzle className="size-5" />
+                      </button>
+                      <div className="w-full px-1">
+                        <Button
+                          type="button"
+                          variant="link"
+                          className="h-auto max-w-full p-0 text-xs font-semibold leading-tight text-foreground hover:text-primary"
+                          onClick={handleEdit}
+                        >
+                          <span className="line-clamp-2 break-words">
+                            {x.name}
+                          </span>
+                        </Button>
+                        <div className="mt-0.5 text-[11px] text-muted-foreground">
+                          {`${n} ${n === 1 ? "paso" : "pasos"}`}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex w-full items-center justify-between">
+                      {job ? (
+                        <button
+                          type="button"
+                          onClick={() => open(job)}
+                          className={
+                            "rounded-full p-0.5 " +
+                            (job.status === "Exitosa"
+                              ? "text-success"
+                              : job.status === "Fallida"
+                                ? "text-error"
+                                : "text-primary")
+                          }
+                          title={`Ver resultado (${job.status})`}
+                        >
+                          <Mark
+                            className={
+                              job.status === "En curso"
+                                ? "size-3.5 motion-safe:animate-spin"
+                                : "size-3.5"
+                            }
+                          />
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-6 rounded-full text-muted-foreground opacity-80 hover:text-primary hover:opacity-100"
+                        title={
+                          job && active(job) ? "Ver ejecución" : "Ejecutar"
+                        }
+                        aria-label={
+                          (job && active(job)
+                            ? "Ver ejecución de "
+                            : "Ejecutar ") + x.name
+                        }
+                        disabled={busy}
+                        onClick={() =>
+                          job && active(job) ? open(job) : run(kind, x)
+                        }
+                      >
+                        <Play className="size-3 fill-current" />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <Card
+                  className={`relative flex-row items-center gap-4 px-5 py-4 transition-[background-color,box-shadow] md:gap-4 md:py-5 ${
+                    checked.includes(x.id)
+                      ? "bg-accent shadow-[0_2px_12px_rgba(13,27,42,0.06)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.35)]"
+                      : sequence
+                        ? "bg-card shadow-[0_6px_24px_rgba(13,27,42,0.10)] hover:shadow-[0_10px_30px_rgba(13,27,42,0.14)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.45)] dark:hover:shadow-[0_10px_30px_rgba(0,0,0,0.55)]"
+                        : "shadow-[0_2px_12px_rgba(13,27,42,0.06)] hover:bg-muted/30 hover:shadow-[0_6px_20px_rgba(13,27,42,0.09)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.35)] dark:hover:shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
+                  }`}
+                  key={x.id}
+                  data-selected={checked.includes(x.id)}
+                >
                 {selecting && (
                   <Checkbox
                     aria-label={"Seleccionar " + x.name}
@@ -403,15 +558,41 @@ export function TestList({
                 </Button>
                 <div className="min-w-0 flex-1 break-words">
                   <div className="flex flex-wrap items-center gap-2">
+                    {kind === "flows" && (
+                      <span
+                        className={`grid size-7 shrink-0 place-items-center rounded-lg ${
+                          sequence
+                            ? "bg-primary/15 text-primary"
+                            : "bg-warning/15 text-warning"
+                        }`}
+                        title={sequence ? "Secuencia visual" : "Bloque grabable"}
+                      >
+                        {sequence ? (
+                          <GitBranch className="size-4" />
+                        ) : (
+                          <Puzzle className="size-4" />
+                        )}
+                      </span>
+                    )}
                     <Button
                       type="button"
                       variant="link"
                       className="h-auto p-0 text-left text-[15px] font-semibold text-foreground hover:text-primary"
-                      onClick={() => edit(kind, x)}
+                      onClick={handleEdit}
                     >
                       {x.name}
                     </Button>
-                    {kind === "flows" && savedFlowIds?.includes(x.id) && (
+                    {sequence && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary">
+                        Secuencia
+                      </span>
+                    )}
+                    {kind === "flows" && !sequence && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning">
+                        Bloque
+                      </span>
+                    )}
+                    {kind === "flows" && !sequence && savedFlowIds?.includes(x.id) && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-medium text-success">
                         Sesión guardada
                       </span>
@@ -419,9 +600,42 @@ export function TestList({
                   </div>
                   {inProgress && job.status === "En curso" ? (
                     <StepProgress job={job} />
+                  ) : sequence ? (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      {x.steps.map((s: Row, sIdx: number) => {
+                        const targetName =
+                          rows.find((f) => f.id === s.target)?.name || "Flujo";
+                        return (
+                          <span
+                            key={`${x.id}-${sIdx}`}
+                            className="inline-flex items-center gap-1.5"
+                          >
+                            <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground">
+                              <Puzzle className="size-3 text-warning" />
+                              {targetName}
+                            </span>
+                            {sIdx < x.steps.length - 1 && (
+                              <span aria-hidden="true">→</span>
+                            )}
+                          </span>
+                        );
+                      })}
+                      {job && (
+                        <span>
+                          · {job.status} ·{" "}
+                          {job.elapsed > 0 && duration(job.elapsed) + " · "}
+                          {new Date(job.created).toLocaleString("es", {
+                            day: "numeric",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      )}
+                    </div>
                   ) : (
                     <small className="mt-1 block text-xs text-muted-foreground">
-                      {n} {n === 1 ? "paso" : "pasos"}
+                      {`${n} ${n === 1 ? "paso" : "pasos"}`}
                       {job && active(job) ? (
                         <span className="text-[var(--purple)]">
                           {" "}
@@ -525,7 +739,7 @@ export function TestList({
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-44">
-                      <DropdownMenuItem onSelect={() => edit(kind, x)}>
+                      <DropdownMenuItem onSelect={handleEdit}>
                         <Pencil />
                         Editar
                       </DropdownMenuItem>
@@ -556,7 +770,37 @@ export function TestList({
                 </div>
               </Card>
             );
-          })}
+            };
+
+            if (kind === "flows") {
+              const sequences = visible.filter(isFlowSequence);
+              const blocks = visible.filter((item) => !isFlowSequence(item));
+              return (
+                <>
+                  {blocks.length > 0 && (
+                    <div className="flex flex-col gap-3">
+                      <h3 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Bloques ({blocks.length})
+                      </h3>
+                      <div className="flex flex-wrap gap-6 px-1">
+                        {blocks.map((item, idx) => renderCard(item, idx))}
+                      </div>
+                    </div>
+                  )}
+                  {sequences.length > 0 && (
+                    <div className="flex flex-col gap-3">
+                      <h3 className="px-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Secuencias armadas ({sequences.length})
+                      </h3>
+                      {sequences.map((item, idx) => renderCard(item, idx))}
+                    </div>
+                  )}
+                </>
+              );
+            }
+
+            return visible.map((item, idx) => renderCard(item, idx));
+          })()}
         </section>
       )}
     </>

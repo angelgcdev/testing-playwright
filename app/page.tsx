@@ -109,6 +109,7 @@ export default function Page() {
   const [filter, setFilter] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [flowBuilderOpen, setFlowBuilderOpen] = useState(false);
+  const [editingSequence, setEditingSequence] = useState<Row>();
 
   const {
     data,
@@ -390,22 +391,30 @@ export default function Page() {
       {flowBuilderOpen && project && (
         <FlowBuilder
           flows={projectData.flows}
+          initialFlow={editingSequence}
           savedFlowIds={project.savedSessions?.[env.id]}
           busy={busy}
-          onClose={() => setFlowBuilderOpen(false)}
-          onSave={(name, steps) =>
+          onClose={() => {
+            setFlowBuilderOpen(false);
+            setEditingSequence(undefined);
+          }}
+          onSave={(name, steps, existingId) =>
             task(async () => {
-              await actions.persist({
-                flows: [
-                  ...projectData.flows,
-                  {
-                    id: crypto.randomUUID(),
-                    name,
-                    steps,
-                  },
-                ],
-              });
+              const nextFlows = existingId
+                ? projectData.flows.map((f: Row) =>
+                    f.id === existingId ? { ...f, name, steps } : f,
+                  )
+                : [
+                    ...projectData.flows,
+                    {
+                      id: crypto.randomUUID(),
+                      name,
+                      steps,
+                    },
+                  ];
+              await actions.persist({ flows: nextFlows });
               setFlowBuilderOpen(false);
+              setEditingSequence(undefined);
             })
           }
         />
@@ -554,7 +563,14 @@ export default function Page() {
                         setScope({ ...item, kind: tab });
                       }}
                       savedFlowIds={project.savedSessions?.[env.id]}
-                      onOpenBuilder={() => setFlowBuilderOpen(true)}
+                      onOpenBuilder={() => {
+                        setEditingSequence(undefined);
+                        setFlowBuilderOpen(true);
+                      }}
+                      onEditSequence={(flow) => {
+                        setEditingSequence(flow);
+                        setFlowBuilderOpen(true);
+                      }}
                       onClearSessions={async () => {
                         const confirmed = await confirm({
                           title: "¿Limpiar las sesiones guardadas?",

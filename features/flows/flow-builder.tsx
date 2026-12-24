@@ -22,13 +22,21 @@ import {
   Eraser,
   Play,
   Plus,
+  Puzzle,
   Save,
-  Workflow,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Row } from "@/shared/types/domain";
+
+export function isFlowSequence(item: Row): boolean {
+  return (
+    Array.isArray(item.steps) &&
+    item.steps.length > 0 &&
+    item.steps.every((step: Row) => step.action === "Flujo")
+  );
+}
 
 type StartNodeData = { label: string };
 type FlowNodeData = {
@@ -36,6 +44,7 @@ type FlowNodeData = {
   label: string;
   stepsCount: number;
   hasSession: boolean;
+  connected: boolean;
   onRemove: (id: string) => void;
 };
 
@@ -55,45 +64,49 @@ function StartNode({ data }: NodeProps<Node<StartNodeData>>) {
 
 function FlowStepNode({ id, data }: NodeProps<Node<FlowNodeData>>) {
   return (
-    <div className="min-w-[200px] max-w-[240px] rounded-2xl bg-card px-4 py-3 text-card-foreground shadow-[0_4px_18px_rgba(13,27,42,0.12)] dark:shadow-[0_6px_22px_rgba(0,0,0,0.45)]">
+    <div
+      className={`group relative flex size-36 flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center text-card-foreground shadow-[0_4px_20px_rgba(13,27,42,0.14)] transition-opacity dark:shadow-[0_6px_24px_rgba(0,0,0,0.5)] ${
+        data.connected ? "" : "opacity-55"
+      }`}
+    >
       <Handle
         type="target"
         position={Position.Left}
-        className="!size-3 !border-2 !border-background !bg-primary"
+        className="!-left-2 !size-4 !border-0 !bg-card"
       />
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/15 text-primary">
-            <Workflow className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <div className="truncate text-sm font-semibold">{data.label}</div>
-            <div className="text-[11px] text-muted-foreground">
-              {data.stepsCount} {data.stepsCount === 1 ? "paso" : "pasos"}
-            </div>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => data.onRemove(id)}
-          className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
-          title="Quitar nodo"
-          aria-label={"Quitar " + data.label}
-        >
-          <X className="size-3.5" />
-        </button>
-      </div>
       {data.hasSession && (
-        <div className="mt-2">
-          <span className="inline-flex items-center rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-medium text-success">
-            Sesión guardada
-          </span>
-        </div>
+        <span
+          className="absolute left-3 top-3 size-2 rounded-full bg-success"
+          title="Sesión guardada"
+          aria-label="Sesión guardada"
+        />
       )}
+      <button
+        type="button"
+        onClick={() => data.onRemove(id)}
+        className="absolute right-2 top-2 rounded-full p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-destructive group-hover:opacity-100"
+        title="Quitar nodo"
+        aria-label={"Quitar " + data.label}
+      >
+        <X className="size-3.5" />
+      </button>
+      <span className="grid size-11 place-items-center rounded-xl bg-muted text-foreground">
+        <Puzzle className="size-5" />
+      </span>
+      <div className="w-full px-1">
+        <div className="line-clamp-2 break-words text-xs font-semibold leading-tight text-foreground">
+          {data.label}
+        </div>
+        <div className="mt-0.5 text-[11px] text-muted-foreground">
+          {data.connected
+            ? `${data.stepsCount} ${data.stepsCount === 1 ? "paso" : "pasos"}`
+            : "Sin conectar"}
+        </div>
+      </div>
       <Handle
         type="source"
         position={Position.Right}
-        className="!size-3 !border-2 !border-background !bg-primary"
+        className="!-right-2 !size-4 !border-0 !bg-card"
       />
     </div>
   );
@@ -103,6 +116,27 @@ const nodeTypes = {
   start: StartNode,
   flowStep: FlowStepNode,
 };
+
+function getConnectedNodeIds(edges: Edge[]): Set<string> {
+  const outgoing = new Map<string, string[]>();
+  for (const edge of edges) {
+    const list = outgoing.get(edge.source) || [];
+    list.push(edge.target);
+    outgoing.set(edge.source, list);
+  }
+  const visited = new Set<string>(["start"]);
+  const queue = ["start"];
+  while (queue.length) {
+    const current = queue.shift()!;
+    for (const next of outgoing.get(current) || []) {
+      if (!visited.has(next)) {
+        visited.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return visited;
+}
 
 function compileSequence(nodes: Node[], edges: Edge[]): {
   steps: { action: "Flujo"; target: string }[];
@@ -159,44 +193,89 @@ function compileSequence(nodes: Node[], edges: Edge[]): {
 
 export function FlowBuilder({
   flows,
+  initialFlow,
   savedFlowIds,
   busy,
   onSave,
   onClose,
 }: {
   flows: Row[];
+  initialFlow?: Row;
   savedFlowIds?: string[];
   busy: boolean;
-  onSave: (name: string, steps: { action: "Flujo"; target: string }[]) => void;
+  onSave: (
+    name: string,
+    steps: { action: "Flujo"; target: string }[],
+    existingId?: string,
+  ) => void;
   onClose: () => void;
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialFlow?.name || "");
   const [error, setError] = useState("");
 
-  const initialNodes: Node[] = useMemo(
-    () => [
-      {
-        id: "start",
-        type: "start",
-        position: { x: 40, y: 180 },
-        data: { label: "Inicio" },
-        deletable: false,
-      },
-    ],
-    [],
+  const pieceFlows = useMemo(
+    () => flows.filter((flow) => !isFlowSequence(flow) && flow.id !== initialFlow?.id),
+    [flows, initialFlow?.id],
   );
 
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
-
-  const removeNode = useCallback(
+  const removeNodeRef = useCallback(
     (id: string) => {
       setNodes((nds) => nds.filter((n) => n.id !== id));
       setEdges((eds) => eds.filter((e) => e.source !== id && e.target !== id));
       setError("");
     },
-    [setNodes, setEdges],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
   );
+
+  const { initialNodes, initialEdges } = useMemo(() => {
+    const startNode: Node = {
+      id: "start",
+      type: "start",
+      position: { x: 40, y: 180 },
+      data: { label: "Inicio" },
+      deletable: false,
+    };
+    const builtNodes: Node[] = [startNode];
+    const builtEdges: Edge[] = [];
+    let prevId = "start";
+
+    if (initialFlow && Array.isArray(initialFlow.steps)) {
+      initialFlow.steps.forEach((step: Row, index: number) => {
+        const refFlow = flows.find((f) => f.id === step.target);
+        if (!refFlow) return;
+        const nodeId = `flow-${index}-${refFlow.id.slice(0, 6)}`;
+        builtNodes.push({
+          id: nodeId,
+          type: "flowStep",
+          position: { x: 40 + (index + 1) * 280, y: 165 },
+          data: {
+            flowId: refFlow.id,
+            label: refFlow.name,
+            stepsCount: refFlow.steps.length,
+            hasSession: Boolean(savedFlowIds?.includes(refFlow.id)),
+            connected: true,
+            onRemove: removeNodeRef,
+          },
+        });
+        builtEdges.push({
+          id: `e-${prevId}-${nodeId}`,
+          source: prevId,
+          target: nodeId,
+          animated: true,
+          markerEnd: { type: MarkerType.ArrowClosed },
+          style: { strokeWidth: 2 },
+        });
+        prevId = nodeId;
+      });
+    }
+
+    return { initialNodes: builtNodes, initialEdges: builtEdges };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFlow?.id]);
+
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(initialNodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialEdges);
 
   const onConnect = useCallback(
     (connection: Connection) => {
@@ -232,7 +311,8 @@ export function FlowBuilder({
         label: flow.name,
         stepsCount: flow.steps.length,
         hasSession: Boolean(savedFlowIds?.includes(flow.id)),
-        onRemove: removeNode,
+        connected: true,
+        onRemove: removeNodeRef,
       },
     };
 
@@ -256,7 +336,15 @@ export function FlowBuilder({
 
   const handleClear = () => {
     setError("");
-    setNodes(initialNodes);
+    setNodes([
+      {
+        id: "start",
+        type: "start",
+        position: { x: 40, y: 180 },
+        data: { label: "Inicio" },
+        deletable: false,
+      },
+    ]);
     setEdges([]);
   };
 
@@ -272,8 +360,27 @@ export function FlowBuilder({
       return;
     }
     setError("");
-    onSave(trimmed, compiled.steps);
+    onSave(trimmed, compiled.steps, initialFlow?.id);
   };
+
+  const connectedIds = useMemo(() => getConnectedNodeIds(edges), [edges]);
+
+  const renderedNodes = useMemo(
+    () =>
+      nodes.map((node) =>
+        node.type === "flowStep"
+          ? {
+              ...node,
+              data: {
+                ...node.data,
+                connected: connectedIds.has(node.id),
+                onRemove: removeNodeRef,
+              },
+            }
+          : node,
+      ),
+    [nodes, connectedIds, removeNodeRef],
+  );
 
   const connectedCount = useMemo(() => {
     const compiled = compileSequence(nodes, edges);
@@ -290,7 +397,7 @@ export function FlowBuilder({
           </Button>
           <Input
             aria-label="Nombre de la secuencia"
-            placeholder="Nombre del flujo unido (ej. Flujo completo de productos)"
+            placeholder="Nombre de la secuencia (ej. Flujo completo de productos)"
             className="max-w-sm"
             value={name}
             onChange={(e) => {
@@ -300,7 +407,8 @@ export function FlowBuilder({
           />
           {connectedCount > 0 && (
             <span className="hidden text-xs text-muted-foreground sm:inline">
-              {connectedCount} {connectedCount === 1 ? "flujo conectado" : "flujos conectados"}
+              {connectedCount}{" "}
+              {connectedCount === 1 ? "flujo conectado" : "flujos conectados"}
             </span>
           )}
         </div>
@@ -317,7 +425,7 @@ export function FlowBuilder({
           </Button>
           <Button type="button" size="sm" disabled={busy} onClick={handleSave}>
             <Save />
-            Guardar flujo
+            {initialFlow ? "Guardar cambios" : "Guardar secuencia"}
           </Button>
         </div>
       </header>
@@ -334,13 +442,13 @@ export function FlowBuilder({
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <aside className="flex max-h-44 flex-col gap-2 overflow-y-auto border-b border-border bg-card/60 p-4 md:max-h-none md:w-64 md:border-r md:border-b-0">
           <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Flujos guardados
+            Bloques grabados
           </div>
           <p className="text-[11px] text-muted-foreground">
             Pulsa un flujo para añadirlo al lienzo y conéctalos arrastrando de un punto a otro.
           </p>
           <div className="mt-1 flex flex-col gap-2">
-            {flows.map((flow) => (
+            {pieceFlows.map((flow) => (
               <button
                 key={flow.id}
                 type="button"
@@ -352,15 +460,16 @@ export function FlowBuilder({
                     {flow.name}
                   </div>
                   <div className="text-[11px] text-muted-foreground">
-                    {flow.steps.length} {flow.steps.length === 1 ? "paso" : "pasos"}
+                    {flow.steps.length}{" "}
+                    {flow.steps.length === 1 ? "paso" : "pasos"}
                   </div>
                 </div>
                 <Plus className="size-4 shrink-0 text-primary" />
               </button>
             ))}
-            {!flows.length && (
+            {!pieceFlows.length && (
               <p className="text-xs text-muted-foreground">
-                Aún no hay flujos guardados.
+                No hay flujos grabados disponibles.
               </p>
             )}
           </div>
@@ -368,7 +477,7 @@ export function FlowBuilder({
 
         <div className="relative min-h-[360px] flex-1">
           <ReactFlow
-            nodes={nodes}
+            nodes={renderedNodes}
             edges={edges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
@@ -376,8 +485,9 @@ export function FlowBuilder({
             nodeTypes={nodeTypes}
             fitView
             deleteKeyCode={["Backspace", "Delete"]}
+            className="bg-background [&_.react-flow__controls]:overflow-hidden [&_.react-flow__controls]:rounded-xl [&_.react-flow__controls]:border [&_.react-flow__controls]:border-border [&_.react-flow__controls]:bg-card [&_.react-flow__controls-button]:border-border [&_.react-flow__controls-button]:bg-card [&_.react-flow__controls-button]:text-foreground [&_.react-flow__controls-button]:fill-current hover:[&_.react-flow__controls-button]:bg-muted"
           >
-            <Background gap={20} size={1} />
+            <Background gap={22} size={1} className="opacity-40" />
             <Controls />
           </ReactFlow>
           {nodes.length <= 1 && (
