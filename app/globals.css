@@ -1696,7 +1696,6 @@ dialog.sideDrawer {
   display: none;
 }
 
-
 dialog.envDrawer {
   margin: 0 0 0 auto;
   width: min(100vw, 480px);

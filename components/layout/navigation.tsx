@@ -1,235 +1,255 @@
-import { useEffect, useRef, useState } from "react";
+"use client";
+
 import {
-  ChevronRight,
   CircleDot,
   HelpCircle,
-  Menu,
   Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
   Sun,
-  X,
   type LucideIcon,
 } from "lucide-react";
-import type { Row } from "@/shared/types/domain";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Separator } from "@/components/ui/separator";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+  SidebarTrigger,
+  useSidebar,
+} from "@/components/ui/sidebar";
 import { ProjectSwitcher } from "@/features/projects/switcher-menu";
+import type { Row } from "@/shared/types/domain";
 
-const groups = [
+const NAV_GROUPS = [
   { title: "Pruebas", items: ["cases", "flows"] },
   { title: "Ejecuciones", items: ["jobs"] },
   { title: "Recursos", items: ["files", "projects"] },
 ];
 
-export function Navigation({
+type NavMap = Record<string, [string, LucideIcon, string?, string?]>;
+
+export function AppSidebar({
+  nav,
+  tab,
+  project,
+  running,
+  dark,
+  onToggleTheme,
+  onNavigate,
+  onStartTour,
+}: {
+  nav: NavMap;
+  tab: string;
+  project?: Row;
+  running: boolean;
+  dark: boolean;
+  onToggleTheme: () => void;
+  onNavigate: (key: string) => void;
+  onStartTour: () => void;
+}) {
+  const { setOpenMobile } = useSidebar();
+  const ThemeIcon = dark ? Sun : Moon;
+
+  function visit(key: string) {
+    setOpenMobile(false);
+    onNavigate(key);
+    window.scrollTo(0, 0);
+  }
+
+  function renderNavItem(key: string) {
+    const [label, Icon] = nav[key];
+    const count = ["cases", "flows"].includes(key)
+      ? project?.data[key].length
+      : undefined;
+    const isActive = (tab === "envs" ? "projects" : tab) === key;
+
+    return (
+      <SidebarMenuItem key={key}>
+        <SidebarMenuButton
+          tooltip={label}
+          isActive={isActive}
+          data-tour={`nav-${key}`}
+          aria-label={label}
+          aria-current={isActive ? "page" : undefined}
+          onClick={() => visit(key)}
+        >
+          <Icon />
+          <span>{label}</span>
+          {key === "jobs" && running && (
+            <i
+              className="live ml-auto"
+              aria-label="Ejecución activa"
+            />
+          )}
+        </SidebarMenuButton>
+        {count !== undefined && (
+          <SidebarMenuBadge>{count}</SidebarMenuBadge>
+        )}
+      </SidebarMenuItem>
+    );
+  }
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="lg"
+              aria-label="Testora, inicio"
+              onClick={() => visit("cases")}
+            >
+              <svg
+                viewBox="0 0 36 36"
+                fill="none"
+                className="size-8 shrink-0"
+              >
+                <rect width="36" height="36" rx="11" fill="#4f46e5" />
+                <path
+                  d="m8 18 7 7 13-15M9 10h8"
+                  stroke="white"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span className="truncate text-base font-bold tracking-tight">
+                Testora
+              </span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+
+      <SidebarContent>
+        {project &&
+          NAV_GROUPS.map((group) => (
+            <SidebarGroup key={group.title}>
+              <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
+              <SidebarMenu>{group.items.map(renderNavItem)}</SidebarMenu>
+            </SidebarGroup>
+          ))}
+      </SidebarContent>
+
+      <SidebarFooter>
+        <SidebarMenu>
+          {project && renderNavItem("settings")}
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip="Ver guía"
+              data-tour="tour-trigger"
+              aria-label="Ver guía"
+              onClick={() => {
+                setOpenMobile(false);
+                onStartTour();
+              }}
+            >
+              <HelpCircle />
+              <span>Guía</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip="Cambiar tema"
+              aria-label="Cambiar tema"
+              onClick={onToggleTheme}
+            >
+              <ThemeIcon />
+              <span>{dark ? "Modo claro" : "Modo oscuro"}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  );
+}
+
+export function AppHeader({
   nav,
   tab,
   projects,
   project,
   recording,
-  running,
-  dark,
-  theme,
-  choose,
-  navigate,
+  onSelectProject,
+  onNavigate,
   onNewProject,
   onManageProjects,
-  onStartTour,
 }: {
-  nav: Record<string, [string, LucideIcon, string?, string?]>;
+  nav: NavMap;
   tab: string;
   projects: Row[];
   project?: Row;
   recording: boolean;
-  running: boolean;
-  dark: boolean;
-  theme: () => void;
-  choose: (id: number) => void;
-  navigate: (key: string) => void;
+  onSelectProject: (id: number) => void;
+  onNavigate: (key: string) => void;
   onNewProject: () => void;
   onManageProjects: () => void;
-  onStartTour: () => void;
 }) {
-  const [compact, setCompact] = useState(false);
-  const drawer = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 1001px)");
-    const mobile = window.matchMedia("(max-width: 700px)");
-    const resize = () => {
-      if (!mobile.matches) drawer.current?.close();
-      setCompact(desktop.matches ? localStorage.sidebar === "compact" : true);
-    };
-    resize();
-    desktop.addEventListener("change", resize);
-    mobile.addEventListener("change", resize);
-    return () => {
-      desktop.removeEventListener("change", resize);
-      mobile.removeEventListener("change", resize);
-    };
-  }, []);
-  function visit(key: string) {
-    drawer.current?.close();
-    navigate(key);
-    window.scrollTo(0, 0);
-  }
-  function item(key: string) {
-    const [label, Icon] = nav[key];
-    const count = ["cases", "flows"].includes(key)
-      ? project?.data[key].length
-      : undefined;
-    return (
-      <button
-        key={key}
-        className="navItem"
-        data-tour={`nav-${key}`}
-        aria-label={label}
-        title={label}
-        aria-current={
-          (tab === "envs" ? "projects" : tab) === key ? "page" : undefined
-        }
-        onClick={() => visit(key)}
-      >
-        <Icon />
-        <span>{label}</span>
-        {count !== undefined && <small>{count}</small>}
-        {key === "jobs" && running && (
-          <i className="live" aria-label="Ejecución activa" />
-        )}
-      </button>
-    );
-  }
-  const ThemeIcon = dark ? Sun : Moon;
-  const sidebar = (
-    <nav aria-label="Navegación principal" className="sideNav">
-      <div className="sideLogo">
-        <button
-          className="brand"
-          aria-label="Testora, inicio"
-          onClick={() => visit("cases")}
-        >
-          <svg viewBox="0 0 36 36" fill="none">
-            <rect width="36" height="36" rx="11" fill="#4f46e5" />
-            <path
-              d="m8 18 7 7 13-15M9 10h8"
-              stroke="white"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span>Testora</span>
-        </button>
-        <button
-          className="navToggle mobileOnly"
-          aria-label="Cerrar menú"
-          onClick={() => drawer.current?.close()}
-        >
-          <X />
-        </button>
-      </div>
+  const { setOpenMobile } = useSidebar();
+
+  return (
+    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-4">
+      <SidebarTrigger className="-ml-1" />
       {project && (
         <>
-          {groups.map((group) => (
-            <div className="navGroup" key={group.title}>
-              <div className="navCaption">{group.title}</div>
-              {group.items.map(item)}
-            </div>
-          ))}
+          <Separator orientation="vertical" className="mr-1 h-4" />
+          <Breadcrumb className="min-w-0">
+            <BreadcrumbList className="flex-nowrap">
+              <BreadcrumbItem className="hidden truncate sm:inline-flex">
+                <span className="truncate text-muted-foreground">
+                  {project.name}
+                </span>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator className="hidden sm:block" />
+              <BreadcrumbItem className="min-w-0">
+                <BreadcrumbPage className="truncate font-medium">
+                  {nav[tab][0]}
+                </BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+          <div className="flex-1" />
+          {recording && (
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-red-500 hover:bg-accent"
+              aria-label="Ver grabación"
+              title="Ver grabación"
+              onClick={() => {
+                setOpenMobile(false);
+                onNavigate("record");
+                window.scrollTo(0, 0);
+              }}
+            >
+              <CircleDot className="size-4" />
+              <span className="hidden sm:inline">Grabación</span>
+            </button>
+          )}
+          <ProjectSwitcher
+            projects={projects}
+            project={project}
+            disabled={recording}
+            onSelect={onSelectProject}
+            onNew={onNewProject}
+            onManage={onManageProjects}
+            onAction={() => setOpenMobile(false)}
+          />
         </>
       )}
-      <div className="navFooter">
-        {project && item("settings")}
-        <button
-          className="navItem"
-          data-tour="tour-trigger"
-          title="Ver guía"
-          aria-label="Ver guía"
-          onClick={() => {
-            drawer.current?.close();
-            onStartTour();
-          }}
-        >
-          <HelpCircle />
-          <span>Guía</span>
-        </button>
-        <button
-          className="navItem"
-          title="Cambiar tema"
-          aria-label="Cambiar tema"
-          onClick={theme}
-        >
-          <ThemeIcon />
-          <span>{dark ? "Modo claro" : "Modo oscuro"}</span>
-        </button>
-      </div>
-    </nav>
-  );
-  const toggleLabel = compact ? "Expandir menú" : "Contraer menú";
-  return (
-    <>
-      <aside className={compact ? "sideRail compact" : "sideRail"}>
-        {sidebar}
-      </aside>
-      <dialog
-        ref={drawer}
-        className="sideDrawer"
-        aria-label="Menú"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) drawer.current?.close();
-        }}
-      >
-        {sidebar}
-      </dialog>
-      <header className="appBar">
-        <button
-          className="navToggle mobileOnly"
-          aria-label="Abrir menú"
-          onClick={() => drawer.current?.showModal()}
-        >
-          <Menu />
-        </button>
-        <button
-          className="navToggle desktopOnly"
-          title={toggleLabel}
-          aria-label={toggleLabel}
-          aria-expanded={!compact}
-          onClick={() => {
-            localStorage.sidebar = compact ? "full" : "compact";
-            setCompact(!compact);
-          }}
-        >
-          {compact ? <PanelLeftOpen /> : <PanelLeftClose />}
-        </button>
-        {project && (
-          <>
-            <div className="crumb">
-              <span>{project.name}</span>
-              <ChevronRight />
-              <strong>{nav[tab][0]}</strong>
-            </div>
-            <div className="push" />
-            {recording && (
-              <button
-                className="recordLink"
-                aria-label="Ver grabación"
-                title="Ver grabación"
-                onClick={() => visit("record")}
-              >
-                <CircleDot />
-                <span>Grabación</span>
-              </button>
-            )}
-            <ProjectSwitcher
-              projects={projects}
-              project={project}
-              disabled={recording}
-              onSelect={(id) => choose(id)}
-              onNew={onNewProject}
-              onManage={onManageProjects}
-              onAction={() => drawer.current?.close()}
-            />
-          </>
-        )}
-      </header>
-    </>
+    </header>
   );
 }

@@ -4,7 +4,8 @@ import {
   FileDialog,
   type FileEdit,
 } from "@/features/files/files";
-import { Navigation } from "@/components/layout/navigation";
+import { AppHeader, AppSidebar } from "@/components/layout/navigation";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { EnvironmentSwitcher } from "@/features/projects/switcher-menu";
 import {
   MediaPreviewModal,
@@ -638,25 +639,35 @@ export default function Page() {
           {form}
         </main>
       )}
-      <div className="body" hidden={editing}>
-        <Navigation
-          nav={nav}
-          tab={tab}
-          projects={projects}
-          project={p}
-          recording={recording}
-          running={jobs.some(active)}
-          dark={dark}
-          theme={theme}
-          choose={choose}
-          onNewProject={() => edit("projects")}
-          onManageProjects={() => go("projects")}
-          onStartTour={() => startTour({ markSeen: false, dark })}
-          navigate={(key) =>
-            key === "settings" ? edit(key, d.settings) : go(key)
-          }
-        />
-        <main>
+      <div hidden={editing}>
+        <SidebarProvider>
+          <AppSidebar
+            nav={nav}
+            tab={tab}
+            project={p}
+            running={jobs.some(active)}
+            dark={dark}
+            onToggleTheme={theme}
+            onStartTour={() => startTour({ markSeen: false, dark })}
+            onNavigate={(key) =>
+              key === "settings" ? edit(key, d.settings) : go(key)
+            }
+          />
+          <SidebarInset className="min-w-0">
+            <AppHeader
+              nav={nav}
+              tab={tab}
+              projects={projects}
+              project={p}
+              recording={recording}
+              onSelectProject={choose}
+              onNewProject={() => edit("projects")}
+              onManageProjects={() => go("projects")}
+              onNavigate={(key) =>
+                key === "settings" ? edit(key, d.settings) : go(key)
+              }
+            />
+            <main className="w-full max-w-[1100px] mx-auto px-6 py-10 pb-36">
           {p && data.loaded && (
             <>
               {tab === "record" && (
@@ -945,6 +956,8 @@ export default function Page() {
             <ArrowRight />
           </button>
         )}
+          </SidebarInset>
+        </SidebarProvider>
       </div>
       <dialog
         ref={dialog}
