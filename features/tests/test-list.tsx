@@ -91,6 +91,7 @@ export function TestList({
   env,
   busy,
   edit,
+  duplicate,
   remove,
   run,
   batch,
@@ -107,6 +108,7 @@ export function TestList({
   env: Row;
   busy: boolean;
   edit: (k: string, x: Row) => void;
+  duplicate: (k: string, x: Row) => void;
   remove: (entries: Row[]) => void;
   run: (k: string, x: Row) => void;
   toolbar: (selectedCount: number) => React.ReactNode;
@@ -476,15 +478,7 @@ export function TestList({
                         <Pencil />
                         Editar
                       </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          edit(kind, {
-                            ...x,
-                            id: undefined,
-                            name: x.name + " (copia)",
-                          })
-                        }
-                      >
+                      <DropdownMenuItem onSelect={() => duplicate(kind, x)}>
                         <Copy />
                         Duplicar
                       </DropdownMenuItem>

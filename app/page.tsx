@@ -487,6 +487,7 @@ export default function Page() {
                       env={env}
                       busy={busy}
                       edit={edit}
+                      duplicate={actions.duplicate}
                       remove={actions.remove}
                       run={actions.run}
                       batch={actions.batch}

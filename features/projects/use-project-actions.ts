@@ -162,6 +162,19 @@ export function useProjectActions({
     });
   }
 
+  function duplicate(kind: string, item: Row) {
+    task(async () => {
+      const copy = {
+        ...structuredClone(item),
+        id: newId(),
+        name: item.name + " (copia)",
+      };
+      await persist({
+        [kind]: [...projectData[kind], copy],
+      });
+    });
+  }
+
   function deleteProject() {
     task(async () => {
       const result = await request({
@@ -302,6 +315,7 @@ export function useProjectActions({
     persist,
     save,
     commit,
+    duplicate,
     deleteProject,
     remove,
     openEnvCredentials,
