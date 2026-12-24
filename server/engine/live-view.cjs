@@ -121,11 +121,11 @@ async function openLiveView(browser, source, name, placement) {
 }
 
 function streamProfile(count = 1) {
-  if (count <= 1) return { fps: 30, quality: 80 };
-  if (count <= 2) return { fps: 20, quality: 80 };
-  if (count <= 4) return { fps: 15, quality: 75 };
-  if (count <= 8) return { fps: 10, quality: 70 };
-  return { fps: 5, quality: 65 };
+  if (count <= 1) return { fps: 30, quality: 90 };
+  if (count <= 2) return { fps: 20, quality: 90 };
+  if (count <= 4) return { fps: 15, quality: 88 };
+  if (count <= 8) return { fps: 10, quality: 85 };
+  return { fps: 5, quality: 82 };
 }
 
 async function streamChromium(source, view, display, count) {
@@ -467,7 +467,7 @@ async function openGridViewer(browser, count) {
       try {
         const frame = await source.screenshot({
           type: "jpeg",
-          quality: 75,
+          quality: 85,
           caret: "initial",
           timeout: 1000,
         });
