@@ -146,9 +146,12 @@ export function Fields({
       {(kind === "envs" || (kind === "projects" && !v.id)) &&
         field("url", "URL base", "url", "https://ejemplo.com")}
       {(kind === "envs" || (kind === "projects" && !v.id)) && (
-        <details className="accountFields" open={kind === "envs"}>
-          <summary>
-            Credenciales de prueba <small>Opcional</small>
+        <details className="border-t border-border pt-4" open={kind === "envs"}>
+          <summary className="cursor-pointer text-sm font-medium">
+            Credenciales de prueba{" "}
+            <small className="ml-1.5 font-normal text-muted-foreground">
+              Opcional
+            </small>
           </summary>
           <div className="grid gap-4 pt-2">
             <div className="grid gap-2">
@@ -336,8 +339,10 @@ export function Fields({
         <>
           {kind === "cases" && (
             <details>
-              <summary>Más opciones</summary>
-              <div className="pair">
+              <summary className="cursor-pointer text-[13px] text-muted-foreground">
+                Más opciones
+              </summary>
+              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {select("priority", "Prioridad", ["Media", "Alta", "Baja"])}
                 <div className="grid gap-1.5">
                   <Label htmlFor="case-description">Descripción</Label>
@@ -350,19 +355,19 @@ export function Fields({
               </div>
             </details>
           )}
-          <div className="editorTitle">
-            <div className="stepHeading">
-              <h3>Pasos ({steps.length})</h3>
+          <div>
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">Pasos ({steps.length})</h3>
               <RandomSwitch
                 steps={steps}
                 apply={(next) => change("steps", next)}
               />
             </div>
-            <small>
+            <small className="text-xs text-muted-foreground">
               Arrastra el número de un paso o usa Alt + ↑ / ↓ para moverlo.
             </small>
           </div>
-          <div className="stepList" ref={list}>
+          <div className="grid min-w-0 grid-cols-1 border-t border-border" ref={list}>
             {steps.map((s, i) => {
               const update = (patch: Row) =>
                 change(
@@ -405,7 +410,7 @@ export function Fields({
               return (
                 <details
                   key={i}
-                  className="stepPanel"
+                  className="group scroll-mb-28 border-b border-border/75 transition-colors hover:bg-muted/40"
                   open={writing && hasEditableValue(s) && s.enabled !== false}
                   onInvalidCapture={(e) => {
                     e.currentTarget.open = true;
@@ -414,6 +419,7 @@ export function Fields({
                   onDrop={() => move(drag, i)}
                 >
                   <summary
+                    className="flex min-h-[62px] cursor-pointer list-none flex-wrap items-center gap-2.5 px-1.5 py-2.5 text-sm text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                     onKeyDown={(e) => {
                       if (
                         e.target !== e.currentTarget ||
@@ -436,18 +442,19 @@ export function Fields({
                   >
                     <span
                       draggable
+                      className="flex w-10 shrink-0 cursor-grab items-center gap-1 text-xs tabular-nums text-muted-foreground"
                       onDragStart={() => setDrag(i)}
                       onDragEnd={() => setDrag(-1)}
                     >
-                      <GripVertical />
+                      <GripVertical className="size-4 opacity-80" />
                       {i + 1}
                     </span>
                     <Icon
                       aria-hidden="true"
                       className={
                         Icon === CircleCheck
-                          ? "stepIcon validationIcon"
-                          : "stepIcon"
+                          ? "shrink-0 text-emerald-600 dark:text-emerald-400"
+                          : "shrink-0 text-muted-foreground group-open:text-primary"
                       }
                       size={17}
                       strokeWidth={1.7}
@@ -477,7 +484,9 @@ export function Fields({
                   </summary>
                   <div
                     hidden={!hasValue}
-                    className={s.enabled === false ? "step skipped" : "step"}
+                    className={`px-1.5 pb-4 sm:pl-[83px] ${
+                      s.enabled === false ? "text-muted-foreground opacity-75" : ""
+                    }`}
                   >
                     {s.action === "Flujo" && (
                       <Select

@@ -555,7 +555,10 @@ export default function Page() {
     </div>
   );
   const message = error && (
-    <div className="error" role="alert">
+    <div
+      className="m-3 whitespace-pre-wrap break-words rounded-lg bg-destructive/10 p-3.5 text-sm text-destructive"
+      role="alert"
+    >
       {error}
     </div>
   );
@@ -572,15 +575,15 @@ export default function Page() {
   );
   const form = modal && modal !== "detail" && (
     <form
-      className="form"
+      className="grid min-w-0 grid-cols-1 gap-4 p-5"
       onSubmit={(e) => {
         e.preventDefault();
         commit();
       }}
     >
       {v.draftId && (
-        <div className="reviewNote">
-          <Check />
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Check className="size-4 text-emerald-500" />
           Grabación terminada. Puedes corregir cualquier paso.
         </div>
       )}
@@ -594,9 +597,11 @@ export default function Page() {
         focusField={modal === "envs" ? focusCred : undefined}
       />
       {v.draftId && !draft?.result.resume && (
-        <details className="draftOptions">
-          <summary>Opciones de grabación</summary>
-          <div className="actions">
+        <details className="text-sm">
+          <summary className="cursor-pointer text-muted-foreground">
+            Opciones de grabación
+          </summary>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -609,7 +614,7 @@ export default function Page() {
           </div>
         </details>
       )}
-      <div className="actions end">
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-card py-3.5">
         {v.draftId && (
           <Button
             type="button"
@@ -707,10 +712,16 @@ export default function Page() {
     </>
   );
   return (
-    <div className={dark ? "shell dark" : "shell"}>
+    <div
+      className={
+        dark
+          ? "dark min-h-dvh bg-background text-sm text-foreground"
+          : "min-h-dvh bg-background text-sm text-foreground"
+      }
+    >
       {editing && (
-        <main className="workspace">
-          <div className="workspaceTop">
+        <main className="mx-auto max-w-[1010px] px-6 py-8 pb-44">
+          <div className="mb-6 flex items-center justify-between gap-2 text-[13px] text-muted-foreground">
             <Button
               type="button"
               variant="ghost"
@@ -725,7 +736,7 @@ export default function Page() {
               {env.name} · {p.name}
             </span>
           </div>
-          <h1>
+          <h1 className="text-[28px] font-bold tracking-tight">
             {v.draftId ? "Revisar " + nav[modal][2] : "Editar " + nav[modal][2]}
           </h1>
           {message}
@@ -785,7 +796,7 @@ export default function Page() {
                   ← Proyectos
                 </Button>
               )}
-              <div className="heading">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                 {projectDetail ? (
                   <>
                     <ProjectTitle
@@ -805,7 +816,7 @@ export default function Page() {
                   </>
                 ) : (
                   <div>
-                    <h1>
+                    <h1 className="text-3xl font-bold tracking-tight">
                       {tab === "record"
                         ? draft
                           ? draft.name
@@ -814,12 +825,16 @@ export default function Page() {
                             : "¿Qué quieres probar?"
                         : title}
                     </h1>
-                    {config && !projectDetail && <p>{subtitle}</p>}
+                    {config && !projectDetail && (
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {subtitle}
+                      </p>
+                    )}
                   </div>
                 )}
                 {library && (
-                  <div className="actions">
-                    <div className="tools">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1">
                       {tab === "cases" && (
                         <Button
                           type="button"
@@ -902,9 +917,11 @@ export default function Page() {
           {!data.loaded ? (
             <p>Cargando datos…</p>
           ) : !p ? (
-            <section className="card form">
-              <h2>Configura tu primer proyecto</h2>
-              <p>
+            <section className="grid max-w-xl gap-4 rounded-xl border border-border bg-card p-6 text-card-foreground">
+              <h2 className="text-base font-semibold">
+                Configura tu primer proyecto
+              </h2>
+              <p className="text-sm text-muted-foreground">
                 Solo necesitas un nombre y la URL del sitio que quieres probar.
                 Crearemos el entorno Local para tu primera grabación.
               </p>
@@ -981,10 +998,10 @@ export default function Page() {
                 />
               )}
               {tab === "jobs" && (
-                <section className="card flush">
-                  <div className="sectionline">
+                <section className="overflow-hidden rounded-xl border border-border bg-card text-card-foreground">
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                     {search}
-                    <div className="actions">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Select
                         value={filter || "__all__"}
                         onValueChange={(value) =>

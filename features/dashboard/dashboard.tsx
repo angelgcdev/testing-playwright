@@ -40,7 +40,7 @@ export function Status({ value }: { value: string }) {
   return (
     <Badge
       variant="outline"
-      className={`badge gap-1.5 font-medium ${badgeClass}`}
+      className={`gap-1.5 font-medium ${badgeClass}`}
     >
       <span className={`size-1.5 rounded-full ${dotClass}`} />
       {value}

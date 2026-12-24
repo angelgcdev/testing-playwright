@@ -134,9 +134,9 @@ export function RandomSwitch({
     );
   }
   return (
-    <div className="randomControl">
+    <div className="flex flex-wrap-reverse items-center gap-3">
       {active && (
-        <small role="status">
+        <small role="status" className="text-xs text-muted-foreground">
           {count} {count === 1 ? "campo generado" : "campos generados"}
         </small>
       )}
@@ -192,7 +192,7 @@ export function StepSummary({
     protectedValue(step) && (step.action === "Escribir" || !!step.value);
   const canSwitch = step.action === "Escribir" && !locked && !step.reuse;
   if (!canSwitch && !locked && !step.reuse)
-    return <div className="stepLabel">{children}</div>;
+    return <div className="min-w-0 flex-1 break-words">{children}</div>;
   const Icon = locked ? LockKeyhole : Link2;
   let missing = false;
   let hint = "Las credenciales se mantienen sin cambios.";
@@ -218,10 +218,10 @@ export function StepSummary({
   if (canSwitch)
     return (
       <>
-        <div className="stepLabel">{children}</div>
+        <div className="min-w-0 flex-1 break-words">{children}</div>
         <ToggleGroup
           type="single"
-          className="valueMode"
+          className="shrink-0 gap-1 rounded-lg border border-border bg-card p-1"
           aria-label={"Modo de entrada del paso " + (index + 1)}
           value={step.generate ? "generate" : "manual"}
           onClick={(event) => event.preventDefault()}
@@ -245,6 +245,7 @@ export function StepSummary({
         >
           <ToggleGroupItem
             value="manual"
+            className="h-8 px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
             onClick={(e) => {
               const panel = e.currentTarget.closest("details");
               if (panel) panel.open = true;
@@ -254,6 +255,7 @@ export function StepSummary({
           </ToggleGroupItem>
           <ToggleGroupItem
             value="generate"
+            className="h-8 px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
             title={step.generate ? hint : "Usar un valor generado"}
           >
             <Zap aria-hidden="true" size={14} /> Generado
@@ -263,19 +265,27 @@ export function StepSummary({
     );
   return (
     <>
-      <div className="stepLabel">
+      <div className="min-w-0 flex-1 break-words">
         {step.action === "Escribir"
           ? children
           : step.action + " en " + (step.locator?.name || "el campo")}
       </div>
       <em
-        className={"sourceBadge " + (locked ? "credentialSource" : "reuse")}
+        className={`flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium not-italic ${
+          locked
+            ? "bg-transparent text-muted-foreground"
+            : "bg-accent text-primary"
+        }`}
         title={hint}
         aria-description={hint}
       >
-        {(!locked || step.action !== "Escribir") && <Icon aria-hidden="true" />}
+        {(!locked || step.action !== "Escribir") && (
+          <Icon aria-hidden="true" className="size-3.5" />
+        )}
         {missing ? (
-          <small role="alert">Falta el paso de origen</small>
+          <small role="alert" className="text-destructive">
+            Falta el paso de origen
+          </small>
         ) : locked ? (
           "Protegido"
         ) : (

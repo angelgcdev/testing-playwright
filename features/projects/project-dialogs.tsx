@@ -19,7 +19,7 @@ export function CredentialsPromptDialog({
   onAddCredentials: () => void;
 }) {
   return (
-    <div className="form">
+    <div className="grid min-w-0 grid-cols-1 gap-4 p-5">
       <Alert>
         <KeyRound />
         <AlertTitle>Flujo de autenticación detectado</AlertTitle>
@@ -31,7 +31,7 @@ export function CredentialsPromptDialog({
           </p>
         </AlertDescription>
       </Alert>
-      <div className="actions end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" onClick={onRunAnyway}>
           Ejecutar de todos modos
         </Button>
@@ -56,14 +56,15 @@ export function DeleteProjectDialog({
   onConfirm: () => void;
 }) {
   return (
-    <div className="form">
-      <p>
-        Se eliminarán <strong className="projectName">{name}</strong> y todos
+    <div className="grid min-w-0 grid-cols-1 gap-4 p-5">
+      <p className="text-sm text-muted-foreground">
+        Se eliminarán{" "}
+        <strong className="break-words text-foreground">{name}</strong> y todos
         sus entornos, credenciales, pruebas, flujos, archivos e historial de
         ejecuciones.
       </p>
-      <strong>Esta acción no se puede deshacer.</strong>
-      <div className="actions end">
+      <strong className="text-sm">Esta acción no se puede deshacer.</strong>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" disabled={busy} onClick={onCancel}>
           Cancelar
         </Button>

@@ -47,18 +47,19 @@ const ext = (n: string) =>
 function Thumb({ f, pid }: { f: Asset; pid: number }) {
   const [failed, set] = useState(false);
   return (
-    <div className="thumbnail">
+    <div className="flex h-[164px] flex-col items-center justify-center gap-2 overflow-hidden bg-muted text-muted-foreground">
       {imageType.test(f.mimeType) && !failed ? (
         <img
           alt={f.name}
           loading="lazy"
+          className="h-full w-full object-contain"
           onError={() => set(true)}
           src={"/api?project=" + pid + "&asset=" + f.id + "&v=" + f.key}
         />
       ) : (
         <>
-          <FileText />
-          <b>{ext(f.originalName)}</b>
+          <FileText className="size-9 text-primary" />
+          <b className="font-semibold">{ext(f.originalName)}</b>
         </>
       )}
     </div>
@@ -79,7 +80,12 @@ export function Library({ p, show }: { p: Row; show: ShowFiles }) {
   return (
     <>
       <button
-        className={"droparea " + (drag ? "over" : "")}
+        type="button"
+        className={`mb-6 flex w-full cursor-pointer items-center justify-center gap-3.5 rounded-xl border-[1.5px] border-dashed px-4 py-7 text-left transition-colors hover:border-primary hover:bg-accent ${
+          drag
+            ? "border-primary bg-accent"
+            : "border-border bg-card"
+        }`}
         onClick={() => show({})}
         onDragOver={(e) => {
           e.preventDefault();
@@ -93,18 +99,20 @@ export function Library({ p, show }: { p: Row; show: ShowFiles }) {
             show({ file: e.dataTransfer.files[0] });
         }}
       >
-        <span className="tile">
-          <UploadCloud />
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-primary">
+          <UploadCloud className="size-5" />
         </span>
-        <span>
-          <b>Arrastra un archivo aquí o selecciónalo desde tu equipo</b>
-          <small>
+        <span className="min-w-0 break-words">
+          <b className="font-semibold text-foreground">
+            Arrastra un archivo aquí o selecciónalo desde tu equipo
+          </b>
+          <small className="mt-1 block text-xs text-muted-foreground">
             Imágenes, documentos y archivos para pruebas · Hasta 25 MB por
             archivo
           </small>
         </span>
       </button>
-      <div className="sectionline">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="relative flex items-center">
           <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
           <Input
@@ -115,8 +123,8 @@ export function Library({ p, show }: { p: Row; show: ShowFiles }) {
             onChange={(e) => Q(e.target.value)}
           />
         </div>
-        <div className="actions">
-          <small>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <small className="text-xs text-muted-foreground">
             {visible.length} de {all.length}
           </small>
           <Select
@@ -152,19 +160,21 @@ export function Library({ p, show }: { p: Row; show: ShowFiles }) {
           </p>
         </Card>
       )}
-      <div className="assetgrid">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,242px),1fr))] gap-4">
         {visible.map((f) => {
           const uses = references(p.data, f.id);
           return (
             <Card className="gap-0 overflow-hidden py-0" key={f.key}>
               <Thumb f={f} pid={p.id} />
-              <div className="assetbody">
-                <h3>{f.name}</h3>
-                <p>{f.originalName}</p>
-                <small>
+              <div className="break-words px-4 pt-4 pb-2">
+                <h3 className="font-semibold">{f.name}</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {f.originalName}
+                </p>
+                <small className="text-xs text-muted-foreground">
                   {ext(f.originalName)} · {size(f.size)}
                 </small>
-                <div className="sectionline">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
                   <Button
                     type="button"
                     variant="link"
@@ -178,7 +188,7 @@ export function Library({ p, show }: { p: Row; show: ShowFiles }) {
                         ? uses.length + " referencias"
                         : "Sin usar"}
                   </Button>
-                  <div className="tools">
+                  <div className="flex items-center gap-1">
                     <Button
                       type="button"
                       variant="ghost"
@@ -309,14 +319,14 @@ export function FileDialog({
                 </div>
               )}
               <label
-                className="droparea"
+                className="flex w-full cursor-pointer items-center gap-3 rounded-xl border-[1.5px] border-dashed border-border bg-card p-4 text-left text-sm transition-colors hover:border-primary hover:bg-accent"
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
                   e.preventDefault();
                   choose(e.dataTransfer.files[0]);
                 }}
               >
-                <UploadCloud />
+                <UploadCloud className="size-5 shrink-0 text-primary" />
                 {file
                   ? file.name + " · " + size(file.size)
                   : asset

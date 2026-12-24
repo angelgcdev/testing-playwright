@@ -51,8 +51,8 @@ function StepProgress({ job }: { job: Row }) {
     ? Math.floor((100 * Math.min(done, total)) / total)
     : null;
   return (
-    <span className="stepProgress">
-      <span className="stepCaption" role="status">
+    <span className="mt-1 block max-w-[520px] text-xs text-primary">
+      <span className="flex items-baseline justify-between gap-2.5" role="status">
         <span>
           {attempt > 1 && "Intento " + attempt + " · "}
           {current ? (
@@ -68,9 +68,14 @@ function StepProgress({ job }: { job: Row }) {
             "Preparando prueba…"
           )}
         </span>
-        {percent !== null && <span>{percent}%</span>}
+        {percent !== null && (
+          <span className="whitespace-nowrap font-semibold tabular-nums">
+            {percent}%
+          </span>
+        )}
       </span>
       <progress
+        className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-border accent-primary"
         aria-label={"Progreso de " + job.name}
         value={total ? done : undefined}
         max={total || 1}
@@ -152,8 +157,8 @@ export function TestList({
     <>
       {toolbar(selected.length)}
       {expanded && (
-        <div className="listBar">
-          <label className="relative flex flex-1 items-center">
+        <div className="mb-3.5 flex flex-wrap items-center gap-2">
+          <label className="relative flex min-w-[160px] flex-1 items-center">
             <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
             <Input
               type="search"
@@ -208,14 +213,16 @@ export function TestList({
           </p>
         </Card>
       ) : (
-        <section className="testList">
+        <section className="border-t border-border">
           {selecting && (
             <div
-              className="selectionBar"
+              className={`flex min-h-[50px] flex-wrap items-center justify-between gap-1.5 border-b border-border px-2 py-1.5 text-[13px] font-medium text-muted-foreground ${
+                selected.length ? "bg-accent" : "bg-muted"
+              }`}
               data-active={!!selected.length}
               data-tour="cases-selection"
             >
-              <label>
+              <label className="flex min-h-9 cursor-pointer items-center gap-3.5">
                 <Checkbox
                   aria-label="Seleccionar todas las pruebas visibles"
                   checked={all ? true : selected.length > 0 ? "indeterminate" : false}
@@ -232,7 +239,7 @@ export function TestList({
                 </span>
               </label>
               {selected.length > 0 && (
-                <div className="actions">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {running.length ? (
                     <Button
                       variant="outline"
@@ -267,7 +274,7 @@ export function TestList({
                         variant="ghost"
                         size="sm"
                         disabled={busy}
-                        className="removeSelected"
+                        className="text-destructive hover:bg-card hover:text-destructive"
                         onClick={() => {
                           remove(selectedRows);
                         }}
@@ -298,7 +305,9 @@ export function TestList({
               job.result.steps.findLast((s: Row) => s.status === "Fallida");
             return (
               <div
-                className="testRow"
+                className={`flex min-h-[76px] items-center gap-4 border-b border-border px-1.5 py-4 transition-colors ${
+                  checked.includes(x.id) ? "bg-accent" : "hover:bg-muted/50"
+                }`}
                 key={x.id}
                 data-selected={checked.includes(x.id)}
               >
@@ -346,7 +355,7 @@ export function TestList({
                     }
                   />
                 </Button>
-                <div className="grow testInfo">
+                <div className="min-w-0 flex-1 break-words">
                   <Button
                     type="button"
                     variant="link"
@@ -358,7 +367,7 @@ export function TestList({
                   {inProgress && job.status === "En curso" ? (
                     <StepProgress job={job} />
                   ) : (
-                    <small>
+                    <small className="mt-1 block text-xs text-muted-foreground">
                       {n} {n === 1 ? "paso" : "pasos"}
                       {job && active(job) ? (
                         <span className="text-[var(--purple)]">
@@ -412,7 +421,7 @@ export function TestList({
                   )}
                 </div>
                 <div
-                  className="ops tools"
+                  className="flex shrink-0 items-center gap-2"
                   data-tour={
                     selecting && idx === 0 ? "cases-row-actions" : undefined
                   }
@@ -439,14 +448,14 @@ export function TestList({
                     {inProgress ? (
                       <>
                         <Square />
-                        <span className="rowActionLabel">Detener</span>
+                        <span className="hidden sm:inline">Detener</span>
                       </>
                     ) : job && active(job) ? (
                       "Ver ejecución"
                     ) : (
                       <>
                         <Play />
-                        <span className="rowActionLabel">Ejecutar</span>
+                        <span className="hidden sm:inline">Ejecutar</span>
                       </>
                     )}
                   </Button>

@@ -87,22 +87,28 @@ export function ExecutionSettings({ v, set }: Props) {
     </div>
   );
   return (
-    <div className="executionSettings">
-      <p>Estos ajustes se guardan para todo el proyecto.</p>
-      <fieldset>
-        <legend>Evidencias</legend>
+    <div className="grid min-w-0 grid-cols-1 gap-5">
+      <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
+        Estos ajustes se guardan para todo el proyecto.
+      </p>
+      <fieldset className="grid min-w-0 gap-1 border-t border-border pt-4">
+        <legend className="pr-3 text-sm font-semibold">Evidencias</legend>
         {toggle("shot", "Capturar al terminar cada prueba")}
         {toggle("video", "Grabar video")}
         {toggle("trace", "Guardar traza")}
-        <p>Las evidencias pueden incluir datos privados.</p>
+        <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+          Las evidencias pueden incluir datos privados.
+        </p>
       </fieldset>
       <details
+        className="group min-w-0 border-t border-border pt-4"
         onInvalidCapture={(e) => {
           e.currentTarget.open = true;
         }}
       >
-        <summary>
-          Opciones avanzadas <ChevronDown />
+        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between text-sm font-semibold text-primary">
+          Opciones avanzadas{" "}
+          <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
         </summary>
         <div className="mt-4 grid gap-6">
           <section className="grid gap-3">

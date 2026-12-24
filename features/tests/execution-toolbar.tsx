@@ -187,7 +187,7 @@ export function ExecutionToolbar({
       <div
         role="group"
         aria-label="Ejecución del proyecto"
-        className="runBar"
+        className="-mt-1 mb-4 flex flex-wrap items-center gap-2"
         data-tour="cases-runbar"
       >
         <Choice
@@ -249,7 +249,10 @@ export function ExecutionToolbar({
         </Hint>
       </div>
       {showMode && manualCount > estimate && (
-        <div className="capacityWarning" role="status">
+        <div
+          className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border-l-[3px] border-amber-500 bg-amber-500/10 px-3.5 py-2.5 text-[13px] text-foreground"
+          role="status"
+        >
           <span>
             Seleccionaste hasta {manualCount} pruebas simultáneas. El servidor
             recomienda {estimate} para evitar demoras.

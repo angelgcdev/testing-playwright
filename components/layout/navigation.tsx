@@ -91,7 +91,7 @@ export function AppSidebar({
           <span>{label}</span>
           {key === "jobs" && running && (
             <i
-              className="live ml-auto"
+              className="ml-auto size-2 rounded-full bg-emerald-500"
               aria-label="Ejecución activa"
             />
           )}

@@ -110,9 +110,9 @@ export function Recorder({
   if (!draft)
     return (
       <>
-        <Card className="p-6">
+        <Card className="mx-auto max-w-[572px] p-6">
         <form
-          className="form setup"
+          className="grid gap-5"
           onSubmit={(e) => {
             e.preventDefault();
             if (urlError) return;
@@ -148,7 +148,7 @@ export function Recorder({
               }
             />
           </Label>
-          <div className="startUrl">
+          <div className="grid min-w-0 gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label htmlFor="start-url" className="m-0">
                 URL de inicio
@@ -174,9 +174,9 @@ export function Recorder({
               placeholder={`Ej. ${new URL("/login", env.url).href}`}
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span id="start-url-help">
+              <span id="start-url-help" className="text-xs text-muted-foreground">
                 {urlMatchesEnv ? (
-                  <span className="text-[var(--green)] font-medium">
+                  <span className="font-medium text-emerald-600 dark:text-emerald-400">
                     Coincide con {env.name}.
                   </span>
                 ) : (
@@ -203,7 +203,11 @@ export function Recorder({
             </div>
             {visibleError && (
               <div className="flex flex-wrap items-center gap-2">
-                <span id="start-url-error" role="alert">
+                <span
+                  id="start-url-error"
+                  role="alert"
+                  className="text-xs font-medium text-destructive"
+                >
                   {visibleError}
                 </span>
                 {matchedEnv && onSelectEnv && (
@@ -262,12 +266,18 @@ export function Recorder({
   return (
     <>
       <Card className="gap-0 overflow-hidden py-0">
-        <div className="sectionline">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div data-tour="rec-status">
             <h2
               aria-live="polite"
-              className={status === "En curso" && result.ready ? "onair" : ""}
+              className="flex items-center gap-2 text-base font-semibold tracking-tight"
             >
+              {status === "En curso" && result.ready && (
+                <span
+                  aria-hidden="true"
+                  className="inline-block size-2.5 rounded-full bg-destructive"
+                />
+              )}
               {ready
                 ? "Revisa tu grabación"
                 : status === "En curso"
@@ -276,7 +286,7 @@ export function Recorder({
                     : "Preparando navegador…"
                   : status}
             </h2>
-            <p>
+            <p className="mt-1 text-xs text-muted-foreground">
               {result.env} · {result.browser} · {steps.length} pasos
               {(paused || status === "En curso") &&
                 " · Sesión " +
@@ -285,8 +295,8 @@ export function Recorder({
                   String(seconds % 60).padStart(2, "0")}
             </p>
           </div>
-          <div className="actions" data-tour="rec-controls">
-            <div className="tools">
+          <div className="flex flex-wrap items-center gap-2" data-tour="rec-controls">
+            <div className="flex items-center gap-1">
               <Button
                 type="button"
                 variant="ghost"
@@ -338,32 +348,44 @@ export function Recorder({
             )}
           </div>
         </div>
-        {result.error && <div className="error">{result.error}</div>}
+        {result.error && (
+          <div className="m-3 whitespace-pre-wrap break-words rounded-lg bg-destructive/10 p-3.5 text-sm text-destructive">
+            {result.error}
+          </div>
+        )}
         {result.ready && !ready && (
-          <div className="entry" data-tour="rec-hint">
-            <MousePointerClick />
-            <p>
+          <div
+            className="flex flex-wrap items-center gap-3.5 border-t border-border px-4 py-3 text-sm"
+            data-tour="rec-hint"
+          >
+            <MousePointerClick className="size-4 shrink-0 text-muted-foreground" />
+            <p className="text-xs text-muted-foreground">
               Usa la ventana del navegador. Pulsa <b>Comprobar</b> allí para
               revisar un resultado. La sesión dura hasta 30 minutos.{" "}
             </p>
           </div>
         )}
         {resume && (
-          <div className="entry">
+          <div className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3 text-sm text-muted-foreground">
             Los pasos nuevos se insertarán después del paso {resume.until}. Los
             siguientes se conservarán al revisar.
           </div>
         )}
         <div
           ref={stream}
-          className={ready ? "" : "stepStream"}
+          className={ready ? "" : "max-h-[48vh] overflow-auto"}
           data-tour="rec-steps"
         >
           {steps.map((s, i) => (
-            <div key={i} className="entry">
-              <span className="tile">{i + 1}</span>
-              <div className="grow">
-                <b>
+            <div
+              key={i}
+              className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3 hover:bg-muted/40"
+            >
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-xs font-medium text-primary">
+                {i + 1}
+              </span>
+              <div className="min-w-[120px] flex-1 break-words text-sm">
+                <b className="font-semibold">
                   {(
                     {
                       Navegar: "Abrir",
@@ -378,7 +400,7 @@ export function Recorder({
                     d.flows.find((f: Row) => f.id === s.target)?.name ||
                     (s.action === "Escribir" ? "el campo" : s.value)}
                 </b>
-                <p>
+                <p className="text-xs text-muted-foreground">
                   {s.action === "Clic" &&
                   steps[i - 1]?.action === "Clic" &&
                   steps[i - 1]?.locator?.value === s.locator?.value
@@ -400,7 +422,7 @@ export function Recorder({
                 result.ready &&
                 (status === "En curso" || paused) &&
                 i >= (resume?.until ?? 0) && (
-                  <div className="tools">
+                  <div className="flex items-center gap-1">
                     <Button
                       type="button"
                       variant="ghost"

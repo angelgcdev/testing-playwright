@@ -36,10 +36,10 @@ export function JobDetail({
       : undefined;
 
   return (
-    <div className="form">
-      <div className="actions">
+    <div className="grid min-w-0 grid-cols-1 gap-4 p-5">
+      <div className="flex flex-wrap items-center gap-2.5">
         <Status value={detail.status} />
-        <span>
+        <span className="text-sm text-muted-foreground">
           #{detail.id} · {detail.result.env} · {detail.result.browser} ·{" "}
           {duration(detail.elapsed)}
           {detail.result.parallel &&
@@ -82,8 +82,11 @@ export function JobDetail({
       </div>
 
       {isActive && (
-        <div role="status" className="hint">
-          <RefreshCw />
+        <div
+          role="status"
+          className="flex items-center gap-3 rounded-lg bg-accent px-3.5 py-3 text-sm text-foreground"
+        >
+          <RefreshCw className="size-4 shrink-0 text-primary" />
           <span>
             {detail.status === "Pendiente"
               ? "En la cola de ejecución"
@@ -95,7 +98,7 @@ export function JobDetail({
       )}
 
       {detail.result.resources && (
-        <p className="resourceSummary">
+        <p className="rounded-lg bg-muted px-3 py-2.5 text-[13px] text-foreground">
           Servidor durante la ejecución
           {detail.result.resources.peakCpu != null && (
             <> · Pico de CPU {detail.result.resources.peakCpu} %</>
@@ -106,27 +109,39 @@ export function JobDetail({
       )}
 
       {detail.result.expired && (
-        <p>Evidencias eliminadas por la política de conservación.</p>
+        <p className="text-sm text-muted-foreground">
+          Evidencias eliminadas por la política de conservación.
+        </p>
       )}
       {detail.result.error && (
-        <div className="error">{detail.result.error}</div>
+        <div className="whitespace-pre-wrap break-words rounded-lg bg-destructive/10 p-3.5 text-sm text-destructive">
+          {detail.result.error}
+        </div>
       )}
 
-      <div>
+      <div className="divide-y divide-border rounded-lg border border-border">
         {detail.result.steps.map((step: Row, index: number) => (
           <div key={index}>
-            <div className="entry">
-              <span>{index + 1}</span>
-              <div className="grow">
-                <b>
+            <div className="flex flex-wrap items-center gap-3.5 px-4 py-3.5 text-sm hover:bg-muted/40">
+              <span className="tabular-nums text-xs text-muted-foreground">
+                {index + 1}
+              </span>
+              <div className="min-w-[120px] flex-1 break-words">
+                <b className="font-semibold">
                   {step.action} {step.target}
                 </b>
-                <p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   {step.name} · Intento {step.attempt}
                 </p>
               </div>
-              {step.alternative && <small>Localizador alternativo</small>}
-              <small>{duration(step.ms)}</small>
+              {step.alternative && (
+                <small className="text-xs text-muted-foreground">
+                  Localizador alternativo
+                </small>
+              )}
+              <small className="tabular-nums text-xs text-muted-foreground">
+                {duration(step.ms)}
+              </small>
               <Status value={step.status} />
               {(["shot", "video", "trace"] as const).map((key, idx) => {
                 if (!step[key]) return null;
@@ -134,7 +149,12 @@ export function JobDetail({
                 const src = "/api?file=" + step[key];
                 if (key === "trace") {
                   return (
-                    <a key={key} target="_blank" href={src}>
+                    <a
+                      key={key}
+                      target="_blank"
+                      href={src}
+                      className="text-sm font-medium text-primary hover:underline"
+                    >
                       {label}
                     </a>
                   );
@@ -160,10 +180,12 @@ export function JobDetail({
               })}
             </div>
             {step.captureWarning && (
-              <p className="captureWarning">{step.captureWarning}</p>
+              <p className="mx-4 mb-3 rounded-lg border-l-[3px] border-amber-500 bg-amber-500/10 px-3.5 py-2.5 text-[13px] text-foreground">
+                {step.captureWarning}
+              </p>
             )}
             {step.error && (
-              <div className="error">
+              <div className="m-3 whitespace-pre-wrap break-words rounded-lg bg-destructive/10 p-3.5 text-sm text-destructive">
                 <b>
                   Paso {index + 1} · {step.action} {step.target}
                 </b>
@@ -187,14 +209,16 @@ export function JobDetail({
                     }
                   >
                     <img
-                      className="failureShot cursor-zoom-in"
+                      className="mt-3 block max-w-[min(100%,480px)] cursor-zoom-in rounded-lg"
                       src={"/api?file=" + step.shot}
                       alt={"Captura del paso " + (index + 1)}
                     />
                   </Button>
                 )}
-                <details>
-                  <summary>Detalles técnicos</summary>
+                <details className="mt-2">
+                  <summary className="cursor-pointer font-semibold">
+                    Detalles técnicos
+                  </summary>
                   {step.error}
                 </details>
               </div>
