@@ -1,63 +1,54 @@
 "use client";
+
+import { useEffect, useRef, useState } from "react";
 import {
-  Library,
+  ArrowRight,
+  CircleDot,
+  FlaskConical,
+  FolderKanban,
+  FolderOpen,
+  Globe2,
+  History,
+  LoaderCircle,
+  Search,
+  Settings2,
+  Sun,
+  Workflow,
+} from "lucide-react";
+import { toast } from "sonner";
+import { AppHeader, AppSidebar } from "@/components/layout/navigation";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { Toaster } from "@/components/ui/sonner";
+import { HistoryView } from "@/features/dashboard/history-view";
+import {
   FileDialog,
+  Library,
   type FileEdit,
 } from "@/features/files/files";
-import { AppHeader, AppSidebar } from "@/components/layout/navigation";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { EnvironmentSwitcher } from "@/features/projects/switcher-menu";
 import {
   MediaPreviewModal,
   type MediaPreviewItem,
 } from "@/features/files/media-preview";
-import { FolderOpen } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
-import {
-  FolderKanban,
-  Globe2,
-  CircleDot,
-  FlaskConical,
-  Workflow,
-  History,
-  Settings2,
-  Sun,
-  Plus,
-  X,
-  Search,
-  LoaderCircle,
-  ArrowRight,
-  HelpCircle,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Toaster } from "@/components/ui/sonner";
-import { hasSeenTour, startCasesTour, startTour } from "@/lib/tour";
-import { toast } from "sonner";
-import { ExecutionToolbar } from "@/features/tests/execution-toolbar";
-import { TestList } from "@/features/tests/test-list";
-import {
-  findMissingCredentials,
-  hasEnvEmail,
-} from "@/features/tests/credentials-check";
-
-import {
-  ProjectDetails,
-  ProjectTitle,
-} from "@/features/projects/project-details";
-import { ProjectList } from "@/features/projects/project-list";
 import {
   EditorForm,
   EditorModal,
+  FullPageEditor,
+  getModalMeta,
 } from "@/features/projects/editor-modal";
+import { PageHeader } from "@/features/projects/page-header";
+import { ProjectDetails } from "@/features/projects/project-details";
 import type { CredentialsPromptState } from "@/features/projects/project-dialogs";
-import {
-  EMPTY_PROJECT_DATA,
-  useProjectData,
-} from "@/features/projects/use-project-data";
+import { ProjectList } from "@/features/projects/project-list";
+import { EnvironmentSwitcher } from "@/features/projects/switcher-menu";
+import { useProjectActions } from "@/features/projects/use-project-actions";
+import { useProjectData } from "@/features/projects/use-project-data";
+import { buildReviewItem } from "@/features/recorder/build-review";
 import { Recorder } from "@/features/recorder/recorder";
-import { applyAutomaticRandom } from "@/features/editor/step-value";
-import { HistoryView } from "@/features/dashboard/history-view";
+import { ExecutionToolbar } from "@/features/tests/execution-toolbar";
+import { TestList } from "@/features/tests/test-list";
+import { hasSeenTour, startTour } from "@/lib/tour";
 import { apiRequest as request } from "@/shared/api";
 import { active } from "@/shared/jobs";
 import type { Row } from "@/shared/types/domain";
@@ -97,49 +88,190 @@ const nav: Record<string, [string, typeof Sun, string?, string?]> = {
   ],
   settings: ["Configuración", Settings2],
 };
-const id = () => crypto.randomUUID();
+
 export default function Page() {
   const [fileEdit, setFileEdit] = useState<FileEdit>();
   const [mediaPreview, setMediaPreview] = useState<MediaPreviewItem>();
   const [focusCred, setFocusCred] = useState<"email" | "password">();
   const [credPrompt, setCredPrompt] = useState<CredentialsPromptState>();
-  const [tab, T] = useState("cases"),
-    [modal, M] = useState(""),
-    [v, V] = useState<Row>({}),
-    [error, Err] = useState(""),
-    [dark, Dark] = useState(false),
-    [scope, setScope] = useState<Row>(),
-    [origin, setOrigin] = useState("cases"),
-    [query, Q] = useState(""),
-    [job, J] = useState(0),
-    [busy, B] = useState(false),
-    [filter, Filter] = useState("");
+  const [tab, setTab] = useState("cases");
+  const [modal, setModal] = useState("");
+  const [value, setValue] = useState<Row>({});
+  const [error, setError] = useState("");
+  const [dark, setDark] = useState(false);
+  const [scope, setScope] = useState<Row>();
+  const [origin, setOrigin] = useState("cases");
+  const [query, setQuery] = useState("");
+  const [jobId, setJobId] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState("");
+  const [expanded, setExpanded] = useState(false);
+
   const {
     data,
     projects,
     jobs,
-    project: p,
-    projectData: d,
+    project,
+    projectData,
     env,
-    setEnvId: E,
+    setEnvId,
     draft,
     recording,
     refresh,
     selectProject,
     trackBatch,
-  } = useProjectData(Err);
+  } = useProjectData(setError);
+
   const reviews = useRef(new Map<string, Row>());
-  function clearReview(id: number) {
-    reviews.current.delete("cases" + id);
-    reviews.current.delete("flows" + id);
-  }
   const initial = useRef("");
   const tourChecked = useRef(false);
+
+  const editing = modal === "cases" || modal === "flows";
+  const detail = jobs.find((item) => item.id === jobId);
+  const rows: Row[] = tab === "projects" ? projects : projectData[tab] || [];
+  const visible = rows.filter((item) =>
+    item.name.toLowerCase().includes(query.toLowerCase()),
+  );
+  const library = ["cases", "flows"].includes(tab);
+  const projectDetail = tab === "envs";
+  const runningCases = jobs.filter((item) => item.kind === "cases" && active(item));
+  const history = jobs.filter(
+    (item) =>
+      (!scope || (item.kind === scope.kind && item.result.itemId === scope.id)) &&
+      item.name.toLowerCase().includes(query.toLowerCase()) &&
+      (!filter || item.status === filter),
+  );
   const dirty =
     !!modal &&
     modal !== "detail" &&
     modal !== "credentialsPrompt" &&
-    JSON.stringify(v) !== initial.current;
+    JSON.stringify(value) !== initial.current;
+
+  function clearReview(draftId: number) {
+    reviews.current.delete("cases" + draftId);
+    reviews.current.delete("flows" + draftId);
+  }
+
+  function go(nextTab: string) {
+    setExpanded(false);
+    setScope(undefined);
+    if (nextTab === "record") setOrigin(tab === "flows" ? "flows" : "cases");
+    if (nextTab !== "settings") localStorage.tab = nextTab;
+    setTab(nextTab);
+    setModal("");
+    setQuery("");
+    setFilter("");
+    setError("");
+  }
+
+  function choose(nextProjectId: number, destination = "cases") {
+    if (recording) {
+      go("record");
+      return;
+    }
+    selectProject(nextProjectId);
+    go(destination);
+    refresh(nextProjectId).catch(() => setError("No se pudo abrir el proyecto"));
+  }
+
+  async function task(fn: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function edit(kind: string, item?: Row) {
+    setError("");
+    setModal(kind);
+    const next = item
+      ? structuredClone(item)
+      : {
+          name: "",
+          ...(kind === "envs" ? { vars: "" } : {}),
+        };
+    initial.current = JSON.stringify(next);
+    const cached = item?.draftId && reviews.current.get(kind + item.draftId);
+    setValue(
+      cached && cached.id !== next.id
+        ? { ...cached, id: next.id, name: next.name }
+        : cached || next,
+    );
+  }
+
+  function open(job: Row) {
+    setJobId(job.id);
+    setModal("detail");
+  }
+
+  function dismiss() {
+    if (busy && modal === "deleteProject") return;
+    if (value.draftId) {
+      reviews.current.set(modal + value.draftId, value);
+      toast.info("Borrador conservado en esta pestaña");
+      go(modal);
+    } else if (dirty && !confirm("¿Cerrar sin guardar los cambios?")) {
+      return;
+    }
+    setModal("");
+    setFocusCred(undefined);
+    setError("");
+  }
+
+  function toggleTheme() {
+    localStorage.theme = dark ? "light" : "dark";
+    setDark(!dark);
+  }
+
+  const actions = useProjectActions({
+    project,
+    projects,
+    projectData,
+    env,
+    rows,
+    tab,
+    modal,
+    value,
+    detail,
+    draft,
+    refresh,
+    selectProject,
+    setEnvId,
+    setModal,
+    setError,
+    setFocusCred,
+    setCredPrompt,
+    trackBatch,
+    task,
+    go,
+    choose,
+    edit,
+    open,
+    clearReview,
+  });
+
+  useEffect(() => {
+    setDark(localStorage.theme === "dark");
+    const savedTab = localStorage.tab;
+    if (savedTab && savedTab in nav && savedTab !== "settings") {
+      setTab(savedTab);
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
+
+  useEffect(() => {
+    if (editing) window.scrollTo(0, 0);
+    else if (!modal) setValue({});
+  }, [modal, editing]);
+
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -149,321 +281,25 @@ export default function Page() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  function dismiss() {
-    if (busy && modal === "deleteProject") return;
-    if (v.draftId) {
-      reviews.current.set(modal + v.draftId, v);
-      toast.info("Borrador conservado en esta pestaña");
-      go(modal);
-    } else if (dirty && !confirm("¿Cerrar sin guardar los cambios?")) return;
-    M("");
-    setFocusCred(undefined);
-    Err("");
-  }
+
   useEffect(() => {
-    if (error)
+    if (error) {
       document
         .querySelector('[role="alert"]')
         ?.scrollIntoView({ block: "center" });
+    }
   }, [error, modal]);
-  const [expanded, toggle] = useState(false);
-  const editing = modal === "cases" || modal === "flows";
-  const detail = jobs.find((j) => j.id === job);
+
   useEffect(() => {
-    if (tourChecked.current || !data.loaded || !p || modal || editing) return;
+    if (tourChecked.current || !data.loaded || !project || modal || editing) {
+      return;
+    }
     tourChecked.current = true;
     if (hasSeenTour()) return;
     const timer = setTimeout(() => startTour({ dark }), 600);
     return () => clearTimeout(timer);
-  }, [data.loaded, p, modal, editing, dark]);
-  const rows: Row[] = tab === "projects" ? projects : d[tab] || [];
-  const visible = rows.filter((x) =>
-    x.name.toLowerCase().includes(query.toLowerCase()),
-  );
-  const [title, , noun, subtitle] = nav[tab];
-  useEffect(() => {
-    Dark(localStorage.theme === "dark");
-    const savedTab = localStorage.tab;
-    if (savedTab && savedTab in nav && savedTab !== "settings") {
-      T(savedTab);
-    }
-  }, []);
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-  }, [dark]);
-  useEffect(() => {
-    if (editing) {
-      window.scrollTo(0, 0);
-    } else if (!modal) {
-      V({});
-    }
-  }, [modal, editing]);
-  function go(t: string) {
-    toggle(false);
-    setScope(undefined);
-    if (t === "record") setOrigin(tab === "flows" ? "flows" : "cases");
-    if (t !== "settings") localStorage.tab = t;
-    T(t);
-    M("");
-    Q("");
-    Filter("");
-    Err("");
-  }
-  function choose(n: number, destination = "cases") {
-    if (recording) {
-      go("record");
-      return;
-    }
-    selectProject(n);
-    go(destination);
-    refresh(n).catch(() => Err("No se pudo abrir el proyecto"));
-  }
-  async function task(fn: () => Promise<void>) {
-    B(true);
-    Err("");
-    try {
-      await fn();
-    } catch (e) {
-      Err((e as Error).message);
-    } finally {
-      B(false);
-    }
-  }
-  function edit(k: string, x?: Row) {
-    Err("");
+  }, [data.loaded, project, modal, editing, dark]);
 
-    M(k);
-    const next = x
-      ? structuredClone(x)
-      : {
-          name: "",
-          ...(k === "envs" ? { vars: "" } : {}),
-        };
-    initial.current = JSON.stringify(next);
-    const cached = x?.draftId && reviews.current.get(k + x.draftId);
-    V(
-      cached && cached.id !== next.id
-        ? { ...cached, id: next.id, name: next.name }
-        : cached || next,
-    );
-  }
-  async function persist(patch: Row, draftId?: number, name = p.name) {
-    await request({
-      action: "save",
-      id: p.id,
-      version: p.version,
-      name,
-      data: { ...d, ...patch },
-      draft: draftId,
-    });
-    await refresh();
-    toast.success("Cambios guardados");
-  }
-  async function save(patch: Row, draftId?: number, name = p.name) {
-    await persist(patch, draftId, name);
-    M("");
-  }
-  function commit() {
-    task(async () => {
-      if (modal === "projects") {
-        const r = await request({
-          action: "save",
-          id: v.id,
-          version: v.version,
-          name: v.name,
-          data: v.data || {
-            ...EMPTY_PROJECT_DATA,
-            envs: [
-              {
-                id: id(),
-                url: v.url,
-                name: "Local",
-                vars: "",
-                email: v.email?.trim(),
-                password: v.password,
-              },
-            ],
-          },
-        });
-        await refresh();
-        if (v.id) M("");
-        else choose(r.id, "envs");
-        toast.success("Proyecto guardado");
-        return;
-      }
-      if (modal === "settings") {
-        if (
-          v.retries < 0 ||
-          v.retries > 3 ||
-          v.timeout < 500 ||
-          v.timeout > 60000
-        )
-          throw Error(
-            "Revisa los límites. Espera permitida de 500 a 60000 ms.",
-          );
-        return save({ settings: v });
-      }
-      if (v.steps && !v.steps.some((s: Row) => s.enabled !== false))
-        throw Error("Agrega un paso habilitado.");
-      const { draftId, ...entry } = v;
-      const savedId = v.id || id();
-      const resume = draftId && draft?.result.resume;
-      if (
-        resume &&
-        v.id &&
-        JSON.stringify(d[modal].find((x: Row) => x.id === v.id)) !==
-          JSON.stringify(resume.original)
-      )
-        throw Error(
-          "La prueba original cambió. Guarda el borrador como copia.",
-        );
-      await save(
-        {
-          [modal]: v.id
-            ? d[modal].map((x: Row) => (x.id === v.id ? entry : x))
-            : [...d[modal], { ...entry, id: savedId }],
-        },
-        draftId,
-      );
-      if (draftId) {
-        clearReview(draftId);
-        go(modal);
-      }
-    });
-  }
-  function deleteProject() {
-    task(async () => {
-      const result = await request({
-        action: "deleteProject",
-        id: v.id,
-        version: v.version,
-      });
-      if (p.id === v.id) {
-        const next = projects.find((project) => project.id !== v.id);
-        selectProject(next?.id ?? 0);
-      }
-      go("projects");
-      await refresh();
-      if (result.warning) Err(result.warning);
-      else toast.success("Proyecto eliminado");
-    });
-  }
-  function remove(entries: Row[]) {
-    const ids = new Set(entries.map((r) => r.id));
-    task(async () => {
-      if (tab === "envs" && rows.length === 1)
-        throw Error("Debes conservar un entorno.");
-      if (
-        [...d.flows, ...d.cases].some((c) =>
-          c.steps.some((s: Row) => ids.has(s.target)),
-        )
-      )
-        throw Error("El registro está en uso. Quita primero sus referencias.");
-      if (
-        confirm(
-          entries.length > 1
-            ? "¿Eliminar las " +
-                ids.size +
-                " pruebas seleccionadas? Esta acción no se puede deshacer."
-            : "¿Eliminar " + entries[0].name + "?",
-        )
-      ) {
-        await save({ [tab]: rows.filter((r) => !ids.has(r.id)) });
-      }
-    });
-  }
-  function open(j: Row) {
-    J(j.id);
-    M("detail");
-  }
-  function recommendCredentials(
-    items: Row[],
-    target: Row | undefined,
-    proceed: () => void,
-  ) {
-    const missing = findMissingCredentials(items, d.flows, target);
-    if (!target || !missing.length) return false;
-    setCredPrompt({ target, missing, proceed });
-    M("credentialsPrompt");
-    return true;
-  }
-  function openEnvCredentials(target: Row, error?: string) {
-    setFocusCred(hasEnvEmail(target) ? "password" : "email");
-    edit("envs", target);
-    if (error) Err(error);
-  }
-  async function launch(k: string, x: Row, skipCheck = false) {
-    const envId = (modal === "detail" && detail?.result.envId) || env.id;
-    const target = d.envs.find((e: Row) => e.id === envId);
-    const entry = d[k]?.find?.((item: Row) => item.id === x.id) || x;
-    if (
-      !skipCheck &&
-      recommendCredentials([entry], target, () =>
-        task(() => launch(k, x, true)),
-      )
-    )
-      return;
-    const r = await request({
-      action: "run",
-      kind: k,
-      id: p.id,
-      env: envId,
-      item: x.id,
-    }).catch((error) => {
-      if (error.code === "MISSING_PASSWORD" && target)
-        openEnvCredentials(target);
-      throw error;
-    });
-    if (k === "cases") {
-      M("");
-      if (tab !== "cases") go("cases");
-      E(envId);
-    }
-    await refresh();
-    if (k !== "cases") open(r);
-  }
-  function run(k: string, x: Row) {
-    return task(() => launch(k, x));
-  }
-  function batch(ids: string[], envId = env.id, skipCheck = false) {
-    task(async () => {
-      const target = d.envs.find((e: Row) => e.id === envId);
-      const selected = d.cases.filter((item: Row) => ids.includes(item.id));
-      if (
-        !skipCheck &&
-        recommendCredentials(selected, target, () => batch(ids, envId, true))
-      )
-        return;
-      const result = await request({
-        action: "run",
-        kind: "cases",
-        id: p.id,
-        env: envId,
-        selection: ids,
-        version: p.version,
-      }).catch((error) => {
-        if (error.code === "MISSING_PASSWORD" && target)
-          openEnvCredentials(target);
-        throw error;
-      });
-      trackBatch(result.batchId);
-      await refresh();
-    });
-  }
-  function theme() {
-    localStorage.theme = dark ? "light" : "dark";
-    Dark(!dark);
-  }
-  const library = ["cases", "flows"].includes(tab);
-  const projectDetail = tab === "envs";
-  const config = ["projects", "envs", "files"].includes(tab);
-  const runningCases = jobs.filter((j) => j.kind === "cases" && active(j));
-  const history = jobs.filter(
-    (j) =>
-      (!scope || (j.kind === scope.kind && j.result.itemId === scope.id)) &&
-      j.name.toLowerCase().includes(query.toLowerCase()) &&
-      (!filter || j.status === filter),
-  );
   const search = (
     <div className="relative flex items-center">
       <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
@@ -472,11 +308,12 @@ export default function Page() {
         placeholder="Buscar por nombre…"
         className="pl-9"
         value={query}
-        onChange={(e) => Q(e.target.value)}
+        onChange={(e) => setQuery(e.target.value)}
       />
     </div>
   );
-  const message = error && (
+
+  const alert = error && (
     <div
       className="m-3 whitespace-pre-wrap break-words rounded-lg bg-destructive/10 p-3.5 text-sm text-destructive"
       role="alert"
@@ -484,28 +321,30 @@ export default function Page() {
       {error}
     </div>
   );
+
   const envSwitcher = (
     <EnvironmentSwitcher
-      environments={d.envs}
+      environments={projectData.envs}
       env={env}
       disabled={recording}
-      onSelect={(id) => E(id)}
+      onSelect={setEnvId}
       onNew={() => edit("envs")}
       onEdit={(row) => edit("envs", row)}
       onManage={() => go("envs")}
     />
   );
+
   const form = modal && modal !== "detail" && (
     <EditorForm
       modal={modal}
-      value={v}
-      projectData={d}
-      projectId={p?.id}
+      value={value}
+      projectData={projectData}
+      projectId={project?.id}
       draft={draft}
       busy={busy}
       focusCred={focusCred}
-      onChange={V}
-      onSwitchKind={(kind) => M(kind)}
+      onChange={setValue}
+      onSwitchKind={(kind) => setModal(kind)}
       onShowFiles={setFileEdit}
       onDiscardDraft={(draftId) =>
         task(async () => {
@@ -520,27 +359,17 @@ export default function Page() {
         })
       }
       onDismiss={dismiss}
-      onSubmit={commit}
+      onSubmit={actions.commit}
     />
   );
-  const modalTitle =
-    modal === "deleteProject"
-      ? "¿Eliminar proyecto?"
-      : modal === "credentialsPrompt"
-        ? "Credenciales recomendadas"
-        : modal === "detail"
-          ? detail?.name
-          : modal === "settings"
-            ? "Configuración del proyecto"
-            : (v.id ? "Editar " : "Crear ") + nav[modal]?.[2];
-  const modalAriaLabel =
-    modal === "settings"
-      ? "Configuración del proyecto"
-      : modal === "deleteProject"
-        ? "Eliminar proyecto"
-        : modal === "credentialsPrompt"
-          ? "Credenciales recomendadas"
-          : "Editor";
+
+  const { title: modalTitle, ariaLabel: modalAriaLabel } = getModalMeta(
+    modal,
+    value,
+    detail,
+    nav,
+  );
+
   return (
     <div
       className={
@@ -550,41 +379,30 @@ export default function Page() {
       }
     >
       {editing && (
-        <main className="mx-auto max-w-[1010px] px-6 py-8 pb-44">
-          <div className="mb-6 flex items-center justify-between gap-2 text-[13px] text-muted-foreground">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="pl-0 text-primary hover:bg-transparent hover:text-primary/80"
-              disabled={busy}
-              onClick={dismiss}
-            >
-              ← {nav[modal][0]}
-            </Button>
-            <span>
-              {env.name} · {p.name}
-            </span>
-          </div>
-          <h1 className="text-[28px] font-bold tracking-tight">
-            {v.draftId ? "Revisar " + nav[modal][2] : "Editar " + nav[modal][2]}
-          </h1>
-          {message}
-          {form}
-        </main>
+        <FullPageEditor
+          backLabel={nav[modal][0]}
+          noun={nav[modal][2] || ""}
+          envName={env.name}
+          projectName={project.name}
+          isDraft={!!value.draftId}
+          busy={busy}
+          alert={alert}
+          form={form}
+          onDismiss={dismiss}
+        />
       )}
       <div hidden={editing}>
         <SidebarProvider>
           <AppSidebar
             nav={nav}
             tab={tab}
-            project={p}
+            project={project}
             running={jobs.some(active)}
             dark={dark}
-            onToggleTheme={theme}
+            onToggleTheme={toggleTheme}
             onStartTour={() => startTour({ markSeen: false, dark })}
             onNavigate={(key) =>
-              key === "settings" ? edit(key, d.settings) : go(key)
+              key === "settings" ? edit(key, projectData.settings) : go(key)
             }
           />
           <SidebarInset className="min-w-0">
@@ -592,331 +410,214 @@ export default function Page() {
               nav={nav}
               tab={tab}
               projects={projects}
-              project={p}
+              project={project}
               recording={recording}
               onSelectProject={choose}
               onNewProject={() => edit("projects")}
               onManageProjects={() => go("projects")}
               onNavigate={(key) =>
-                key === "settings" ? edit(key, d.settings) : go(key)
+                key === "settings" ? edit(key, projectData.settings) : go(key)
               }
             />
-            <main className="w-full max-w-[1100px] mx-auto px-6 py-10 pb-36">
-          {p && data.loaded && (
-            <>
-              {tab === "record" && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="mb-3 pl-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
-                  onClick={() => go(origin)}
-                >
-                  ← {nav[origin][0]}
-                </Button>
+            <main className="mx-auto w-full max-w-[1100px] px-6 py-10 pb-36">
+              {project && data.loaded && (
+                <PageHeader
+                  tab={tab}
+                  origin={origin}
+                  nav={nav}
+                  project={project}
+                  draft={draft}
+                  recording={recording}
+                  dark={dark}
+                  busy={busy}
+                  rowsCount={rows.length}
+                  expanded={expanded}
+                  scope={scope}
+                  onNavigate={go}
+                  onToggleSearch={() => setExpanded(!expanded)}
+                  onNewFile={() => setFileEdit({})}
+                  onEditNew={(kind) => edit(kind)}
+                  onRenameProject={(name, done) =>
+                    task(async () => {
+                      await actions.save({}, undefined, name);
+                      done();
+                    })
+                  }
+                />
               )}
-              {projectDetail && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="mb-3 pl-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
-                  onClick={() => go("projects")}
-                >
-                  ← Proyectos
-                </Button>
-              )}
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-                {projectDetail ? (
-                  <>
-                    <ProjectTitle
-                      key={p.id}
-                      name={p.name}
+              {!modal && alert}
+              {!data.loaded ? (
+                <p>Cargando datos…</p>
+              ) : !project ? (
+                <section className="grid max-w-xl gap-4 rounded-xl border border-border bg-card p-6 text-card-foreground">
+                  <h2 className="text-base font-semibold">
+                    Configura tu primer proyecto
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    Solo necesitas un nombre y la URL del sitio que quieres
+                    probar. Crearemos el entorno Local para tu primera
+                    grabación.
+                  </p>
+                  <Button onClick={() => edit("projects")}>
+                    Crear proyecto
+                  </Button>
+                </section>
+              ) : (
+                <>
+                  {tab === "files" && (
+                    <Library
+                      key={project.id}
+                      p={project}
+                      show={setFileEdit}
+                    />
+                  )}
+                  {library && (
+                    <TestList
+                      key={project.id + tab + env.id}
+                      rows={rows}
+                      kind={tab}
+                      jobs={jobs}
+                      env={env}
                       busy={busy}
-                      rename={(name, done) =>
+                      edit={edit}
+                      remove={actions.remove}
+                      run={actions.run}
+                      batch={actions.batch}
+                      toolbar={(selectedCount) => (
+                        <ExecutionToolbar
+                          settings={projectData.settings}
+                          recommended={project.recommended}
+                          selectedCount={selectedCount}
+                          showMode={tab !== "flows"}
+                          busy={busy}
+                          environment={envSwitcher}
+                          open={() => edit("settings", projectData.settings)}
+                          update={(patch) =>
+                            task(() =>
+                              actions.persist({
+                                settings: {
+                                  ...projectData.settings,
+                                  ...patch,
+                                },
+                              }),
+                            )
+                          }
+                        />
+                      )}
+                      expanded={expanded}
+                      open={open}
+                      stop={(ids) =>
                         task(async () => {
-                          await save({}, undefined, name);
-                          done();
+                          await request({
+                            action: "stopSelection",
+                            id: project.id,
+                            ids,
+                          });
+                          await refresh();
                         })
                       }
+                      history={(item) => {
+                        go("jobs");
+                        setScope({ ...item, kind: tab });
+                      }}
                     />
-                    <Button onClick={() => go("cases")}>
-                      Ver pruebas <ArrowRight />
-                    </Button>
-                  </>
-                ) : (
-                  <div>
-                    <h1 className="text-3xl font-bold tracking-tight">
-                      {tab === "record"
-                        ? draft
-                          ? draft.name
-                          : origin === "flows"
-                            ? "Nuevo flujo"
-                            : "¿Qué quieres probar?"
-                        : title}
-                    </h1>
-                    {config && !projectDetail && (
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {subtitle}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {library && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-1">
-                      {tab === "cases" && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-muted-foreground hover:text-foreground"
-                          title="Guía de Mis pruebas"
-                          aria-label="Guía de Mis pruebas"
-                          onClick={() => startCasesTour({ dark })}
-                        >
-                          <HelpCircle />
-                        </Button>
-                      )}
-                      {rows.length > 0 && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-muted-foreground hover:text-foreground"
-                          data-tour={tab === "cases" ? "cases-search" : undefined}
-                          title="Buscar y filtrar"
-                          aria-label="Buscar y filtrar"
-                          aria-expanded={expanded}
-                          onClick={() => toggle(!expanded)}
-                        >
-                          {expanded ? <X /> : <Search />}
-                        </Button>
-                      )}
-                    </div>
-                    <Button
-                      data-tour={tab === "cases" ? "cases-create" : undefined}
-                      onClick={() => go("record")}
-                    >
-                      {draft ? <CircleDot /> : <Plus />}
-                      {draft
-                        ? recording
-                          ? "Ver grabación"
-                          : "Revisar borrador"
-                        : tab === "flows"
-                          ? "Nuevo flujo"
-                          : "Crear prueba"}
-                    </Button>
-                  </div>
-                )}
-                {config && !projectDetail && (
-                  <Button
-                    onClick={() =>
-                      tab === "files" ? setFileEdit({}) : edit(tab)
-                    }
-                  >
-                    <Plus />
-                    {tab === "files" ? "Subir archivo" : "Nuevo " + noun}
-                  </Button>
-                )}
-                {scope && (
-                  <Button variant="outline" onClick={() => go("jobs")}>
-                    {scope.name}
-                    <X />
-                  </Button>
-                )}
-              </div>
-              {draft && !library && tab !== "record" && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="mb-4"
-                  onClick={() => go("record")}
-                >
-                  <CircleDot />
-                  {recording
-                    ? "Grabación en curso"
-                    : "Revisar grabación"} · {draft.name}
-                  <ArrowRight />
-                </Button>
-              )}
-            </>
-          )}
-          {!modal && message}
-          {!data.loaded ? (
-            <p>Cargando datos…</p>
-          ) : !p ? (
-            <section className="grid max-w-xl gap-4 rounded-xl border border-border bg-card p-6 text-card-foreground">
-              <h2 className="text-base font-semibold">
-                Configura tu primer proyecto
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Solo necesitas un nombre y la URL del sitio que quieres probar.
-                Crearemos el entorno Local para tu primera grabación.
-              </p>
-              <Button onClick={() => edit("projects")}>Crear proyecto</Button>
-            </section>
-          ) : (
-            <>
-              {tab === "files" && (
-                <Library key={p.id} p={p} show={setFileEdit} />
-              )}
-              {library && (
-                <TestList
-                  key={p.id + tab + env.id}
-                  rows={rows}
-                  kind={tab}
-                  jobs={jobs}
-                  env={env}
-                  busy={busy}
-                  edit={edit}
-                  remove={remove}
-                  run={run}
-                  batch={batch}
-                  toolbar={(selectedCount) => (
-                    <ExecutionToolbar
-                      settings={d.settings}
-                      recommended={p.recommended}
-                      selectedCount={selectedCount}
-                      showMode={tab !== "flows"}
+                  )}
+                  {projectDetail && (
+                    <ProjectDetails
+                      project={project}
+                      env={env}
+                      recording={recording}
+                      useEnv={setEnvId}
+                      edit={edit}
+                      remove={(row) => actions.remove([row])}
+                    />
+                  )}
+                  {tab === "projects" && (
+                    <ProjectList
+                      projects={visible}
                       busy={busy}
-                      environment={envSwitcher}
-                      open={() => edit("settings", d.settings)}
-                      update={(patch) =>
-                        task(() =>
-                          persist({ settings: { ...d.settings, ...patch } }),
+                      recording={recording}
+                      search={search}
+                      onOpen={(projectId) =>
+                        project.id === projectId
+                          ? go("envs")
+                          : choose(projectId, "envs")
+                      }
+                      onRename={(item) => edit("projects", item)}
+                      onDelete={(item) => edit("deleteProject", item)}
+                    />
+                  )}
+                  {tab === "jobs" && (
+                    <HistoryView
+                      jobs={history}
+                      filter={filter}
+                      search={search}
+                      onFilterChange={setFilter}
+                      onRefresh={() => task(() => refresh())}
+                      onOpen={open}
+                    />
+                  )}
+                  {tab === "record" && (
+                    <Recorder
+                      key={project.id}
+                      d={projectData}
+                      env={env}
+                      dark={dark}
+                      onSelectEnv={setEnvId}
+                      flowMode={origin === "flows"}
+                      draft={draft}
+                      busy={busy}
+                      send={(body) =>
+                        task(async () => {
+                          await request({ id: project.id, ...body });
+                          if (body.command === "discard") {
+                            clearReview(body.id);
+                          }
+                          await refresh();
+                        })
+                      }
+                      review={(kind, steps) =>
+                        edit(
+                          kind,
+                          buildReviewItem(kind, steps, draft, projectData),
                         )
                       }
                     />
                   )}
-                  expanded={expanded}
-                  open={open}
-                  stop={(ids) =>
-                    task(async () => {
-                      await request({ action: "stopSelection", id: p.id, ids });
-                      await refresh();
-                    })
-                  }
-                  history={(x) => {
-                    go("jobs");
-                    setScope({ ...x, kind: tab });
-                  }}
-                />
+                </>
               )}
-              {projectDetail && (
-                <ProjectDetails
-                  project={p}
-                  env={env}
-                  recording={recording}
-                  useEnv={E}
-                  edit={edit}
-                  remove={(row) => remove([row])}
-                />
-              )}
-              {tab === "projects" && (
-                <ProjectList
-                  projects={visible}
-                  busy={busy}
-                  recording={recording}
-                  search={search}
-                  onOpen={(projectId) =>
-                    p.id === projectId ? go("envs") : choose(projectId, "envs")
-                  }
-                  onRename={(project) => edit("projects", project)}
-                  onDelete={(project) => edit("deleteProject", project)}
-                />
-              )}
-              {tab === "jobs" && (
-                <HistoryView
-                  jobs={history}
-                  filter={filter}
-                  search={search}
-                  onFilterChange={Filter}
-                  onRefresh={() => task(() => refresh())}
-                  onOpen={open}
-                />
-              )}
-
-              {tab === "record" && (
-                <Recorder
-                  key={p.id}
-                  d={d}
-                  env={env}
-                  dark={dark}
-                  onSelectEnv={(id) => E(id)}
-                  flowMode={origin === "flows"}
-                  draft={draft}
-                  busy={busy}
-                  send={(body) =>
-                    task(async () => {
-                      await request({ id: p.id, ...body });
-                      if (body.command === "discard") clearReview(body.id);
-                      await refresh();
-                    })
-                  }
-                  review={(kind, steps) => {
-                    const resume = draft.result.resume;
-                    if (resume) {
-                      const original = resume.original;
-                      const changed =
-                        JSON.stringify(
-                          d[kind].find((x: Row) => x.id === original.id),
-                        ) !== JSON.stringify(original);
-                      edit(kind, {
-                        ...original,
-                        ...(changed
-                          ? { id: undefined, name: original.name + " (copia)" }
-                          : {}),
-                        draftId: draft.id,
-                        steps: [
-                          ...applyAutomaticRandom(steps, resume.until),
-                          ...original.steps.slice(resume.until),
-                        ],
-                      });
-                    } else
-                      edit(kind, {
-                        draftId: draft.id,
-                        name: draft.name === "Grabación" ? "" : draft.name,
-                        steps: applyAutomaticRandom(steps),
-                      });
-                  }}
-                />
-              )}
-            </>
-          )}
-        </main>
-        {tab !== "cases" && runningCases.length > 0 && (
-          <Button
-            type="button"
-            variant="outline"
-            className="fixed right-4 bottom-4 z-20 h-11 rounded-xl bg-card px-4 shadow-lg"
-            onClick={() => {
-              E(runningCases[0].result.envId);
-              go("cases");
-            }}
-          >
-            <LoaderCircle className="motion-safe:animate-spin text-primary" />
-            {runningCases.length === 1
-              ? "1 prueba activa"
-              : runningCases.length + " pruebas activas"}
-            <ArrowRight />
-          </Button>
-        )}
+            </main>
+            {tab !== "cases" && runningCases.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                className="fixed right-4 bottom-4 z-20 h-11 rounded-xl bg-card px-4 shadow-lg"
+                onClick={() => {
+                  setEnvId(runningCases[0].result.envId);
+                  go("cases");
+                }}
+              >
+                <LoaderCircle className="text-primary motion-safe:animate-spin" />
+                {runningCases.length === 1
+                  ? "1 prueba activa"
+                  : runningCases.length + " pruebas activas"}
+                <ArrowRight />
+              </Button>
+            )}
           </SidebarInset>
         </SidebarProvider>
       </div>
       <EditorModal
         modal={modal}
         editing={editing}
-        value={v}
+        value={value}
         detail={detail}
-        projectData={d}
+        projectData={projectData}
         busy={busy}
         credPrompt={credPrompt}
         title={modalTitle}
         ariaLabel={modalAriaLabel}
-        alert={message}
+        alert={alert}
         form={form}
         kindLabel={(kind) => nav[kind][2] || ""}
         onDismiss={dismiss}
@@ -924,42 +625,43 @@ export default function Page() {
           if (!credPrompt) return;
           const next = credPrompt.proceed;
           setCredPrompt(undefined);
-          M("");
+          setModal("");
           next();
         }}
         onAddCredentials={() => {
           if (!credPrompt) return;
           const target = credPrompt.target;
           setCredPrompt(undefined);
-          openEnvCredentials(target);
+          actions.openEnvCredentials(target);
         }}
-        onDeleteProject={deleteProject}
-        onStopJob={(jobId) =>
+        onDeleteProject={actions.deleteProject}
+        onStopJob={(id) =>
           task(async () => {
-            await request({ action: "stop", id: jobId });
+            await request({ action: "stop", id });
             await refresh();
           })
         }
         onEdit={edit}
-        onRun={run}
+        onRun={actions.run}
         onPreview={setMediaPreview}
       />
-      {fileEdit && p && (
+      {fileEdit && project && (
         <FileDialog
-          p={p}
+          p={project}
           action={fileEdit}
           close={() => setFileEdit(undefined)}
           done={async (file) => {
             await refresh();
-            if (file && fileEdit.step !== undefined)
-              V({
-                ...v,
-                steps: v.steps.map((s: Row, i: number) =>
+            if (file && fileEdit.step !== undefined) {
+              setValue({
+                ...value,
+                steps: value.steps.map((step: Row, i: number) =>
                   i === fileEdit.step
-                    ? { ...s, fileId: file.id, value: "" }
-                    : s,
+                    ? { ...step, fileId: file.id, value: "" }
+                    : step,
                 ),
               });
+            }
             setFileEdit(undefined);
           }}
         />

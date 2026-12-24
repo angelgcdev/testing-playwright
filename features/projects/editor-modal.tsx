@@ -250,3 +250,79 @@ export function EditorModal({
     </>
   );
 }
+
+type FullPageEditorProps = {
+  backLabel: string;
+  noun: string;
+  envName: string;
+  projectName: string;
+  isDraft: boolean;
+  busy: boolean;
+  alert: ReactNode;
+  form: ReactNode;
+  onDismiss: () => void;
+};
+
+export function FullPageEditor({
+  backLabel,
+  noun,
+  envName,
+  projectName,
+  isDraft,
+  busy,
+  alert,
+  form,
+  onDismiss,
+}: FullPageEditorProps) {
+  return (
+    <main className="mx-auto max-w-[1010px] px-6 py-8 pb-44">
+      <div className="mb-6 flex items-center justify-between gap-2 text-[13px] text-muted-foreground">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="pl-0 text-primary hover:bg-transparent hover:text-primary/80"
+          disabled={busy}
+          onClick={onDismiss}
+        >
+          ← {backLabel}
+        </Button>
+        <span>
+          {envName} · {projectName}
+        </span>
+      </div>
+      <h1 className="text-[28px] font-bold tracking-tight">
+        {isDraft ? "Revisar " + noun : "Editar " + noun}
+      </h1>
+      {alert}
+      {form}
+    </main>
+  );
+}
+
+export function getModalMeta(
+  modal: string,
+  value: Row,
+  detail: Row | undefined,
+  nav: Record<string, [string, unknown, string?, string?]>,
+) {
+  const title =
+    modal === "deleteProject"
+      ? "¿Eliminar proyecto?"
+      : modal === "credentialsPrompt"
+        ? "Credenciales recomendadas"
+        : modal === "detail"
+          ? detail?.name
+          : modal === "settings"
+            ? "Configuración del proyecto"
+            : (value.id ? "Editar " : "Crear ") + nav[modal]?.[2];
+  const ariaLabel =
+    modal === "settings"
+      ? "Configuración del proyecto"
+      : modal === "deleteProject"
+        ? "Eliminar proyecto"
+        : modal === "credentialsPrompt"
+          ? "Credenciales recomendadas"
+          : "Editor";
+  return { title, ariaLabel };
+}
