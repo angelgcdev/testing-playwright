@@ -119,7 +119,7 @@ export function JobDetail({
         </div>
       )}
 
-      <div className="divide-y divide-border rounded-xl border border-border">
+      <div className="divide-y divide-border/50">
         {detail.result.steps.map((step: Row, index: number) => (
           <div key={index}>
             <div className="flex flex-wrap items-center gap-4 px-4 py-4 text-sm hover:bg-muted/40">

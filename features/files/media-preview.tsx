@@ -164,7 +164,7 @@ export function MediaPreviewModal({
                 download
                 title="Descargar"
                 aria-label="Descargar evidencia"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-secondary text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
               >
                 <Download className="size-4" />
               </a>
@@ -174,7 +174,7 @@ export function MediaPreviewModal({
                 rel="noreferrer"
                 title="Abrir en pestaña nueva"
                 aria-label="Abrir en pestaña nueva"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-secondary text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
               >
                 <ExternalLink className="size-4" />
               </a>

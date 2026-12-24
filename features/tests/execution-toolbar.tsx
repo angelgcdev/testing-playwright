@@ -225,7 +225,7 @@ export function ExecutionToolbar({
           />
         )}
         <Hint text="Abre una ventana del navegador durante la ejecución.">
-          <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-input bg-card px-4 text-sm font-medium transition-colors hover:bg-accent">
+          <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl bg-secondary px-4 text-sm font-medium text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
             <Eye className="size-4 text-muted-foreground" />
             <span>Mostrar navegador</span>
             <Switch

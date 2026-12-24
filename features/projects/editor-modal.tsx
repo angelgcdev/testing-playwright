@@ -98,7 +98,7 @@ export function EditorForm({
           </div>
         </details>
       )}
-      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-card py-4">
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 bg-card py-4">
         {value.draftId && (
           <Button
             type="button"
@@ -224,7 +224,7 @@ export function EditorModal({
           aria-describedby={undefined}
           className="w-full gap-0 overflow-y-auto p-0 sm:max-w-[480px]"
         >
-          <SheetHeader className="sticky top-0 z-10 border-b border-border bg-card px-4 py-4 md:px-6">
+          <SheetHeader className="sticky top-0 z-10 bg-card px-4 py-4 md:px-6">
             <SheetTitle>{title}</SheetTitle>
           </SheetHeader>
           {modal === "envs" && modalBody}
@@ -241,7 +241,7 @@ export function EditorModal({
           aria-describedby={undefined}
           className={dialogClass}
         >
-          <DialogHeader className="sticky top-0 z-10 border-b border-border bg-card px-4 py-4 md:px-6">
+          <DialogHeader className="sticky top-0 z-10 bg-card px-4 py-4 md:px-6">
             <DialogTitle>{title}</DialogTitle>
           </DialogHeader>
           {modal && !editing && modal !== "envs" && modalBody}
