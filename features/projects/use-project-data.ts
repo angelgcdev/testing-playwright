@@ -23,6 +23,13 @@ export const EMPTY_PROJECT_DATA = {
   },
 };
 
+const envStorageKey = (projectId: number) => `env:${projectId}`;
+
+function readSavedEnv(projectId: number) {
+  if (!projectId || typeof window === "undefined") return "";
+  return localStorage.getItem(envStorageKey(projectId)) || "";
+}
+
 export function useProjectData(onError: (message: string) => void) {
   const batches = useRef<string[]>([]);
   const sequence = useRef(0);
@@ -35,8 +42,10 @@ export function useProjectData(onError: (message: string) => void) {
   const jobs: Row[] = data.jobs;
   const project = projects.find((item) => item.id === pid) || projects[0];
   const projectData: Row = project?.data || EMPTY_PROJECT_DATA;
+  const activeProjectId = project?.id || 0;
+  const effectiveEnvId = eid || readSavedEnv(activeProjectId);
   const env =
-    projectData.envs.find((item: Row) => item.id === eid) ||
+    projectData.envs.find((item: Row) => item.id === effectiveEnvId) ||
     projectData.envs[0];
   const draft = data.draft;
   const recording =
@@ -66,6 +75,15 @@ export function useProjectData(onError: (message: string) => void) {
     setData({ ...response, loaded: true });
   }
 
+  function selectEnv(nextEnvId: string) {
+    if (activeProjectId) {
+      if (nextEnvId)
+        localStorage.setItem(envStorageKey(activeProjectId), nextEnvId);
+      else localStorage.removeItem(envStorageKey(activeProjectId));
+    }
+    setEid(nextEnvId);
+  }
+
   function selectProject(nextProjectId: number) {
     currentProjectId.current = nextProjectId;
     batches.current = [];
@@ -73,12 +91,13 @@ export function useProjectData(onError: (message: string) => void) {
     else localStorage.removeItem("project");
     setData((prev: Row) => ({ ...prev, loaded: false, jobs: [], draft: null }));
     setPid(nextProjectId);
-    setEid("");
+    setEid(readSavedEnv(nextProjectId));
   }
 
   useEffect(() => {
     currentProjectId.current = Number(localStorage.project) || 0;
     setPid(currentProjectId.current);
+    setEid(readSavedEnv(currentProjectId.current));
     refresh().catch(() =>
       onError("No se pudo conectar. Comprueba MySQL en Laragon."),
     );
@@ -103,7 +122,7 @@ export function useProjectData(onError: (message: string) => void) {
     project,
     projectData,
     env,
-    setEnvId: setEid,
+    setEnvId: selectEnv,
     draft,
     recording,
     refresh,
