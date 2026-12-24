@@ -41,7 +41,7 @@ export function HistoryView({
 }: HistoryViewProps) {
   return (
     <section className="overflow-hidden rounded-2xl bg-card text-card-foreground shadow-card">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/50 px-4 py-4 md:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/50 px-4 py-5 md:px-6">
         {search}
         <div className="flex flex-wrap items-center gap-2">
           <Select

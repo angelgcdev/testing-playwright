@@ -110,9 +110,9 @@ export function Recorder({
   if (!draft)
     return (
       <>
-        <Card className="mx-auto max-w-[572px] p-4 md:p-6">
+        <Card className="mx-auto max-w-2xl p-10 md:p-12">
         <form
-          className="grid gap-4 md:gap-6"
+          className="grid gap-6 md:gap-8"
           onSubmit={(e) => {
             e.preventDefault();
             if (urlError) return;
@@ -141,6 +141,7 @@ export function Recorder({
               autoFocus
               required
               maxLength={100}
+              className="h-11 px-4"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={
@@ -160,7 +161,7 @@ export function Recorder({
             <Input
               id="start-url"
               type="url"
-              className="font-mono"
+              className="h-11 px-4 font-mono"
               required={!flow}
               spellCheck={false}
               aria-invalid={!!visibleError}
@@ -256,7 +257,11 @@ export function Recorder({
               </div>
             </details>
           )}
-          <Button size="lg" disabled={busy || !name.trim() || !!urlError}>
+          <Button
+            size="lg"
+            className="h-11 w-full sm:w-auto sm:justify-self-center sm:px-8"
+            disabled={busy || !name.trim() || !!urlError}
+          >
             <CircleDot />
             {busy ? "Abriendo navegador…" : "Iniciar grabación"}
           </Button>

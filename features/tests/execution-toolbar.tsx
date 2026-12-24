@@ -187,7 +187,7 @@ export function ExecutionToolbar({
       <div
         role="group"
         aria-label="Ejecución del proyecto"
-        className="-mt-1 mb-4 flex flex-wrap items-center gap-2"
+        className="mb-6 flex flex-wrap items-center gap-3 md:mb-8"
         data-tour="cases-runbar"
       >
         <Choice

@@ -55,6 +55,8 @@ export function PageHeader({
   const projectDetail = tab === "envs";
   const config = ["projects", "envs", "files"].includes(tab);
 
+  const centerRecord = tab === "record" && !draft;
+
   return (
     <>
       {tab === "record" && (
@@ -79,7 +81,13 @@ export function PageHeader({
           ← Proyectos
         </Button>
       )}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div
+        className={
+          centerRecord
+            ? "mb-8 flex flex-col items-center text-center md:mb-10"
+            : "mb-8 flex flex-wrap items-center justify-between gap-4 md:mb-10"
+        }
+      >
         {projectDetail ? (
           <>
             <ProjectTitle

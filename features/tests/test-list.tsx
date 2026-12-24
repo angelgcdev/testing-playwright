@@ -213,16 +213,16 @@ export function TestList({
           </p>
         </Card>
       ) : (
-        <section className="border-t border-border">
+        <section className="border-t border-border/50">
           {selecting && (
             <div
-              className={`flex min-h-[50px] flex-wrap items-center justify-between gap-1.5 border-b border-border px-2 py-1.5 text-[13px] font-medium text-muted-foreground ${
-                selected.length ? "bg-accent" : "bg-muted"
+              className={`flex min-h-[52px] flex-wrap items-center justify-between gap-2 border-b border-border/50 px-4 py-2.5 text-[13px] font-medium text-muted-foreground ${
+                selected.length ? "bg-accent" : "bg-muted/60"
               }`}
               data-active={!!selected.length}
               data-tour="cases-selection"
             >
-              <label className="flex min-h-9 cursor-pointer items-center gap-3.5">
+              <label className="flex min-h-9 cursor-pointer items-center gap-3">
                 <Checkbox
                   aria-label="Seleccionar todas las pruebas visibles"
                   checked={all ? true : selected.length > 0 ? "indeterminate" : false}
@@ -305,8 +305,8 @@ export function TestList({
               job.result.steps.findLast((s: Row) => s.status === "Fallida");
             return (
               <div
-                className={`flex min-h-[76px] items-center gap-4 border-b border-border px-1.5 py-4 transition-colors ${
-                  checked.includes(x.id) ? "bg-accent" : "hover:bg-muted/50"
+                className={`flex min-h-[84px] items-center gap-4 border-b border-border/50 px-4 py-5 transition-colors ${
+                  checked.includes(x.id) ? "bg-accent" : "hover:bg-muted/40"
                 }`}
                 key={x.id}
                 data-selected={checked.includes(x.id)}
