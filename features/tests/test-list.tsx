@@ -19,7 +19,22 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { active, duration } from "@/shared/jobs";
 import type { Row } from "@/shared/types/domain";
 
@@ -100,25 +115,7 @@ export function TestList({
   const selecting = kind === "cases";
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState(""),
-    [checked, check] = useState<string[]>([]),
-    [menu, setMenu] = useState("");
-  useEffect(() => {
-    if (!menu) return;
-    function close(e: Event) {
-      if (
-        e instanceof KeyboardEvent
-          ? e.key === "Escape"
-          : !(e.target as Element).closest(".more")
-      )
-        setMenu("");
-    }
-    document.addEventListener("click", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("click", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [menu]);
+    [checked, check] = useState<string[]>([]);
   useEffect(() => {
     if (!expanded) {
       setQuery("");
@@ -171,19 +168,25 @@ export function TestList({
               }}
             />
           </label>
-          <select
-            aria-label="Filtrar por resultado"
-            value={filter}
-            onChange={(e) => {
+          <Select
+            value={filter || "__all__"}
+            onValueChange={(value) => {
               check([]);
-              setFilter(e.target.value);
+              setFilter(value === "__all__" ? "" : value);
             }}
           >
-            <option value="">Todos los resultados</option>
-            {Array.from(new Set<string>(rows.map(status))).map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="Filtrar por resultado" className="w-[190px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">Todos los resultados</SelectItem>
+              {Array.from(new Set<string>(rows.map(status))).map((s) => (
+                <SelectItem key={s} value={s}>
+                  {s}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       )}
       {!visible.length ? (
@@ -213,14 +216,12 @@ export function TestList({
               data-tour="cases-selection"
             >
               <label>
-                <input
+                <Checkbox
                   aria-label="Seleccionar todas las pruebas visibles"
-                  type="checkbox"
-                  ref={(el) => {
-                    if (el) el.indeterminate = selected.length > 0 && !all;
-                  }}
-                  checked={all}
-                  onChange={() => check(all ? [] : visible.map((x) => x.id))}
+                  checked={all ? true : selected.length > 0 ? "indeterminate" : false}
+                  onCheckedChange={() =>
+                    check(all ? [] : visible.map((x) => x.id))
+                  }
                 />
                 <span aria-live="polite">
                   {!selected.length
@@ -302,13 +303,12 @@ export function TestList({
                 data-selected={checked.includes(x.id)}
               >
                 {selecting && (
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label={"Seleccionar " + x.name}
                     checked={checked.includes(x.id)}
-                    onChange={(e) =>
+                    onCheckedChange={(value) =>
                       check(
-                        e.target.checked
+                        value === true
                           ? [...checked, x.id]
                           : checked.filter((k) => k !== x.id),
                       )
@@ -430,49 +430,55 @@ export function TestList({
                       </>
                     )}
                   </Button>
-                  <div className="more">
-                    <button
-                      aria-label={"Opciones de " + x.name}
-                      aria-expanded={menu === x.id}
-                      onClick={() => setMenu(menu === x.id ? "" : x.id)}
-                    >
-                      <Ellipsis />
-                    </button>
-                    {menu === x.id && (
-                      <div className="popup" onClick={() => setMenu("")}>
-                        <button onClick={() => edit(kind, x)}>
-                          <Pencil />
-                          Editar
-                        </button>
-                        <button
-                          onClick={() =>
-                            edit(kind, {
-                              ...x,
-                              id: undefined,
-                              name: x.name + " (copia)",
-                            })
-                          }
-                        >
-                          <Copy />
-                          Duplicar
-                        </button>
-                        {job && (
-                          <button onClick={() => open(job)}>
-                            <Clock />
-                            Ver resultado
-                          </button>
-                        )}
-                        <button onClick={() => history(x)}>
-                          <History />
-                          Ver historial
-                        </button>
-                        <button onClick={() => remove([x])}>
-                          <Trash2 />
-                          Eliminar
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        aria-label={"Opciones de " + x.name}
+                      >
+                        <Ellipsis />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-44">
+                      <DropdownMenuItem onSelect={() => edit(kind, x)}>
+                        <Pencil />
+                        Editar
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() =>
+                          edit(kind, {
+                            ...x,
+                            id: undefined,
+                            name: x.name + " (copia)",
+                          })
+                        }
+                      >
+                        <Copy />
+                        Duplicar
+                      </DropdownMenuItem>
+                      {job && (
+                        <DropdownMenuItem onSelect={() => open(job)}>
+                          <Clock />
+                          Ver resultado
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem onSelect={() => history(x)}>
+                        <History />
+                        Ver historial
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onSelect={() => remove([x])}
+                      >
+                        <Trash2 />
+                        Eliminar
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
             );

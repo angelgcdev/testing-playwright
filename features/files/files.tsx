@@ -19,6 +19,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { imageType, maxSize, references, type Asset } from "@/shared/files";
 import type { Row } from "@/shared/types/domain";
 
@@ -112,18 +119,24 @@ export function Library({ p, show }: { p: Row; show: ShowFiles }) {
           <small>
             {visible.length} de {all.length}
           </small>
-          <select
-            aria-label="Filtrar formato"
-            value={filter}
-            onChange={(e) => F(e.target.value)}
+          <Select
+            value={filter || "__all__"}
+            onValueChange={(value) => F(value === "__all__" ? "" : value)}
           >
-            <option value="">Todos los formatos</option>
-            {[...new Set(all.map((f) => ext(f.originalName)))]
-              .sort()
-              .map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-          </select>
+            <SelectTrigger aria-label="Filtrar formato" className="w-[180px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">Todos los formatos</SelectItem>
+              {[...new Set(all.map((f) => ext(f.originalName)))]
+                .sort()
+                .map((x) => (
+                  <SelectItem key={x} value={x}>
+                    {x}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
       {!visible.length && (

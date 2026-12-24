@@ -39,6 +39,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Sheet,
   SheetContent,
@@ -527,11 +535,12 @@ export default function Page() {
       (!filter || j.status === filter),
   );
   const search = (
-    <div className="search">
-      <Search />
-      <input
+    <div className="relative flex items-center">
+      <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
+      <Input
         aria-label="Buscar"
         placeholder="Buscar por nombre…"
+        className="pl-9"
         value={query}
         onChange={(e) => Q(e.target.value)}
       />
@@ -936,23 +945,33 @@ export default function Page() {
                   <div className="sectionline">
                     {search}
                     <div className="actions">
-                      <select
-                        aria-label="Estado"
-                        value={filter}
-                        onChange={(e) => Filter(e.target.value)}
+                      <Select
+                        value={filter || "__all__"}
+                        onValueChange={(value) =>
+                          Filter(value === "__all__" ? "" : value)
+                        }
                       >
-                        <option value="">Todos los estados</option>
-                        {[
-                          "Exitosa",
-                          "Fallida",
-                          "Pendiente",
-                          "En curso",
-                          "Detenida",
-                          "Interrumpida",
-                        ].map((x) => (
-                          <option key={x}>{x}</option>
-                        ))}
-                      </select>
+                        <SelectTrigger aria-label="Estado" className="w-[180px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__all__">
+                            Todos los estados
+                          </SelectItem>
+                          {[
+                            "Exitosa",
+                            "Fallida",
+                            "Pendiente",
+                            "En curso",
+                            "Detenida",
+                            "Interrumpida",
+                          ].map((x) => (
+                            <SelectItem key={x} value={x}>
+                              {x}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       {tool(RefreshCw, "Actualizar", () =>
                         task(() => refresh()),
                       )}

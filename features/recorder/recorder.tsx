@@ -13,6 +13,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { Row } from "@/shared/types/domain";
 
 function safeOrigin(value: string) {
@@ -215,17 +222,29 @@ export function Recorder({
           {!!d.flows.length && (
             <details>
               <summary>Opciones avanzadas</summary>
-              <label>
-                Empezar con pasos guardados
-                <select value={flow} onChange={(e) => F(e.target.value)}>
-                  <option value="">Empezar sin pasos previos</option>
-                  {d.flows.map((f: Row) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="mt-2 grid gap-1.5">
+                <Label>Empezar con pasos guardados</Label>
+                <Select
+                  value={flow || "__none__"}
+                  onValueChange={(value) =>
+                    F(value === "__none__" ? "" : value)
+                  }
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">
+                      Empezar sin pasos previos
+                    </SelectItem>
+                    {d.flows.map((f: Row) => (
+                      <SelectItem key={f.id} value={f.id}>
+                        {f.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </details>
           )}
           <Button disabled={busy || !name.trim() || !!urlError}>

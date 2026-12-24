@@ -3,6 +3,13 @@ import { ChevronDown, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 
 const DEFAULT_EXECUTION_OPTIONS = {
@@ -99,7 +106,7 @@ export function ExecutionSettings({ v, set }: Props) {
         </summary>
         <div className="mt-4 grid gap-6">
           <section className="grid gap-3">
-            <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-[var(--legacy-muted)]">
+            <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Tiempos
             </h4>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -124,9 +131,9 @@ export function ExecutionSettings({ v, set }: Props) {
             </div>
           </section>
 
-          <section className="grid gap-4 border-t border-[var(--line)] pt-6">
+          <section className="grid gap-4 border-t border-border pt-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-[var(--legacy-muted)]">
+              <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Pantalla y ventanas
               </h4>
               <div className="flex flex-wrap gap-2">
@@ -134,9 +141,11 @@ export function ExecutionSettings({ v, set }: Props) {
                   const active =
                     v.width === preset.width && v.height === preset.height;
                   return (
-                    <button
+                    <Button
                       key={preset.label}
                       type="button"
+                      size="sm"
+                      variant={active ? "secondary" : "outline"}
                       onClick={() =>
                         set({
                           ...v,
@@ -144,14 +153,14 @@ export function ExecutionSettings({ v, set }: Props) {
                           height: preset.height,
                         })
                       }
-                      className={`rounded-md border px-3 py-1 text-[11px] font-medium transition-colors ${
+                      className={
                         active
-                          ? "border-[var(--purple)] bg-[var(--purple)]/10 text-[var(--purple)]"
-                          : "border-[var(--line)] bg-transparent text-[var(--legacy-muted)] hover:bg-[var(--track)] hover:text-[var(--ink)]"
-                      }`}
+                          ? "h-7 border border-primary/40 px-2.5 text-[11px] text-primary"
+                          : "h-7 px-2.5 text-[11px] text-muted-foreground"
+                      }
                     >
                       {preset.label}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -160,21 +169,26 @@ export function ExecutionSettings({ v, set }: Props) {
               {number("width", "Ancho", "px", 320, 2560, DEFAULT_EXECUTION_OPTIONS.width)}
               {number("height", "Alto", "px", 400, 1600, DEFAULT_EXECUTION_OPTIONS.height)}
             </div>
-            <label className="grid content-start gap-1 text-[13px] font-medium text-[var(--ink)]">
-              <span>Ventanas en paralelo</span>
-              <select
+            <div className="grid content-start gap-1.5">
+              <Label>Ventanas en paralelo</Label>
+              <Select
                 value={v.windowLayout ?? DEFAULT_EXECUTION_OPTIONS.windowLayout}
-                onChange={(e) => change("windowLayout", e.target.value)}
+                onValueChange={(value) => change("windowLayout", value)}
               >
-                <option value="tile">Mosaico</option>
-                <option value="cascade">Cascada</option>
-                <option value="center">Centradas</option>
-              </select>
-            </label>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tile">Mosaico</SelectItem>
+                  <SelectItem value="cascade">Cascada</SelectItem>
+                  <SelectItem value="center">Centradas</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </section>
 
-          <section className="grid gap-3 border-t border-[var(--line)] pt-6">
-            <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-[var(--legacy-muted)]">
+          <section className="grid gap-3 border-t border-border pt-6">
+            <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Estabilidad y limpieza
             </h4>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -183,14 +197,14 @@ export function ExecutionSettings({ v, set }: Props) {
             </div>
           </section>
 
-          <div className="flex justify-end border-t border-[var(--line)] pt-4">
+          <div className="flex justify-end border-t border-border pt-4">
             <Button
               type="button"
               variant="ghost"
               size="sm"
               disabled={isDefault}
               onClick={() => set({ ...v, ...DEFAULT_EXECUTION_OPTIONS })}
-              className="text-xs text-[var(--legacy-muted)] hover:text-[var(--ink)]"
+              className="text-xs text-muted-foreground hover:text-foreground"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Restablecer valores por defecto

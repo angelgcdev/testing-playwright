@@ -1,4 +1,16 @@
 import { ExecutionSettings } from "./execution-settings";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   hasEditableValue,
   StepValue,
@@ -85,9 +97,10 @@ export function Fields({
   }, [kind, focusField, v.id]);
   const change = (k: string, value: any) => set({ ...v, [k]: value });
   const field = (k: string, label: string, type = "text", ph = "") => (
-    <label key={k}>
-      {label}
-      <input
+    <div key={k} className="grid gap-1.5">
+      <Label htmlFor={`field-${k}`}>{label}</Label>
+      <Input
+        id={`field-${k}`}
         required
         type={type}
         placeholder={ph}
@@ -96,17 +109,27 @@ export function Fields({
           change(k, type === "number" ? +e.target.value : e.target.value)
         }
       />
-    </label>
+    </div>
   );
   const select = (k: string, label: string, values: string[]) => (
-    <label>
-      {label}
-      <select value={v[k]} onChange={(e) => change(k, e.target.value)}>
-        {values.map((x) => (
-          <option key={x}>{x}</option>
-        ))}
-      </select>
-    </label>
+    <div className="grid gap-1.5">
+      <Label>{label}</Label>
+      <Select
+        value={v[k] || values[0]}
+        onValueChange={(value) => change(k, value)}
+      >
+        <SelectTrigger className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {values.map((x) => (
+            <SelectItem key={x} value={x}>
+              {x}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
   const steps: Row[] = v.steps || [];
   const list = useRef<HTMLDivElement>(null);
@@ -130,32 +153,30 @@ export function Fields({
           <div className="grid gap-4 pt-2">
             <div className="grid gap-2">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="env-email" className="m-0">
+                <Label htmlFor="env-email" className="m-0">
                   Correo o usuario
-                </label>
+                </Label>
                 {emailChanged ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-1 text-xs font-medium leading-none text-amber-700 dark:text-amber-400">
+                  <Badge variant="outline" className="border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400">
                     Pendiente de guardar
-                  </span>
+                  </Badge>
                 ) : currentEmail.trim() ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-1 text-xs font-medium leading-none text-emerald-700 dark:text-emerald-400">
+                  <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
                     Guardado
-                  </span>
+                  </Badge>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/15 px-2 py-1 text-xs font-medium leading-none text-[var(--legacy-muted)]">
-                    Sin guardar
-                  </span>
+                  <Badge variant="secondary">Sin guardar</Badge>
                 )}
               </div>
-              <input
+              <Input
                 ref={emailRef}
                 id="env-email"
                 autoComplete="off"
                 maxLength={320}
                 className={
                   focusField && !currentEmail.trim()
-                    ? "border-amber-500 ring-2 ring-amber-500/25 focus:border-[var(--purple)] focus:ring-[var(--purple)]/25"
-                    : "focus:border-[var(--purple)] focus:ring-2 focus:ring-[var(--purple)]/25"
+                    ? "border-amber-500 ring-2 ring-amber-500/25"
+                    : undefined
                 }
                 value={currentEmail}
                 onChange={(e) =>
@@ -172,30 +193,26 @@ export function Fields({
             </div>
             <div className="grid gap-2">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="env-password" className="m-0">
+                <Label htmlFor="env-password" className="m-0">
                   Contraseña
-                </label>
+                </Label>
                 {v.password ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-1 text-xs font-medium leading-none text-amber-700 dark:text-amber-400">
+                  <Badge variant="outline" className="border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400">
                     Pendiente de guardar
-                  </span>
+                  </Badge>
                 ) : savedPassword && v.removePassword ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-2 py-1 text-xs font-medium leading-none text-red-700 dark:text-red-400">
-                    Se eliminará al guardar
-                  </span>
+                  <Badge variant="destructive">Se eliminará al guardar</Badge>
                 ) : savedPassword ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-1 text-xs font-medium leading-none text-emerald-700 dark:text-emerald-400">
+                  <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
                     <LockKeyhole className="size-3" />
                     Guardada
-                  </span>
+                  </Badge>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/15 px-2 py-1 text-xs font-medium leading-none text-[var(--legacy-muted)]">
-                    Sin guardar
-                  </span>
+                  <Badge variant="secondary">Sin guardar</Badge>
                 )}
               </div>
               <div className="relative flex items-center">
-                <input
+                <Input
                   ref={passwordRef}
                   id="env-password"
                   type={showPassword ? "text" : "password"}
@@ -204,10 +221,10 @@ export function Fields({
                   className={
                     "w-full pr-12" +
                     (focusField && !savedPassword && !v.password
-                      ? " border-amber-500 ring-2 ring-amber-500/25 focus:border-[var(--purple)] focus:ring-[var(--purple)]/25"
-                      : " focus:border-[var(--purple)] focus:ring-2 focus:ring-[var(--purple)]/25") +
+                      ? " border-amber-500 ring-2 ring-amber-500/25"
+                      : "") +
                     (savedPassword && !showPassword && !v.removePassword
-                      ? " placeholder:tracking-widest placeholder:text-[var(--ink)]"
+                      ? " placeholder:tracking-widest placeholder:text-foreground"
                       : "")
                   }
                   placeholder={
@@ -233,15 +250,17 @@ export function Fields({
                     }
                   }}
                 />
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   disabled={revealingPassword}
                   title={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
                   aria-label={
                     showPassword ? "Ocultar contraseña" : "Ver contraseña"
                   }
                   aria-pressed={showPassword}
-                  className="absolute right-2 grid size-8 place-items-center rounded-md text-[var(--legacy-muted)] hover:bg-[var(--track)] hover:text-[var(--ink)] disabled:opacity-50"
+                  className="absolute right-1 size-7 text-muted-foreground hover:text-foreground"
                   onClick={async () => {
                     if (showPassword) {
                       setShowPassword(false);
@@ -279,7 +298,7 @@ export function Fields({
                   ) : (
                     <Eye className="size-4" />
                   )}
-                </button>
+                </Button>
               </div>
             </div>
             <small className="leading-relaxed">
@@ -292,9 +311,10 @@ export function Fields({
       {kind === "envs" && (
         <details>
           <summary>Otras variables públicas</summary>
-          <label>
-            Una por línea
-            <textarea
+          <div className="mt-2 grid gap-1.5">
+            <Label htmlFor="env-vars">Una por línea</Label>
+            <Textarea
+              id="env-vars"
               rows={3}
               value={v.vars
                 .split("\n")
@@ -309,7 +329,7 @@ export function Fields({
               }
               placeholder="CIUDAD=Lima"
             />
-          </label>
+          </div>
         </details>
       )}
       {["cases", "flows"].includes(kind) && (
@@ -319,13 +339,14 @@ export function Fields({
               <summary>Más opciones</summary>
               <div className="pair">
                 {select("priority", "Prioridad", ["Media", "Alta", "Baja"])}
-                <label>
-                  Descripción
-                  <input
+                <div className="grid gap-1.5">
+                  <Label htmlFor="case-description">Descripción</Label>
+                  <Input
+                    id="case-description"
                     value={v.description || ""}
                     onChange={(e) => change("description", e.target.value)}
                   />
-                </label>
+                </div>
               </div>
             </details>
           )}
@@ -432,8 +453,10 @@ export function Fields({
                       strokeWidth={1.7}
                     />
                     {s.enabled === false && (
-                      <button
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="sm"
                         title="Reactivar paso omitido"
                         onClick={(e) => {
                           e.preventDefault();
@@ -441,7 +464,7 @@ export function Fields({
                         }}
                       >
                         Reactivar
-                      </button>
+                      </Button>
                     )}
                     <StepSummary
                       update={update}
@@ -457,45 +480,56 @@ export function Fields({
                     className={s.enabled === false ? "step skipped" : "step"}
                   >
                     {s.action === "Flujo" && (
-                      <select
+                      <Select
                         required={s.enabled !== false}
-                        aria-label="Destino"
-                        value={s.target}
-                        onChange={(e) => update({ target: e.target.value })}
+                        value={s.target || undefined}
+                        onValueChange={(target) => update({ target })}
                       >
-                        <option value="">Elegir flujo</option>
-                        {opts.map((x: Row) => (
-                          <option key={x.id} value={x.id}>
-                            {x.name} {x.path}
-                          </option>
-                        ))}
-                      </select>
+                        <SelectTrigger aria-label="Destino" className="w-full">
+                          <SelectValue placeholder="Elegir flujo" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {opts.map((x: Row) => (
+                            <SelectItem key={x.id} value={x.id}>
+                              {x.name} {x.path}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     )}
                     {s.action === "Archivo" ? (
                       <div className="grid min-w-0 gap-1">
-                        <select
-                          aria-label="Archivo de prueba"
+                        <Select
                           required={s.enabled !== false}
-                          value={s.fileId || ""}
-                          onChange={(e) =>
-                            e.target.value === "upload"
+                          value={s.fileId || undefined}
+                          onValueChange={(val) =>
+                            val === "upload"
                               ? showFiles({ step: i })
-                              : update({ fileId: e.target.value, value: "" })
+                              : update({ fileId: val, value: "" })
                           }
                         >
-                          <option value="">Elegir archivo</option>
-                          {(d.files || []).map((f: Row) => (
-                            <option key={f.id} value={f.id}>
-                              {f.name} · {f.originalName}
-                            </option>
-                          ))}
-                          <option value="upload">+ Subir nuevo archivo</option>
-                        </select>
+                          <SelectTrigger
+                            aria-label="Archivo de prueba"
+                            className="w-full"
+                          >
+                            <SelectValue placeholder="Elegir archivo" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(d.files || []).map((f: Row) => (
+                              <SelectItem key={f.id} value={f.id}>
+                                {f.name} · {f.originalName}
+                              </SelectItem>
+                            ))}
+                            <SelectItem value="upload">
+                              + Subir nuevo archivo
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                     ) : canReuse(s.action) ? (
                       <StepValue step={s} update={update} />
                     ) : val ? (
-                      <input
+                      <Input
                         aria-label="Valor"
                         placeholder={
                           s.action === "Navegar"
