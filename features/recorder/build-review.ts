@@ -28,9 +28,14 @@ export function buildReviewItem(
     };
   }
 
+  const filteredSteps =
+    draft.result.omitStartFlow && steps[0]?.action === "Flujo"
+      ? steps.slice(1)
+      : steps;
+
   return {
     draftId: draft.id,
     name: draft.name === "Grabación" ? "" : draft.name,
-    steps: applyAutomaticRandom(steps),
+    steps: applyAutomaticRandom(filteredSteps),
   };
 }

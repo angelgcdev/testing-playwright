@@ -109,6 +109,7 @@ export const runJobSchema = z.object({
   source: z.enum(["cases", "flows"]).optional(),
   until: z.number().int().positive().optional(),
   flow: z.string().optional(),
+  omitStartFlow: z.boolean().optional(),
   path: z.string().optional(),
   name: z.string().trim().max(100).optional(),
   selection: z.array(z.string()).min(1).optional(),

@@ -332,6 +332,9 @@ export async function runJob(input: RunJobInput) {
       ...(batchId ? { batchId } : {}),
       ...(input.kind === "cases" ? { totalSteps: countSteps(entry.steps) } : {}),
       ...(resume ? { resume } : {}),
+      ...(input.kind === "record" && input.flow && input.omitStartFlow
+        ? { omitStartFlow: true }
+        : {}),
       ...(input.until ? { until: input.until } : {}),
       itemId: selection ? entry.id || "" : input.item || "",
       envId: env.id,

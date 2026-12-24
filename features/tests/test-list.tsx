@@ -18,6 +18,7 @@ import {
   Workflow,
   Info,
   Eraser,
+  GitBranch,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -103,6 +104,7 @@ export function TestList({
   history,
   savedFlowIds,
   onClearSessions,
+  onOpenBuilder,
   open,
 }: {
   rows: Row[];
@@ -121,6 +123,7 @@ export function TestList({
   history: (x: Row) => void;
   savedFlowIds?: string[];
   onClearSessions?: () => void;
+  onOpenBuilder?: () => void;
   open: (j: Row) => void;
 }) {
   const selecting = kind === "cases";
@@ -172,18 +175,31 @@ export function TestList({
               no repitan el inicio de sesión.
             </span>
           </div>
-          {onClearSessions && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={onClearSessions}
-            >
-              <Eraser />
-              Limpiar sesiones
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenBuilder && rows.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={onOpenBuilder}
+              >
+                <GitBranch />
+                Armar flujo visual
+              </Button>
+            )}
+            {onClearSessions && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={onClearSessions}
+              >
+                <Eraser />
+                Limpiar sesiones
+              </Button>
+            )}
+          </div>
         </div>
       )}
       {expanded && (

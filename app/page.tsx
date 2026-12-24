@@ -48,6 +48,7 @@ import { buildReviewItem } from "@/features/recorder/build-review";
 import { Recorder } from "@/features/recorder/recorder";
 import { ExecutionToolbar } from "@/features/tests/execution-toolbar";
 import { TestList } from "@/features/tests/test-list";
+import { FlowBuilder } from "@/features/flows/flow-builder";
 import { hasSeenTour, startTour } from "@/lib/tour";
 import { apiRequest as request } from "@/shared/api";
 import { active } from "@/shared/jobs";
@@ -107,6 +108,7 @@ export default function Page() {
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const [flowBuilderOpen, setFlowBuilderOpen] = useState(false);
 
   const {
     data,
@@ -385,6 +387,29 @@ export default function Page() {
           : "min-h-dvh bg-background text-sm text-foreground"
       }
     >
+      {flowBuilderOpen && project && (
+        <FlowBuilder
+          flows={projectData.flows}
+          savedFlowIds={project.savedSessions?.[env.id]}
+          busy={busy}
+          onClose={() => setFlowBuilderOpen(false)}
+          onSave={(name, steps) =>
+            task(async () => {
+              await actions.persist({
+                flows: [
+                  ...projectData.flows,
+                  {
+                    id: crypto.randomUUID(),
+                    name,
+                    steps,
+                  },
+                ],
+              });
+              setFlowBuilderOpen(false);
+            })
+          }
+        />
+      )}
       {editing && (
         <FullPageEditor
           backLabel={nav[modal][0]}
@@ -529,6 +554,7 @@ export default function Page() {
                         setScope({ ...item, kind: tab });
                       }}
                       savedFlowIds={project.savedSessions?.[env.id]}
+                      onOpenBuilder={() => setFlowBuilderOpen(true)}
                       onClearSessions={async () => {
                         const confirmed = await confirm({
                           title: "¿Limpiar las sesiones guardadas?",

@@ -17,6 +17,7 @@ import { startRecordingTour } from "@/lib/tour";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -108,6 +109,7 @@ export function Recorder({
   const confirm = useConfirm();
   const [name, setName] = useState(""),
     [flow, F] = useState(""),
+    [omitStartFlow, setOmitStartFlow] = useState(flowMode),
     [customUrl, setCustomUrl] = useState<{ envId: string; value: string }>();
   const touched = !!customUrl && customUrl.envId === env.id;
   const path = touched ? customUrl.value : "";
@@ -175,6 +177,7 @@ export function Recorder({
               name: name.trim(),
               path: path.trim(),
               flow,
+              omitStartFlow: Boolean(flow && omitStartFlow),
             });
           }}
         >
@@ -195,7 +198,7 @@ export function Recorder({
           <div className="grid min-w-0 gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label htmlFor="start-url" className="m-0">
-                URL de inicio
+                {flow ? "URL de inicio (opcional)" : "URL de inicio"}
               </Label>
               <span className="text-xs text-muted-foreground">
                 Entorno: <strong className="text-foreground">{env.name}</strong>
@@ -216,7 +219,11 @@ export function Recorder({
               onBlur={() => {
                 if (!touched) setCustomUrl({ envId: env.id, value: "" });
               }}
-              placeholder={`Ej. ${new URL("/login", env.url).href}`}
+              placeholder={
+                flow
+                  ? `Ej. ${new URL("/dashboard", env.url).href}`
+                  : `Ej. ${new URL("/login", env.url).href}`
+              }
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span id="start-url-help" className="text-xs text-muted-foreground">
@@ -224,12 +231,10 @@ export function Recorder({
                   <span className="font-medium text-success">
                     Coincide con {env.name}.
                   </span>
+                ) : flow ? (
+                  "Déjala vacía para continuar donde termina el flujo, o pega una ruta interna."
                 ) : (
-                  <>
-                    Pega la URL completa de la página.
-                    {flow &&
-                      " Déjala vacía para continuar donde termine el flujo."}
-                  </>
+                  "Pega la URL completa de la página."
                 )}
               </span>
               {(!trimmedPath || originMismatch) && (
@@ -272,33 +277,42 @@ export function Recorder({
               </div>
             )}
           </div>
-          {!!d.flows.length && (
-            <details>
-              <summary>Opciones avanzadas</summary>
-              <div className="mt-2 grid gap-2">
-                <Label>Empezar con pasos guardados</Label>
-                <Select
-                  value={flow || "__none__"}
-                  onValueChange={(value) =>
-                    F(value === "__none__" ? "" : value)
-                  }
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">
-                      Empezar sin pasos previos
+          {flowMode && !!d.flows.length && (
+            <div className="grid gap-2">
+              <Label>Empezar con un flujo guardado</Label>
+              <Select
+                value={flow || "__none__"}
+                onValueChange={(value) => F(value === "__none__" ? "" : value)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">
+                    Empezar sin pasos previos
+                  </SelectItem>
+                  {d.flows.map((f: Row) => (
+                    <SelectItem key={f.id} value={f.id}>
+                      {f.name}
                     </SelectItem>
-                    {d.flows.map((f: Row) => (
-                      <SelectItem key={f.id} value={f.id}>
-                        {f.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </details>
+                  ))}
+                </SelectContent>
+              </Select>
+              {flow && (
+                <label className="mt-1 flex cursor-pointer items-center gap-2.5 text-xs text-muted-foreground">
+                  <Checkbox
+                    checked={omitStartFlow}
+                    onCheckedChange={(checked) =>
+                      setOmitStartFlow(checked === true)
+                    }
+                  />
+                  <span>
+                    Usar solo para iniciar la grabación (no guardarlo en este
+                    flujo)
+                  </span>
+                </label>
+              )}
+            </div>
           )}
           <Button
             size="lg"
