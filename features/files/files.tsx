@@ -9,6 +9,8 @@ import {
   FileImage,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { imageType, maxSize, references, type Asset } from "@/shared/files";
 import type { Row } from "@/shared/types/domain";
 
@@ -88,12 +90,13 @@ export function Library({ p, show }: { p: Row; show: ShowFiles }) {
         </span>
       </button>
       <div className="sectionline">
-        <div className="search">
-          <Search />
-          <input
+        <div className="relative flex items-center">
+          <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
+          <Input
             aria-label="Buscar archivos"
             value={q}
             placeholder="Buscar archivos…"
+            className="pl-9"
             onChange={(e) => Q(e.target.value)}
           />
         </div>
@@ -116,21 +119,23 @@ export function Library({ p, show }: { p: Row; show: ShowFiles }) {
         </div>
       </div>
       {!visible.length && (
-        <section className="card empty">
-          <FileImage className="mx-auto mb-3 size-8" />
-          <h2>{all.length ? "Sin coincidencias" : "Aún no hay archivos"}</h2>
-          <p>
+        <Card className="items-center px-6 py-10 text-center">
+          <FileImage className="size-8 text-muted-foreground" />
+          <h2 className="text-base font-semibold">
+            {all.length ? "Sin coincidencias" : "Aún no hay archivos"}
+          </h2>
+          <p className="text-sm text-muted-foreground">
             {all.length
               ? "Prueba otro nombre o formato."
               : "Sube un archivo para reutilizarlo en los casos y flujos de este proyecto."}
           </p>
-        </section>
+        </Card>
       )}
       <div className="assetgrid">
         {visible.map((f) => {
           const uses = references(p.data, f.id);
           return (
-            <article className="card flush" key={f.key}>
+            <Card className="gap-0 overflow-hidden py-0" key={f.key}>
               <Thumb f={f} pid={p.id} />
               <div className="assetbody">
                 <h3>{f.name}</h3>
@@ -168,7 +173,7 @@ export function Library({ p, show }: { p: Row; show: ShowFiles }) {
                   </div>
                 </div>
               </div>
-            </article>
+            </Card>
           );
         })}
       </div>

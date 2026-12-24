@@ -1,6 +1,9 @@
 import type { Row } from "@/shared/types/domain";
 import { ChevronDown, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 
 const DEFAULT_EXECUTION_OPTIONS = {
   timeout: 5000,
@@ -36,10 +39,10 @@ export function ExecutionSettings({ v, set }: Props) {
     fallback = 0,
     hint?: string,
   ) => (
-    <label className="grid content-start gap-1 text-[13px] font-medium text-[var(--ink)]">
+    <Label className="grid content-start gap-1.5 text-[13px] font-medium text-foreground">
       <span>{label}</span>
       <div className="relative flex items-center">
-        <input
+        <Input
           type="number"
           required
           min={min}
@@ -48,28 +51,33 @@ export function ExecutionSettings({ v, set }: Props) {
           onChange={({ target }) =>
             change(key, target.value === "" ? "" : target.valueAsNumber)
           }
-          className="w-full !pr-11"
+          className="w-full pr-11"
         />
-        <span className="pointer-events-none absolute right-3 text-xs font-normal text-[var(--legacy-muted)]">
+        <span className="pointer-events-none absolute right-3 text-xs font-normal text-muted-foreground">
           {unit}
         </span>
       </div>
       {hint && (
-        <span className="text-[11px] font-normal text-[var(--legacy-muted)]">
+        <span className="text-[11px] font-normal text-muted-foreground">
           {hint}
         </span>
       )}
-    </label>
+    </Label>
   );
   const toggle = (key: string, label: string) => (
-    <label className="inline">
-      {label}
-      <input
-        type="checkbox"
+    <div className="flex items-center justify-between gap-4 py-1">
+      <Label
+        htmlFor={`setting-${key}`}
+        className="cursor-pointer text-sm font-normal text-foreground"
+      >
+        {label}
+      </Label>
+      <Switch
+        id={`setting-${key}`}
         checked={!!v[key]}
-        onChange={(e) => change(key, e.target.checked)}
+        onCheckedChange={(checked) => change(key, checked)}
       />
-    </label>
+    </div>
   );
   return (
     <div className="executionSettings">

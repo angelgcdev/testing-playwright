@@ -10,6 +10,9 @@ import {
 } from "lucide-react";
 import { startRecordingTour } from "@/lib/tour";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { Row } from "@/shared/types/domain";
 
 function safeOrigin(value: string) {
@@ -100,8 +103,9 @@ export function Recorder({
   if (!draft)
     return (
       <>
+        <Card className="p-6">
         <form
-          className="card form setup"
+          className="form setup"
           onSubmit={(e) => {
             e.preventDefault();
             if (urlError) return;
@@ -124,9 +128,9 @@ export function Recorder({
             });
           }}
         >
-          <label>
+          <Label className="grid gap-1.5">
             {flowMode ? "Nombre del flujo" : "Nombre de la prueba"}
-            <input
+            <Input
               autoFocus
               required
               maxLength={100}
@@ -136,17 +140,17 @@ export function Recorder({
                 flowMode ? "Ej. Iniciar sesión" : "Ej. Agregar un producto"
               }
             />
-          </label>
+          </Label>
           <div className="startUrl">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor="start-url" className="m-0">
+              <Label htmlFor="start-url" className="m-0">
                 URL de inicio
-              </label>
-              <span className="text-xs text-[var(--legacy-muted)]">
-                Entorno: <strong className="text-[var(--ink)]">{env.name}</strong>
+              </Label>
+              <span className="text-xs text-muted-foreground">
+                Entorno: <strong className="text-foreground">{env.name}</strong>
               </span>
             </div>
-            <input
+            <Input
               id="start-url"
               type="url"
               required={!flow}
@@ -229,11 +233,12 @@ export function Recorder({
             {busy ? "Abriendo navegador…" : "Iniciar grabación"}
           </Button>
         </form>
+        </Card>
       </>
     );
   return (
     <>
-      <section className="card flush">
+      <Card className="gap-0 overflow-hidden py-0">
         <div className="sectionline">
           <div data-tour="rec-status">
             <h2
@@ -391,7 +396,7 @@ export function Recorder({
             </div>
           ))}
         </div>
-      </section>
+      </Card>
     </>
   );
 }

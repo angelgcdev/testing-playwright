@@ -1,4 +1,5 @@
 import { ArrowRight, FolderKanban, Pencil, Trash2 } from "lucide-react";
+import { Card } from "@/components/ui/card";
 import { RowMenu } from "@/features/projects/project-details";
 import type { Row } from "@/shared/types/domain";
 
@@ -20,59 +21,73 @@ export function ProjectList({
   onDelete: (project: Row) => void;
 }) {
   return (
-    <section className="card flush projectList">
-      <div className="sectionline">
+    <Card className="gap-0 overflow-hidden py-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
         {search}
-        <small>{projects.length} registros</small>
+        <small className="text-xs text-muted-foreground">
+          {projects.length} registros
+        </small>
       </div>
-      {!projects.length && <p className="empty">Sin coincidencias. </p>}
-      {projects.map((item) => (
-        <div className="entry" key={item.id}>
-          <span className="tile">
-            <FolderKanban />
-          </span>
-          <button
-            className="grow projectName"
-            disabled={recording}
-            onClick={() => onOpen(item.id)}
+      {!projects.length && (
+        <p className="px-6 py-10 text-center text-sm text-muted-foreground">
+          Sin coincidencias.
+        </p>
+      )}
+      <div className="divide-y divide-border">
+        {projects.map((item) => (
+          <div
+            key={item.id}
+            className="flex items-center gap-3 px-5 py-4 transition-colors hover:bg-muted/40"
           >
-            <b>{item.name}</b>
-            <p>
-              {item.data.envs.length}{" "}
-              {item.data.envs.length === 1 ? "entorno" : "entornos"} ·{" "}
-              {item.data.envs[0].url}
-            </p>
-          </button>
-          <div className="tools">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+              <FolderKanban className="size-4" />
+            </span>
             <button
+              type="button"
+              className="min-w-0 flex-1 text-left disabled:opacity-50"
+              disabled={recording}
+              onClick={() => onOpen(item.id)}
+            >
+              <div className="truncate text-sm font-semibold text-foreground">
+                {item.name}
+              </div>
+              <div className="truncate text-xs text-muted-foreground">
+                {item.data.envs.length}{" "}
+                {item.data.envs.length === 1 ? "entorno" : "entornos"} ·{" "}
+                {item.data.envs[0].url}
+              </div>
+            </button>
+            <button
+              type="button"
+              className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
               disabled={recording}
               title="Abrir proyecto"
               aria-label={"Abrir " + item.name}
               onClick={() => onOpen(item.id)}
             >
-              <ArrowRight />
+              <ArrowRight className="size-4" />
             </button>
+            <RowMenu name={item.name} disabled={busy || recording}>
+              <button onClick={() => onRename(item)}>
+                <Pencil />
+                Renombrar
+              </button>
+              <button
+                onClick={() =>
+                  onDelete({
+                    id: item.id,
+                    name: item.name,
+                    version: item.version,
+                  })
+                }
+              >
+                <Trash2 />
+                Eliminar proyecto
+              </button>
+            </RowMenu>
           </div>
-          <RowMenu name={item.name} disabled={busy || recording}>
-            <button onClick={() => onRename(item)}>
-              <Pencil />
-              Renombrar
-            </button>
-            <button
-              onClick={() =>
-                onDelete({
-                  id: item.id,
-                  name: item.name,
-                  version: item.version,
-                })
-              }
-            >
-              <Trash2 />
-              Eliminar proyecto
-            </button>
-          </RowMenu>
-        </div>
-      ))}
-    </section>
+        ))}
+      </div>
+    </Card>
   );
 }

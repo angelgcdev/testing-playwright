@@ -18,6 +18,8 @@ import {
   Workflow,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { active, duration } from "@/shared/jobs";
 import type { Row } from "@/shared/types/domain";
 
@@ -154,13 +156,14 @@ export function TestList({
       {toolbar(selected.length)}
       {expanded && (
         <div className="listBar">
-          <label className="search">
-            <Search />
-            <input
+          <label className="relative flex flex-1 items-center">
+            <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
+            <Input
               type="search"
               aria-label="Buscar por nombre"
               autoFocus
               placeholder="Buscar…"
+              className="pl-9"
               value={query}
               onChange={(e) => {
                 check([]);
@@ -184,23 +187,23 @@ export function TestList({
         </div>
       )}
       {!visible.length ? (
-        <section className="blank">
-          <Icon />
-          <h2>
+        <Card className="items-center px-6 py-12 text-center">
+          <Icon className="size-8 text-muted-foreground" />
+          <h2 className="text-base font-semibold">
             {rows.length
               ? "No hay coincidencias"
               : kind === "cases"
                 ? "Crea tu primera prueba"
                 : "Reutiliza un recorrido"}
           </h2>
-          <p>
+          <p className="text-sm text-muted-foreground">
             {rows.length
               ? "Cambia la búsqueda o el filtro."
               : kind === "cases"
                 ? "Pulsa Crear prueba y realiza el recorrido en el navegador."
                 : "Graba los pasos una vez y elígelos al iniciar otra prueba."}
           </p>
-        </section>
+        </Card>
       ) : (
         <section className="testList">
           {selecting && (

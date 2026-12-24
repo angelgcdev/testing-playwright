@@ -10,7 +10,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import type { Row } from "@/shared/types/domain";
 
 export function ProjectTitle({
@@ -23,10 +26,10 @@ export function ProjectTitle({
   busy: boolean;
 }) {
   const [value, setValue] = useState<string | null>(null);
-  if (value === null)
+  if (value === null) {
     return (
-      <div className="projectTitle">
-        <h1>{name}</h1>
+      <div className="flex min-w-0 items-center gap-2">
+        <h1 className="truncate text-2xl font-bold tracking-tight">{name}</h1>
         <Button
           variant="ghost"
           size="sm"
@@ -37,25 +40,28 @@ export function ProjectTitle({
         </Button>
       </div>
     );
+  }
   return (
     <form
-      className="projectTitle"
+      className="flex min-w-0 items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault();
         if (!value.trim() || busy) return;
-        if (value.trim() !== name)
+        if (value.trim() !== name) {
           return rename(value.trim(), () => setValue(null));
+        }
         setValue(null);
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !busy) setValue(null);
       }}
     >
-      <input
+      <Input
         autoFocus
         aria-label="Nombre del proyecto"
         required
         value={value}
+        className="h-9 max-w-sm"
         onChange={(e) => setValue(e.target.value)}
       />
       <Button
@@ -97,10 +103,13 @@ export function ProjectDetails({
   const environments: Row[] = project.data.envs;
 
   return (
-    <section aria-label="Entornos">
-      <div className="sectionline">
-        <h2>
-          Entornos <small>({environments.length})</small>
+    <section aria-label="Entornos" className="grid gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold tracking-tight">
+          Entornos{" "}
+          <small className="font-normal text-muted-foreground">
+            ({environments.length})
+          </small>
         </h2>
         <Button
           variant="outline"
@@ -110,69 +119,82 @@ export function ProjectDetails({
           <Plus /> Nuevo entorno
         </Button>
       </div>
-      {environments.map((row) => {
-        const current = row.id === env.id;
-        const user = row.email || row.vars.match(/^EMAIL=(.*)$/m)?.[1];
-        return (
-          <section className="projectPanel" key={row.id}>
-            <div>
-              <h3>
-                <Globe2 />
-                {row.name}
-                {current && <span className="activeEnv">Activo</span>}
-              </h3>
-              <p>{row.url}</p>
-              <small>
-                <KeyRound />
-                {user ||
-                  (row.hasPassword
-                    ? "Contraseña guardada"
-                    : "Sin credenciales")}
-                {user && !row.hasPassword && " · Sin contraseña"}
-              </small>
-            </div>
-            <div className="actions">
-              {!current && (
-                <Button
-                  disabled={recording}
-                  variant="outline"
-                  size="sm"
-                  onClick={() => useEnv(row.id)}
-                >
-                  Usar
-                </Button>
-              )}
-              <RowMenu name={row.name} disabled={recording}>
-                {" "}
-                <button onClick={() => edit("envs", row)}>
-                  <Pencil />
-                  Editar
-                </button>
-                <button
-                  title="Duplicar sin contraseña"
-                  onClick={() =>
-                    edit("envs", {
-                      ...row,
-                      id: undefined,
-                      hasPassword: false,
-                      name: row.name + " (copia)",
-                    })
-                  }
-                >
-                  <Copy />
-                  Duplicar
-                </button>
-                {environments.length > 1 && (
-                  <button className="deleteEnv" onClick={() => remove(row)}>
-                    <Trash2 />
-                    Eliminar
-                  </button>
+      <div className="grid gap-3">
+        {environments.map((row) => {
+          const current = row.id === env.id;
+          const user = row.email || row.vars.match(/^EMAIL=(.*)$/m)?.[1];
+          return (
+            <Card
+              key={row.id}
+              className="flex-row flex-wrap items-center justify-between gap-4 px-5 py-4"
+            >
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Globe2 className="size-4 text-muted-foreground" />
+                  <h3 className="text-sm font-semibold">{row.name}</h3>
+                  {current && (
+                    <Badge
+                      variant="outline"
+                      className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                    >
+                      Activo
+                    </Badge>
+                  )}
+                </div>
+                <p className="truncate text-xs text-muted-foreground">
+                  {row.url}
+                </p>
+                <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <KeyRound className="size-3.5" />
+                  {user ||
+                    (row.hasPassword
+                      ? "Contraseña guardada"
+                      : "Sin credenciales")}
+                  {user && !row.hasPassword && " · Sin contraseña"}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {!current && (
+                  <Button
+                    disabled={recording}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => useEnv(row.id)}
+                  >
+                    Usar
+                  </Button>
                 )}
-              </RowMenu>
-            </div>
-          </section>
-        );
-      })}
+                <RowMenu name={row.name} disabled={recording}>
+                  <button onClick={() => edit("envs", row)}>
+                    <Pencil />
+                    Editar
+                  </button>
+                  <button
+                    title="Duplicar sin contraseña"
+                    onClick={() =>
+                      edit("envs", {
+                        ...row,
+                        id: undefined,
+                        hasPassword: false,
+                        name: row.name + " (copia)",
+                      })
+                    }
+                  >
+                    <Copy />
+                    Duplicar
+                  </button>
+                  {environments.length > 1 && (
+                    <button className="deleteEnv" onClick={() => remove(row)}>
+                      <Trash2 />
+                      Eliminar
+                    </button>
+                  )}
+                </RowMenu>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
     </section>
   );
 }
