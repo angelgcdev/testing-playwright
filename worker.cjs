@@ -9,7 +9,11 @@ const { resolveLocator, trackReadiness } = require("./server/engine/step-locator
 const fs = require("node:fs/promises");
 const { randomUUID } = require("node:crypto");
 const { execFile } = require("node:child_process");
-const { openLiveView, moveLiveCursor } = require("./server/engine/live-view.cjs");
+const {
+  openLiveView,
+  openGridViewer,
+  moveLiveCursor,
+} = require("./server/engine/live-view.cjs");
 const db = new PrismaClient();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const bound = (v, min, max) => Math.max(min, Math.min(max, Number(v) || 0));
@@ -343,6 +347,13 @@ async function execute(job, store = db, batch) {
         }
         await page.bringToFront().catch(() => {});
         savedHostWindows = await arrangeRecordingWindows(page);
+      } else if (batch?.gridViewer) {
+        liveView = await batch.gridViewer
+          .attach(page, item.name, placement?.index ?? 0)
+          .catch((error) => {
+            console.warn("No se pudo conectar al visor en grilla:", error.message);
+            return undefined;
+          });
       } else if (viewer) {
         liveView = await openLiveView(viewer, page, item.name, placement).catch(
           (error) => {
@@ -652,6 +663,7 @@ async function execute(job, store = db, batch) {
         await fs.rename(await page.video().path(), "storage/" + video);
         row.video = video;
       }
+      if (liveView?.setStatus) liveView.setStatus(ok ? "passed" : "failed");
     }
     return ok;
   }
@@ -770,6 +782,7 @@ async function runSelection(first, store = db) {
     jobs.length,
   );
   let sharedViewer;
+  let gridViewer;
   const viewer = () => (sharedViewer ??= chromium.launch({ headless: false }));
   const hostState = { docked: false, saved: [] };
   const claimHostDock = () => {
@@ -780,6 +793,22 @@ async function runSelection(first, store = db) {
   const saveHost = (saved) => {
     if (!hostState.saved.length) hostState.saved = saved;
   };
+  if (settings.visible && limit > 1) {
+    try {
+      gridViewer = await openGridViewer(await viewer(), limit);
+      hostState.docked = true;
+      const saved = await arrangeRecordingWindows(gridViewer.page, {
+        index: 0,
+        count: 1,
+        dockHost: true,
+      });
+      if (saved.length) hostState.saved = saved;
+    } catch (error) {
+      console.warn("No se pudo abrir el visor en grilla:", error.message);
+      gridViewer = undefined;
+      hostState.docked = false;
+    }
+  }
   // A selection has one browser configuration. Share the launch promise,
   // but always create a fresh context for each case and retry.
   let sharedBrowser;
@@ -817,7 +846,15 @@ async function runSelection(first, store = db) {
               job.result.parallel = limit;
               await runPending(
                 job,
-                { index, count: limit, viewer, headless, claimHostDock, saveHost },
+                {
+                  index,
+                  count: limit,
+                  viewer,
+                  headless,
+                  gridViewer,
+                  claimHostDock,
+                  saveHost,
+                },
                 store,
               );
             }
@@ -834,6 +871,7 @@ async function runSelection(first, store = db) {
       }),
     );
   } finally {
+    await gridViewer?.close().catch(() => {});
     await sharedBrowser?.then((browser) => browser.close()).catch(() => {});
     await sharedViewer?.then((browser) => browser.close()).catch(() => {});
     if (hostState.saved.length) await restoreHostWindows(hostState.saved);
