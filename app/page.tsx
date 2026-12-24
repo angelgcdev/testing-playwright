@@ -107,7 +107,6 @@ export default function Page() {
   const [jobId, setJobId] = useState(0);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState("");
-  const [expanded, setExpanded] = useState(false);
   const [flowBuilderOpen, setFlowBuilderOpen] = useState(false);
   const [editingSequence, setEditingSequence] = useState<Row>();
 
@@ -157,7 +156,6 @@ export default function Page() {
   }
 
   function go(nextTab: string) {
-    setExpanded(false);
     setScope(undefined);
     if (nextTab === "record") setOrigin(tab === "flows" ? "flows" : "cases");
     if (nextTab !== "settings") localStorage.tab = nextTab;
@@ -400,6 +398,7 @@ export default function Page() {
           }}
           onSave={(name, steps, existingId) =>
             task(async () => {
+              const flowId = existingId || crypto.randomUUID();
               const nextFlows = existingId
                 ? projectData.flows.map((f: Row) =>
                     f.id === existingId ? { ...f, name, steps } : f,
@@ -407,7 +406,7 @@ export default function Page() {
                 : [
                     ...projectData.flows,
                     {
-                      id: crypto.randomUUID(),
+                      id: flowId,
                       name,
                       steps,
                     },
@@ -415,6 +414,21 @@ export default function Page() {
               await actions.persist({ flows: nextFlows });
               setFlowBuilderOpen(false);
               setEditingSequence(undefined);
+            })
+          }
+          onSaveAndRun={(name, steps, existingId) =>
+            task(async () => {
+              const flowId = existingId || crypto.randomUUID();
+              const savedItem = { id: flowId, name, steps };
+              const nextFlows = existingId
+                ? projectData.flows.map((f: Row) =>
+                    f.id === existingId ? savedItem : f,
+                  )
+                : [...projectData.flows, savedItem];
+              await actions.persist({ flows: nextFlows });
+              setFlowBuilderOpen(false);
+              setEditingSequence(undefined);
+              await actions.run("flows", savedItem);
             })
           }
         />
@@ -472,12 +486,14 @@ export default function Page() {
                   dark={dark}
                   busy={busy}
                   rowsCount={rows.length}
-                  expanded={expanded}
                   scope={scope}
                   onNavigate={go}
-                  onToggleSearch={() => setExpanded(!expanded)}
                   onNewFile={() => setFileEdit({})}
                   onEditNew={(kind) => edit(kind)}
+                  onOpenBuilder={() => {
+                    setEditingSequence(undefined);
+                    setFlowBuilderOpen(true);
+                  }}
                   onRenameProject={(name, done) =>
                     task(async () => {
                       await actions.save({}, undefined, name);
@@ -546,7 +562,6 @@ export default function Page() {
                           }
                         />
                       )}
-                      expanded={expanded}
                       open={open}
                       stop={(ids) =>
                         task(async () => {
@@ -567,6 +582,7 @@ export default function Page() {
                         setEditingSequence(undefined);
                         setFlowBuilderOpen(true);
                       }}
+                      onNewBlock={() => go("record")}
                       onEditSequence={(flow) => {
                         setEditingSequence(flow);
                         setFlowBuilderOpen(true);

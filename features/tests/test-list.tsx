@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   Play,
   Ellipsis,
@@ -19,6 +19,7 @@ import {
   Info,
   Eraser,
   GitBranch,
+  Plus,
   Puzzle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -102,11 +103,11 @@ export function TestList({
   batch,
   stop,
   toolbar,
-  expanded,
   history,
   savedFlowIds,
   onClearSessions,
   onOpenBuilder,
+  onNewBlock,
   onEditSequence,
   open,
 }: {
@@ -122,11 +123,11 @@ export function TestList({
   toolbar: (selectedCount: number) => React.ReactNode;
   batch: (ids: string[]) => void;
   stop: (ids: number[]) => void;
-  expanded: boolean;
   history: (x: Row) => void;
   savedFlowIds?: string[];
   onClearSessions?: () => void;
   onOpenBuilder?: () => void;
+  onNewBlock?: () => void;
   onEditSequence?: (flow: Row) => void;
   open: (j: Row) => void;
 }) {
@@ -134,12 +135,6 @@ export function TestList({
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState(""),
     [checked, check] = useState<string[]>([]);
-  useEffect(() => {
-    if (!expanded) {
-      setQuery("");
-      setFilter("");
-    }
-  }, [expanded]);
   const last = new Map<string, Row>();
   for (const j of jobs)
     if (
@@ -170,51 +165,44 @@ export function TestList({
     <>
       {toolbar(selected.length)}
       {kind === "flows" && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3 text-xs text-muted-foreground shadow-[0_2px_12px_rgba(13,27,42,0.06)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.35)]">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <Info className="size-4 shrink-0 text-primary" />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <Info className="size-3.5 shrink-0 text-primary" />
             <span>
-              Al ejecutar un flujo correctamente se guarda su sesión (cookies y
-              datos del navegador) por 30 min para que las pruebas que lo usen
-              no repitan el inicio de sesión.
+              Al ejecutar un bloque se guarda su sesión por 30 min para no
+              repetir el inicio de sesión.
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {onOpenBuilder && rows.length > 0 && (
-              <Button
-                type="button"
-                size="sm"
-                disabled={busy}
-                onClick={onOpenBuilder}
-              >
-                <GitBranch />
-                Armar flujo visual
-              </Button>
-            )}
-            {onClearSessions && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={onClearSessions}
-              >
-                <Eraser />
-                Limpiar sesiones
-              </Button>
-            )}
-          </div>
+          {onClearSessions && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2.5 text-xs"
+              disabled={busy}
+              onClick={onClearSessions}
+            >
+              <Eraser />
+              Limpiar sesiones
+            </Button>
+          )}
         </div>
       )}
-      {expanded && (
-        <div className="mb-3.5 flex flex-wrap items-center gap-2">
-          <label className="relative flex min-w-[160px] flex-1 items-center">
+      {rows.length > 0 && (
+        <div
+          className="mb-4 flex flex-wrap items-center gap-2"
+          data-tour={kind === "cases" ? "cases-search" : undefined}
+        >
+          <label className="relative flex min-w-[180px] flex-1 items-center">
             <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
             <Input
               type="search"
               aria-label="Buscar por nombre"
-              autoFocus
-              placeholder="Buscar…"
+              placeholder={
+                kind === "flows"
+                  ? "Buscar bloque o flujo…"
+                  : "Buscar prueba…"
+              }
               className="pl-9"
               value={query}
               onChange={(e) => {
@@ -252,15 +240,21 @@ export function TestList({
               ? "No hay coincidencias"
               : kind === "cases"
                 ? "Crea tu primera prueba"
-                : "Reutiliza un recorrido"}
+                : "Crea tu primer bloque"}
           </h2>
           <p className="text-sm text-muted-foreground">
             {rows.length
               ? "Cambia la búsqueda o el filtro."
               : kind === "cases"
                 ? "Pulsa Crear prueba y realiza el recorrido en el navegador."
-                : "Graba los pasos una vez y elígelos al iniciar otra prueba."}
+                : "Graba pasos reutilizables y luego únelos en Armar flujo."}
           </p>
+          {!rows.length && kind === "flows" && onNewBlock && (
+            <Button type="button" onClick={onNewBlock}>
+              <Plus />
+              Nuevo bloque
+            </Button>
+          )}
         </Card>
       ) : (
         <section className="flex flex-col gap-3">
@@ -777,24 +771,53 @@ export function TestList({
               const blocks = visible.filter((item) => !isFlowSequence(item));
               return (
                 <>
-                  {blocks.length > 0 && (
-                    <div className="flex flex-col gap-3">
-                      <h3 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Bloques ({blocks.length})
-                      </h3>
-                      <div className="flex flex-wrap gap-6 px-1">
-                        {blocks.map((item, idx) => renderCard(item, idx))}
+                  <div className="flex flex-col gap-3">
+                    <h3 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Bloques ({blocks.length})
+                    </h3>
+                    <div className="flex flex-wrap gap-6 px-1">
+                      {blocks.map((item, idx) => renderCard(item, idx))}
+                      {onNewBlock && (
+                        <button
+                          type="button"
+                          onClick={onNewBlock}
+                          disabled={busy}
+                          className="flex size-36 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border/80 bg-transparent p-3 text-center text-muted-foreground transition-colors hover:border-primary/60 hover:bg-muted/40 hover:text-primary disabled:opacity-50"
+                        >
+                          <Plus className="size-5" />
+                          <span className="text-xs font-medium">
+                            Nuevo bloque
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-3">
+                    <h3 className="px-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Flujos armados ({sequences.length})
+                    </h3>
+                    {sequences.length > 0 ? (
+                      sequences.map((item, idx) => renderCard(item, idx))
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-5 py-4 text-xs text-muted-foreground shadow-[0_2px_12px_rgba(13,27,42,0.06)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.35)]">
+                        <span>
+                          Aún no has armado ningún flujo. Une tus bloques en el
+                          orden que quieras en el lienzo visual.
+                        </span>
+                        {onOpenBuilder && blocks.length > 0 && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={busy}
+                            onClick={onOpenBuilder}
+                          >
+                            <GitBranch />
+                            Armar flujo
+                          </Button>
+                        )}
                       </div>
-                    </div>
-                  )}
-                  {sequences.length > 0 && (
-                    <div className="flex flex-col gap-3">
-                      <h3 className="px-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Secuencias armadas ({sequences.length})
-                      </h3>
-                      {sequences.map((item, idx) => renderCard(item, idx))}
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </>
               );
             }

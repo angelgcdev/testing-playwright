@@ -197,6 +197,7 @@ export function FlowBuilder({
   savedFlowIds,
   busy,
   onSave,
+  onSaveAndRun,
   onClose,
 }: {
   flows: Row[];
@@ -204,6 +205,11 @@ export function FlowBuilder({
   savedFlowIds?: string[];
   busy: boolean;
   onSave: (
+    name: string,
+    steps: { action: "Flujo"; target: string }[],
+    existingId?: string,
+  ) => void;
+  onSaveAndRun?: (
     name: string,
     steps: { action: "Flujo"; target: string }[],
     existingId?: string,
@@ -348,10 +354,10 @@ export function FlowBuilder({
     setEdges([]);
   };
 
-  const handleSave = () => {
+  const handleSave = (runAfter = false) => {
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("Escribe un nombre para la secuencia.");
+      setError("Escribe un nombre para el flujo.");
       return;
     }
     const compiled = compileSequence(nodes, edges);
@@ -360,7 +366,11 @@ export function FlowBuilder({
       return;
     }
     setError("");
-    onSave(trimmed, compiled.steps, initialFlow?.id);
+    if (runAfter && onSaveAndRun) {
+      onSaveAndRun(trimmed, compiled.steps, initialFlow?.id);
+    } else {
+      onSave(trimmed, compiled.steps, initialFlow?.id);
+    }
   };
 
   const connectedIds = useMemo(() => getConnectedNodeIds(edges), [edges]);
@@ -423,10 +433,27 @@ export function FlowBuilder({
             <Eraser />
             Limpiar
           </Button>
-          <Button type="button" size="sm" disabled={busy} onClick={handleSave}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => handleSave(false)}
+          >
             <Save />
-            {initialFlow ? "Guardar cambios" : "Guardar secuencia"}
+            {initialFlow ? "Guardar cambios" : "Guardar flujo"}
           </Button>
+          {onSaveAndRun && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              onClick={() => handleSave(true)}
+            >
+              <Play />
+              Guardar y ejecutar
+            </Button>
+          )}
         </div>
       </header>
 

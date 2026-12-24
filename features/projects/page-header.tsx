@@ -3,9 +3,9 @@
 import {
   ArrowRight,
   CircleDot,
+  GitBranch,
   HelpCircle,
   Plus,
-  Search,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,12 +23,11 @@ type PageHeaderProps = {
   dark: boolean;
   busy: boolean;
   rowsCount: number;
-  expanded: boolean;
   scope?: Row;
   onNavigate: (tab: string) => void;
-  onToggleSearch: () => void;
   onNewFile: () => void;
   onEditNew: (tab: string) => void;
+  onOpenBuilder?: () => void;
   onRenameProject: (name: string, done: () => void) => void;
 };
 
@@ -42,12 +41,11 @@ export function PageHeader({
   dark,
   busy,
   rowsCount,
-  expanded,
   scope,
   onNavigate,
-  onToggleSearch,
   onNewFile,
   onEditNew,
+  onOpenBuilder,
   onRenameProject,
 }: PageHeaderProps) {
   const [title, , noun, subtitle] = nav[tab];
@@ -107,7 +105,7 @@ export function PageHeader({
                 ? draft
                   ? draft.name
                   : origin === "flows"
-                    ? "Nuevo flujo"
+                    ? "Nuevo bloque"
                     : "¿Qué quieres probar?"
                 : title}
             </h1>
@@ -118,49 +116,41 @@ export function PageHeader({
         )}
         {library && (
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1">
-              {tab === "cases" && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 text-muted-foreground hover:text-foreground"
-                  title="Guía de Mis pruebas"
-                  aria-label="Guía de Mis pruebas"
-                  onClick={() => startCasesTour({ dark })}
-                >
-                  <HelpCircle />
+            {tab === "cases" && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8 text-muted-foreground hover:text-foreground"
+                title="Guía de Mis pruebas"
+                aria-label="Guía de Mis pruebas"
+                onClick={() => startCasesTour({ dark })}
+              >
+                <HelpCircle />
+              </Button>
+            )}
+            {tab === "flows" && !draft ? (
+              onOpenBuilder && (
+                <Button disabled={busy || rowsCount === 0} onClick={onOpenBuilder}>
+                  <GitBranch />
+                  Armar flujo
                 </Button>
-              )}
-              {rowsCount > 0 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 text-muted-foreground hover:text-foreground"
-                  data-tour={tab === "cases" ? "cases-search" : undefined}
-                  title="Buscar y filtrar"
-                  aria-label="Buscar y filtrar"
-                  aria-expanded={expanded}
-                  onClick={onToggleSearch}
-                >
-                  {expanded ? <X /> : <Search />}
-                </Button>
-              )}
-            </div>
-            <Button
-              data-tour={tab === "cases" ? "cases-create" : undefined}
-              onClick={() => onNavigate("record")}
-            >
-              {draft ? <CircleDot /> : <Plus />}
-              {draft
-                ? recording
-                  ? "Ver grabación"
-                  : "Revisar borrador"
-                : tab === "flows"
-                  ? "Nuevo flujo"
-                  : "Crear prueba"}
-            </Button>
+              )
+            ) : (
+              <Button
+                data-tour={tab === "cases" ? "cases-create" : undefined}
+                onClick={() => onNavigate("record")}
+              >
+                {draft ? <CircleDot /> : <Plus />}
+                {draft
+                  ? recording
+                    ? "Ver grabación"
+                    : "Revisar borrador"
+                  : tab === "flows"
+                    ? "Nuevo bloque"
+                    : "Crear prueba"}
+              </Button>
+            )}
           </div>
         )}
         {config && !projectDetail && (

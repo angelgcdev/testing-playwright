@@ -182,7 +182,7 @@ export function Recorder({
           }}
         >
           <Label className="grid gap-2">
-            {flowMode ? "Nombre del flujo" : "Nombre de la prueba"}
+            {flowMode ? "Nombre del bloque" : "Nombre de la prueba"}
             <Input
               autoFocus
               required
@@ -279,7 +279,7 @@ export function Recorder({
           </div>
           {flowMode && !!d.flows.length && (
             <div className="grid gap-2">
-              <Label>Empezar con un flujo guardado</Label>
+              <Label>Empezar con un bloque guardado</Label>
               <Select
                 value={flow || "__none__"}
                 onValueChange={(value) => F(value === "__none__" ? "" : value)}
@@ -308,7 +308,7 @@ export function Recorder({
                   />
                   <span>
                     Usar solo para iniciar la grabación (no guardarlo en este
-                    flujo)
+                    bloque)
                   </span>
                 </label>
               )}
