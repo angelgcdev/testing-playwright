@@ -1,16 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   UploadCloud,
   FileText,
   Pencil,
   Trash2,
   Search,
-  X,
   FileImage,
 } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { imageType, maxSize, references, type Asset } from "@/shared/files";
 import type { Row } from "@/shared/types/domain";
 
@@ -191,16 +199,12 @@ export function FileDialog({
   close: () => void;
   done: (asset?: Asset) => Promise<void>;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const { asset, remove } = action;
   const [file, F] = useState(action.file),
     [name, N] = useState(asset?.name || action.file?.name || ""),
     [busy, B] = useState(false),
     [error, E] = useState("");
   const uses = asset ? references(p.data, asset.id) : [];
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   function choose(f?: File) {
     if (f) {
       F(f);
@@ -235,119 +239,120 @@ export function FileDialog({
     }
   }
   return (
-    <dialog
-      ref={dialog}
-      aria-label="Archivo de prueba"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
       }}
     >
-      <div className="sectionline">
-        <h2>
-          {remove
-            ? "Eliminar archivo"
-            : asset
-              ? "Editar archivo"
-              : "Subir archivo"}
-        </h2>
-        <div className="tools">
-          <button disabled={busy} title="Cerrar" onClick={close}>
-            <X />
-          </button>
-        </div>
-      </div>
-      <form
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save();
-        }}
+      <DialogContent
+        aria-label="Archivo de prueba"
+        aria-describedby={undefined}
       >
-        {remove ? (
-          <p>¿Eliminar definitivamente «{name}» de este proyecto?</p>
-        ) : (
-          <>
-            {asset && (
-              <div>
-                <b>{asset.originalName}</b>
-                <p>
-                  {size(asset.size)} · {asset.mimeType} ·{" "}
-                  {new Date(asset.createdAt).toLocaleDateString("es")}
-                </p>
+        <DialogHeader>
+          <DialogTitle>
+            {remove
+              ? "Eliminar archivo"
+              : asset
+                ? "Editar archivo"
+                : "Subir archivo"}
+          </DialogTitle>
+        </DialogHeader>
+        <form
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save();
+          }}
+        >
+          {remove ? (
+            <p className="text-sm text-muted-foreground">
+              ¿Eliminar definitivamente «{name}» de este proyecto?
+            </p>
+          ) : (
+            <>
+              {asset && (
+                <div>
+                  <b>{asset.originalName}</b>
+                  <p>
+                    {size(asset.size)} · {asset.mimeType} ·{" "}
+                    {new Date(asset.createdAt).toLocaleDateString("es")}
+                  </p>
+                </div>
+              )}
+              <label
+                className="droparea"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  choose(e.dataTransfer.files[0]);
+                }}
+              >
+                <UploadCloud />
+                {file
+                  ? file.name + " · " + size(file.size)
+                  : asset
+                    ? "Reemplazar archivo (opcional)"
+                    : "Selecciona o arrastra un archivo"}
+                <input
+                  type="file"
+                  aria-label="Archivo local"
+                  onChange={(e) => choose(e.target.files?.[0])}
+                />
+              </label>
+              <div className="grid gap-2">
+                <Label htmlFor="file-asset-name">Nombre descriptivo</Label>
+                <Input
+                  id="file-asset-name"
+                  required
+                  maxLength={120}
+                  value={name}
+                  onChange={(e) => N(e.target.value)}
+                />
               </div>
-            )}
-            <label
-              className="droparea"
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                choose(e.dataTransfer.files[0]);
-              }}
+              {uses.length > 0 && (
+                <div>
+                  <b>Se utiliza en</b>
+                  {uses.map((x, i) => (
+                    <p key={i}>{x}</p>
+                  ))}
+                  <p>
+                    Al reemplazarlo, las próximas ejecuciones usarán el nuevo
+                    archivo.
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={close}
             >
-              <UploadCloud />
-              {file
-                ? file.name + " · " + size(file.size)
-                : asset
-                  ? "Reemplazar archivo (opcional)"
-                  : "Selecciona o arrastra un archivo"}
-              <input
-                type="file"
-                aria-label="Archivo local"
-                onChange={(e) => choose(e.target.files?.[0])}
-              />
-            </label>
-            <label>
-              Nombre descriptivo
-              <input
-                required
-                maxLength={120}
-                value={name}
-                onChange={(e) => N(e.target.value)}
-              />
-            </label>
-            {uses.length > 0 && (
-              <div>
-                <b>Se utiliza en</b>
-                {uses.map((x, i) => (
-                  <p key={i}>{x}</p>
-                ))}
-                <p>
-                  Al reemplazarlo, las próximas ejecuciones usarán el nuevo
-                  archivo.
-                </p>
-              </div>
-            )}
-          </>
-        )}
-        {error && (
-          <div role="alert" className="error">
-            {error}
-          </div>
-        )}
-        <div className="actions end">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={close}
-          >
-            Cancelar
-          </Button>
-          <Button
-            variant={remove ? "destructive" : "default"}
-            disabled={busy || (!asset && !file)}
-          >
-            {busy
-              ? "Guardando…"
-              : remove
-                ? "Eliminar"
-                : asset
-                  ? "Guardar cambios"
-                  : "Subir archivo"}
-          </Button>
-        </div>
-      </form>
-    </dialog>
+              Cancelar
+            </Button>
+            <Button
+              variant={remove ? "destructive" : "default"}
+              disabled={busy || (!asset && !file)}
+            >
+              {busy
+                ? "Guardando…"
+                : remove
+                  ? "Eliminar"
+                  : asset
+                    ? "Guardar cambios"
+                    : "Subir archivo"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

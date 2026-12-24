@@ -9,6 +9,11 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export type MediaPreviewItem = {
   kind: "shot" | "video";
@@ -23,20 +28,12 @@ export function MediaPreviewModal({
   item?: MediaPreviewItem;
   onClose: () => void;
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (item) {
-      setZoom(1);
-      if (!dialog.open) dialog.showModal();
-    } else if (dialog.open) {
-      dialog.close();
-    }
+    if (item) setZoom(1);
   }, [item]);
 
   useEffect(() => {
@@ -70,37 +67,36 @@ export function MediaPreviewModal({
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-label={item?.title || "Vista previa de evidencia"}
-      className="mediaPreviewDialog m-auto max-w-none overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] p-0 text-[var(--ink)] shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-[2px]"
-      onCancel={(e) => {
-        e.preventDefault();
-        handleClose();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
+    <Dialog
+      open={!!item}
+      onOpenChange={(open) => {
+        if (!open) handleClose();
       }}
     >
-      {item && (
-        <div
-          ref={stageRef}
-          className={
-            fullscreen
-              ? "flex h-screen w-screen flex-col bg-neutral-950 text-white"
-              : "flex max-h-[90dvh] flex-col bg-[var(--card)]"
-          }
-        >
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className="w-[min(96vw,1120px)] max-w-none gap-0 overflow-hidden p-0 sm:max-w-none"
+      >
+        {item && (
           <div
+            ref={stageRef}
             className={
               fullscreen
-                ? "flex flex-wrap items-center justify-between gap-2 border-b border-white/15 px-4 py-2.5"
-                : "flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3"
+                ? "flex h-screen w-screen flex-col bg-neutral-950 text-white"
+                : "flex max-h-[90dvh] flex-col bg-card text-card-foreground"
             }
           >
-            <div className="min-w-0 truncate text-sm font-semibold">
-              {item.title}
-            </div>
+            <div
+              className={
+                fullscreen
+                  ? "flex flex-wrap items-center justify-between gap-2 border-b border-white/15 px-4 py-2.5"
+                  : "flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3"
+              }
+            >
+              <DialogTitle className="min-w-0 truncate text-sm font-semibold">
+                {item.title}
+              </DialogTitle>
             <div className="flex flex-wrap items-center gap-1.5">
               {item.kind === "shot" && (
                 <>
@@ -166,7 +162,7 @@ export function MediaPreviewModal({
                 download
                 title="Descargar"
                 aria-label="Descargar evidencia"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--track)]"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted"
               >
                 <Download className="size-4" />
               </a>
@@ -176,7 +172,7 @@ export function MediaPreviewModal({
                 rel="noreferrer"
                 title="Abrir en pestaña nueva"
                 aria-label="Abrir en pestaña nueva"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--track)]"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted"
               >
                 <ExternalLink className="size-4" />
               </a>
@@ -223,6 +219,7 @@ export function MediaPreviewModal({
           </div>
         </div>
       )}
-    </dialog>
+      </DialogContent>
+    </Dialog>
   );
 }

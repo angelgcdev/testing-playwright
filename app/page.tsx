@@ -33,6 +33,18 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
 import { hasSeenTour, startCasesTour, startTour } from "@/lib/tour";
 import { toast } from "sonner";
@@ -168,7 +180,6 @@ export default function Page() {
   }, [error, modal]);
   const [expanded, toggle] = useState(false);
   const editing = modal === "cases" || modal === "flows";
-  const dialog = useRef<HTMLDialogElement>(null);
   const detail = jobs.find((j) => j.id === job);
   useEffect(() => {
     if (tourChecked.current || !data.loaded || !p || modal || editing) return;
@@ -194,16 +205,11 @@ export default function Page() {
   }, [dark]);
   useEffect(() => {
     if (editing) {
-      dialog.current?.close();
       window.scrollTo(0, 0);
-    } else if (modal) {
-      dialog.current?.showModal();
-      dialog.current?.scrollTo(0, 0);
-    } else {
-      dialog.current?.close();
+    } else if (!modal) {
       V({});
     }
-  }, [modal]);
+  }, [modal, editing]);
   function go(t: string) {
     toggle(false);
     setScope(undefined);
@@ -620,6 +626,69 @@ export default function Page() {
       </div>
     </form>
   );
+  const modalTitle =
+    modal === "deleteProject"
+      ? "¿Eliminar proyecto?"
+      : modal === "credentialsPrompt"
+        ? "Credenciales recomendadas"
+        : modal === "detail"
+          ? detail?.name
+          : modal === "settings"
+            ? "Configuración del proyecto"
+            : (v.id ? "Editar " : "Crear ") + nav[modal]?.[2];
+  const modalAriaLabel =
+    modal === "settings"
+      ? "Configuración del proyecto"
+      : modal === "deleteProject"
+        ? "Eliminar proyecto"
+        : modal === "credentialsPrompt"
+          ? "Credenciales recomendadas"
+          : "Editor";
+  const modalBody = (
+    <>
+      {!editing && message}
+      {modal === "credentialsPrompt" && credPrompt ? (
+        <CredentialsPromptDialog
+          prompt={credPrompt}
+          onRunAnyway={() => {
+            const next = credPrompt.proceed;
+            setCredPrompt(undefined);
+            M("");
+            next();
+          }}
+          onAddCredentials={() => {
+            const target = credPrompt.target;
+            setCredPrompt(undefined);
+            openEnvCredentials(target);
+          }}
+        />
+      ) : modal === "deleteProject" ? (
+        <DeleteProjectDialog
+          name={v.name}
+          busy={busy}
+          onCancel={dismiss}
+          onConfirm={deleteProject}
+        />
+      ) : modal === "detail" && detail ? (
+        <JobDetail
+          detail={detail}
+          data={d}
+          kindLabel={(kind) => nav[kind][2] || ""}
+          onStop={(jobId) =>
+            task(async () => {
+              await request({ action: "stop", id: jobId });
+              await refresh();
+            })
+          }
+          onEdit={edit}
+          onRun={run}
+          onPreview={setMediaPreview}
+        />
+      ) : (
+        modal && modal !== "detail" && !editing && form
+      )}
+    </>
+  );
   return (
     <div className={dark ? "shell dark" : "shell"}>
       {editing && (
@@ -959,87 +1028,47 @@ export default function Page() {
           </SidebarInset>
         </SidebarProvider>
       </div>
-      <dialog
-        ref={dialog}
-        className={
-          modal === "envs"
-            ? "envDrawer"
-            : ["cases", "flows", "detail"].includes(modal)
-              ? "wide"
-              : modal === "settings"
-                ? "settingsDialog"
-                : ""
-        }
-        onCancel={(e) => {
-          e.preventDefault();
-          dismiss();
+      <Sheet
+        open={modal === "envs"}
+        onOpenChange={(open) => {
+          if (!open) dismiss();
         }}
-        aria-label={
-          modal === "settings"
-            ? "Configuración del proyecto"
-            : modal === "deleteProject"
-              ? "Eliminar proyecto"
-              : modal === "credentialsPrompt"
-                ? "Credenciales recomendadas"
-                : "Editor"
-        }
       >
-        <div className="sectionline">
-          <h2>
-            {modal === "deleteProject"
-              ? "¿Eliminar proyecto?"
-              : modal === "credentialsPrompt"
-                ? "Credenciales recomendadas"
-                : modal === "detail"
-                  ? detail?.name
-                  : modal === "settings"
-                    ? "Configuración del proyecto"
-                    : (v.id ? "Editar " : "Crear ") + nav[modal]?.[2]}
-          </h2>
-          <div className="tools">{tool(X, "Cerrar", dismiss)}</div>
-        </div>
-        {!editing && message}
-        {modal === "credentialsPrompt" && credPrompt ? (
-          <CredentialsPromptDialog
-            prompt={credPrompt}
-            onRunAnyway={() => {
-              const next = credPrompt.proceed;
-              setCredPrompt(undefined);
-              M("");
-              next();
-            }}
-            onAddCredentials={() => {
-              const target = credPrompt.target;
-              setCredPrompt(undefined);
-              openEnvCredentials(target);
-            }}
-          />
-        ) : modal === "deleteProject" ? (
-          <DeleteProjectDialog
-            name={v.name}
-            busy={busy}
-            onCancel={dismiss}
-            onConfirm={deleteProject}
-          />
-        ) : modal === "detail" && detail ? (
-          <JobDetail
-            detail={detail}
-            data={d}
-            kindLabel={(kind) => nav[kind][2] || ""}
-            onStop={(jobId) =>
-              task(async () => {
-                await request({ action: "stop", id: jobId });
-                await refresh();
-              })
-            }
-            onEdit={edit}
-            onRun={run}
-            onPreview={setMediaPreview}
-          />
-        ) : (
-          modal && modal !== "detail" && !editing && form
-        )}
-      </dialog>
+        <SheetContent
+          side="right"
+          aria-label={modalAriaLabel}
+          aria-describedby={undefined}
+          className="w-full gap-0 overflow-y-auto p-0 sm:max-w-[480px]"
+        >
+          <SheetHeader className="sticky top-0 z-10 border-b border-border bg-card px-5 py-4">
+            <SheetTitle>{modalTitle}</SheetTitle>
+          </SheetHeader>
+          {modal === "envs" && modalBody}
+        </SheetContent>
+      </Sheet>
+      <Dialog
+        open={!!modal && !editing && modal !== "envs"}
+        onOpenChange={(open) => {
+          if (!open) dismiss();
+        }}
+      >
+        <DialogContent
+          aria-label={modalAriaLabel}
+          aria-describedby={undefined}
+          className={
+            modal === "detail"
+              ? "max-h-[90dvh] w-[min(96vw,1120px)] max-w-none gap-0 overflow-y-auto p-0 sm:max-w-[1120px]"
+              : modal === "settings"
+                ? "max-h-[90dvh] w-[min(94vw,660px)] max-w-none gap-0 overflow-y-auto p-0 sm:max-w-[660px]"
+                : "max-h-[90dvh] w-[min(94vw,500px)] max-w-none gap-0 overflow-y-auto p-0 sm:max-w-[500px]"
+          }
+        >
+          <DialogHeader className="sticky top-0 z-10 border-b border-border bg-card px-5 py-4">
+            <DialogTitle>{modalTitle}</DialogTitle>
+          </DialogHeader>
+          {modal && !editing && modal !== "envs" && modalBody}
+        </DialogContent>
+      </Dialog>
       {fileEdit && p && (
         <FileDialog
           p={p}

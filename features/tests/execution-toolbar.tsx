@@ -1,9 +1,4 @@
-import * as Select from "@radix-ui/react-select";
-import * as Switch from "@radix-ui/react-switch";
-import * as Tooltip from "@radix-ui/react-tooltip";
 import {
-  Check,
-  ChevronDown,
   Eye,
   Layers,
   ListOrdered,
@@ -14,10 +9,34 @@ import {
 import chromium from "@browser-logos/chromium/chromium_48x48.png";
 import firefox from "@browser-logos/firefox/firefox_48x48.png";
 import webkit from "@browser-logos/webkit/webkit_48x48.png";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import type { Row } from "@/shared/types/domain";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 const browsers = [
   { value: "chromium", label: "Chromium", logo: chromium },
@@ -37,12 +56,12 @@ const manual = (n: number) => ({
 
 function Hint({ text, children }: { text: string; children: ReactElement }) {
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
-      <Tooltip.Content sideOffset={6} collisionPadding={10} className="runHint">
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent sideOffset={6} collisionPadding={10}>
         {text}
-      </Tooltip.Content>
-    </Tooltip.Root>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -64,49 +83,37 @@ function Choice({
   change: (v: string) => void;
 }) {
   return (
-    <Select.Root
+    <Select
       onOpenChange={onOpenChange}
       value={value}
       disabled={disabled}
       onValueChange={change}
     >
       <Hint text={hint}>
-        <Select.Trigger aria-label={label} className="runControl">
-          <Select.Value />
-          <Select.Icon asChild>
-            <ChevronDown />
-          </Select.Icon>
-        </Select.Trigger>
+        <SelectTrigger aria-label={label} className="min-w-[150px] bg-card">
+          <SelectValue />
+        </SelectTrigger>
       </Hint>
-      <Select.Content
-        className="runOptions"
-        position="popper"
-        align="start"
-        sideOffset={5}
-        collisionPadding={8}
-      >
-        <Select.Viewport>
-          {options.map((option) => (
-            <Select.Item
-              key={option.value}
-              value={option.value}
-              textValue={option.label}
-            >
-              <Select.ItemText>
-                <span className="runChoice">
-                  {option.icon}
-                  {option.label}
-                </span>
-              </Select.ItemText>
-              {option.value === "auto" && <small>Recomendado</small>}
-              <Select.ItemIndicator>
-                <Check />
-              </Select.ItemIndicator>
-            </Select.Item>
-          ))}
-        </Select.Viewport>
-      </Select.Content>
-    </Select.Root>
+      <SelectContent position="popper" align="start" sideOffset={5}>
+        {options.map((option) => (
+          <SelectItem
+            key={option.value}
+            value={option.value}
+            textValue={option.label}
+          >
+            <span className="flex items-center gap-2">
+              {option.icon}
+              <span>{option.label}</span>
+              {option.value === "auto" && (
+                <small className="ml-1 text-xs text-muted-foreground">
+                  Recomendado
+                </small>
+              )}
+            </span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -129,7 +136,7 @@ export function ExecutionToolbar({
   update: (patch: Row) => void;
   open: () => void;
 }) {
-  const custom = useRef<HTMLDialogElement>(null);
+  const [customOpen, setCustomOpen] = useState(false);
   const [modeOpen, setModeOpen] = useState(false);
   const [estimate, setEstimate] = useState(recommended);
   const automatic = settings.parallel === "auto";
@@ -176,7 +183,7 @@ export function ExecutionToolbar({
     ? modes
     : [...modes, manual(settings.parallel)];
   return (
-    <Tooltip.Provider delayDuration={400}>
+    <TooltipProvider delayDuration={400}>
       <div
         role="group"
         aria-label="Ejecución del proyecto"
@@ -211,29 +218,26 @@ export function ExecutionToolbar({
             value={String(settings.parallel)}
             disabled={busy}
             change={(value) => {
-              if (value === "custom") custom.current?.showModal();
+              if (value === "custom") setCustomOpen(true);
               else
                 update({ parallel: value === "auto" ? value : Number(value) });
             }}
           />
         )}
         <Hint text="Abre una ventana del navegador durante la ejecución.">
-          <Switch.Root
-            className="runControl runVisible"
-            checked={!!settings.visible}
-            disabled={busy}
-            onCheckedChange={(visible) => update({ visible })}
-          >
-            <Eye /> Mostrar navegador
-            <span className="runTrack">
-              <Switch.Thumb />
-            </span>
-          </Switch.Root>
+          <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 text-sm font-medium shadow-xs transition-colors hover:bg-accent">
+            <Eye className="size-4 text-muted-foreground" />
+            <span>Mostrar navegador</span>
+            <Switch
+              checked={!!settings.visible}
+              disabled={busy}
+              onCheckedChange={(visible) => update({ visible })}
+            />
+          </label>
         </Hint>
         {environment}
         <Hint text="Evidencias y opciones avanzadas">
           <Button
-            className="runControl runMore"
             size="icon"
             variant="outline"
             disabled={busy}
@@ -260,51 +264,56 @@ export function ExecutionToolbar({
           </Button>
         </div>
       )}
-      <dialog ref={custom} aria-labelledby="customTitle">
-        <form
-          className="form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const parallel = Number(
-              new FormData(event.currentTarget).get("parallel"),
-            );
-            custom.current?.close();
-            if (parallel !== settings.parallel) update({ parallel });
-          }}
-        >
-          <h2 id="customTitle">Paralelismo personalizado</h2>
-          <label>
-            Pruebas simultáneas (2–32)
-            <input
-              key={settings.parallel}
-              name="parallel"
-              type="number"
-              min={2}
-              max={32}
-              required
-              defaultValue={
-                settings.parallel === "auto" || settings.parallel === 1
-                  ? 2
-                  : settings.parallel
-              }
-            />
-          </label>
-          <p>
-            Este límite manual puede superar la capacidad del servidor. Cada
-            prueba abre su propio navegador.
-          </p>
-          <div className="actions end">
-            <Button
-              variant="outline"
-              type="button"
-              onClick={() => custom.current?.close()}
-            >
-              Cancelar
-            </Button>
-            <Button>Aplicar</Button>
-          </div>
-        </form>
-      </dialog>
-    </Tooltip.Provider>
+      <Dialog open={customOpen} onOpenChange={setCustomOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Paralelismo personalizado</DialogTitle>
+            <DialogDescription>
+              Este límite manual puede superar la capacidad del servidor. Cada
+              prueba abre su propio navegador.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const parallel = Number(
+                new FormData(event.currentTarget).get("parallel"),
+              );
+              setCustomOpen(false);
+              if (parallel !== settings.parallel) update({ parallel });
+            }}
+          >
+            <div className="grid gap-2">
+              <Label htmlFor="custom-parallel">Pruebas simultáneas (2–32)</Label>
+              <Input
+                id="custom-parallel"
+                key={settings.parallel}
+                name="parallel"
+                type="number"
+                min={2}
+                max={32}
+                required
+                defaultValue={
+                  settings.parallel === "auto" || settings.parallel === 1
+                    ? 2
+                    : settings.parallel
+                }
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() => setCustomOpen(false)}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit">Aplicar</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </TooltipProvider>
   );
 }

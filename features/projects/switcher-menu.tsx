@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -9,36 +9,18 @@ import {
   Search,
   Settings2,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import type { Row } from "@/shared/types/domain";
-
-function usePopover() {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointerDown(e: MouseEvent) {
-      if (!rootRef.current?.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    }
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
-
-  return { open, setOpen, rootRef, triggerRef };
-}
 
 function hostOf(url: string) {
   try {
@@ -54,7 +36,7 @@ function envCredStatus(env: Row) {
   if (hasEmail && hasPassword) {
     return {
       label: "Listo",
-      dotClass: "bg-[var(--green)]",
+      dotClass: "bg-emerald-500",
     };
   }
   if (hasEmail || hasPassword) {
@@ -65,7 +47,7 @@ function envCredStatus(env: Row) {
   }
   return {
     label: "Sin credenciales",
-    dotClass: "bg-[var(--legacy-muted)]/50",
+    dotClass: "bg-muted-foreground/50",
   };
 }
 
@@ -86,106 +68,104 @@ export function ProjectSwitcher({
   onManage: () => void;
   onAction?: () => void;
 }) {
-  const { open, setOpen, rootRef, triggerRef } = usePopover();
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const searchRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (open) {
-      setQuery("");
-      setTimeout(() => searchRef.current?.focus(), 0);
-    }
-  }, [open]);
 
   const filtered = projects.filter((item) =>
     item.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
 
   return (
-    <div
-      ref={rootRef}
-      className="switcherWrap projectSwitcherWrap"
-      data-tour="project-switcher"
-    >
-      <button
-        ref={triggerRef}
-        type="button"
-        disabled={disabled}
-        aria-label={`Proyecto: ${project.name}`}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        title={project.name}
-        onClick={() => setOpen((prev) => !prev)}
-        className="switcherTrigger projectTrigger"
+    <div className="max-w-[44%] shrink-0" data-tour="project-switcher">
+      <DropdownMenu
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (next) setQuery("");
+        }}
       >
-        <FolderKanban className="switcherIcon" />
-        <span className="switcherLabel">
-          <span className="switcherMain">{project.name}</span>
-        </span>
-        <ChevronsUpDown className="switcherChevron" />
-      </button>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            aria-label={`Proyecto: ${project.name}`}
+            title={project.name}
+            className="h-9 max-w-full gap-2 px-3"
+          >
+            <FolderKanban className="size-4 shrink-0 text-primary" />
+            <span className="truncate font-medium">{project.name}</span>
+            <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
 
-      {open && (
-        <div
-          className="switcherPopover popoverBelowRight"
-          role="dialog"
-          aria-label="Seleccionar proyecto"
+        <DropdownMenuContent
+          align="end"
+          className="w-[280px] max-w-[calc(100vw-24px)]"
         >
-          <div className="switcherHeader">Proyectos</div>
+          <DropdownMenuLabel className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            Proyectos
+          </DropdownMenuLabel>
 
           {projects.length > 3 && (
-            <div className="switcherSearchWrap">
-              <Search className="switcherSearchIcon" />
-              <input
-                ref={searchRef}
+            <div className="relative px-1.5 pb-1.5">
+              <Search className="pointer-events-none absolute top-2 left-3.5 size-3.5 text-muted-foreground" />
+              <Input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.stopPropagation()}
                 placeholder="Buscar proyecto…"
                 aria-label="Buscar proyecto"
-                className="switcherSearchInput"
+                className="h-8 pl-8 text-xs"
               />
             </div>
           )}
 
-          <div className="switcherList" role="listbox" aria-label="Lista de proyectos">
+          <div className="max-h-60 overflow-y-auto">
             {filtered.map((item) => {
               const active = item.id === project.id;
               const testsCount = item.data?.cases?.length ?? 0;
               const envsCount = item.data?.envs?.length ?? 0;
               return (
-                <button
+                <DropdownMenuItem
                   key={item.id}
-                  type="button"
-                  role="option"
-                  aria-selected={active}
-                  onClick={() => {
-                    setOpen(false);
+                  onSelect={() => {
                     onAction?.();
                     if (!active) onSelect(item.id);
                   }}
-                  className={`switcherOption ${active ? "isActive" : ""}`}
+                  className={cn(
+                    "cursor-pointer gap-2 py-2",
+                    active && "bg-accent",
+                  )}
                 >
-                  <div className="switcherOptionBody">
-                    <div className="switcherOptionTitle">{item.name}</div>
-                    <div className="switcherOptionMeta">
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <div className="truncate text-sm font-medium">
+                      {item.name}
+                    </div>
+                    <div className="truncate text-xs text-muted-foreground">
                       {testsCount} {testsCount === 1 ? "prueba" : "pruebas"} ·{" "}
                       {envsCount} {envsCount === 1 ? "entorno" : "entornos"}
                     </div>
                   </div>
-                  {active && <Check className="switcherCheck" />}
-                </button>
+                  {active && <Check className="size-4 shrink-0 text-primary" />}
+                </DropdownMenuItem>
               );
             })}
             {!filtered.length && (
-              <p className="switcherEmpty">Sin resultados</p>
+              <p className="py-3 text-center text-xs text-muted-foreground">
+                Sin resultados
+              </p>
             )}
           </div>
 
-          <div className="switcherFooter">
-            <button
+          <DropdownMenuSeparator />
+          <div className="flex items-center gap-1 p-0.5">
+            <Button
               type="button"
-              className="switcherActionPrimary"
+              variant="ghost"
+              size="sm"
+              className="flex-1 justify-start text-xs"
               onClick={() => {
                 setOpen(false);
                 onAction?.();
@@ -194,10 +174,12 @@ export function ProjectSwitcher({
             >
               <Plus />
               Nuevo proyecto
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="switcherActionSecondary"
+              variant="ghost"
+              size="sm"
+              className="text-xs text-muted-foreground"
               onClick={() => {
                 setOpen(false);
                 onAction?.();
@@ -206,10 +188,10 @@ export function ProjectSwitcher({
             >
               <Settings2 />
               Gestionar
-            </button>
+            </Button>
           </div>
-        </div>
-      )}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
@@ -231,79 +213,80 @@ export function EnvironmentSwitcher({
   onEdit: (row: Row) => void;
   onManage: () => void;
 }) {
-  const { open, setOpen, rootRef, triggerRef } = usePopover();
+  const [open, setOpen] = useState(false);
   if (!env) return null;
 
   const currentStatus = envCredStatus(env);
 
   return (
-    <div ref={rootRef} className="switcherWrap envSwitcherWrap">
-      <button
-        ref={triggerRef}
-        type="button"
-        disabled={disabled}
-        aria-label={`Entorno activo: ${env.name}`}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        title={`${env.name} — ${env.url || ""} (${currentStatus.label})`}
-        onClick={() => setOpen((prev) => !prev)}
-        className="switcherTrigger envTrigger"
-      >
-        <i
-          className={`switcherDot ${currentStatus.dotClass}`}
-          aria-hidden="true"
-        />
-        <span className="switcherLabel">
-          <span className="switcherMain">{env.name}</span>
-          <span className="switcherSub">{hostOf(env.url)}</span>
-        </span>
-        <ChevronDown className="switcherChevron" />
-      </button>
+    <div className="max-w-full shrink-0">
+      <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            aria-label={`Entorno activo: ${env.name}`}
+            title={`${env.name} — ${env.url || ""} (${currentStatus.label})`}
+            className="h-9 min-w-[140px] gap-2 bg-card px-3"
+          >
+            <i
+              className={cn("size-2 shrink-0 rounded-full", currentStatus.dotClass)}
+              aria-hidden="true"
+            />
+            <span className="truncate font-medium">{env.name}</span>
+            <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
 
-      {open && (
-        <div
-          className="switcherPopover popoverBelowRight"
-          role="dialog"
-          aria-label="Seleccionar entorno"
+        <DropdownMenuContent
+          align="end"
+          className="w-[280px] max-w-[calc(100vw-24px)]"
         >
-          <div className="switcherHeader">Entorno de prueba</div>
+          <DropdownMenuLabel className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            Entorno de prueba
+          </DropdownMenuLabel>
 
-          <div className="switcherList" role="listbox" aria-label="Lista de entornos">
+          <div className="max-h-60 overflow-y-auto">
             {environments.map((item) => {
               const active = item.id === env.id;
               const status = envCredStatus(item);
               return (
-                <button
+                <DropdownMenuItem
                   key={item.id}
-                  type="button"
-                  role="option"
-                  aria-selected={active}
-                  onClick={() => {
-                    setOpen(false);
+                  onSelect={() => {
                     if (!active) onSelect(item.id);
                   }}
-                  className={`switcherOption ${active ? "isActive" : ""}`}
+                  className={cn(
+                    "cursor-pointer gap-2.5 py-2",
+                    active && "bg-accent",
+                  )}
                 >
                   <i
-                    className={`switcherDot ${status.dotClass}`}
+                    className={cn("size-2 shrink-0 rounded-full", status.dotClass)}
                     aria-hidden="true"
                   />
-                  <div className="switcherOptionBody">
-                    <div className="switcherOptionTitle">{item.name}</div>
-                    <div className="switcherOptionMeta">
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <div className="truncate text-sm font-medium">
+                      {item.name}
+                    </div>
+                    <div className="truncate text-xs text-muted-foreground">
                       {hostOf(item.url)} · {status.label}
                     </div>
                   </div>
-                  {active && <Check className="switcherCheck" />}
-                </button>
+                  {active && <Check className="size-4 shrink-0 text-primary" />}
+                </DropdownMenuItem>
               );
             })}
           </div>
 
-          <div className="switcherFooter">
-            <button
+          <DropdownMenuSeparator />
+          <div className="flex items-center gap-1 p-0.5">
+            <Button
               type="button"
-              className="switcherActionPrimary"
+              variant="ghost"
+              size="sm"
+              className="flex-1 justify-start text-xs"
               onClick={() => {
                 setOpen(false);
                 onNew();
@@ -311,10 +294,12 @@ export function EnvironmentSwitcher({
             >
               <Plus />
               Nuevo entorno
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="switcherActionSecondary"
+              variant="ghost"
+              size="sm"
+              className="text-xs text-muted-foreground"
               onClick={() => {
                 setOpen(false);
                 onEdit(env);
@@ -322,10 +307,12 @@ export function EnvironmentSwitcher({
             >
               <Pencil />
               Editar
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="switcherActionSecondary"
+              variant="ghost"
+              size="icon"
+              className="size-8 text-muted-foreground"
               aria-label="Gestionar entornos"
               title="Gestionar entornos"
               onClick={() => {
@@ -334,10 +321,10 @@ export function EnvironmentSwitcher({
               }}
             >
               <Settings2 />
-            </button>
+            </Button>
           </div>
-        </div>
-      )}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
