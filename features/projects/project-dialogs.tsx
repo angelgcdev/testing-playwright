@@ -19,7 +19,7 @@ export function CredentialsPromptDialog({
   onAddCredentials: () => void;
 }) {
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 p-5">
+    <div className="grid min-w-0 grid-cols-1 gap-4 p-4 md:gap-6 md:p-6">
       <Alert>
         <KeyRound />
         <AlertTitle>Flujo de autenticación detectado</AlertTitle>
@@ -56,7 +56,7 @@ export function DeleteProjectDialog({
   onConfirm: () => void;
 }) {
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 p-5">
+    <div className="grid min-w-0 grid-cols-1 gap-4 p-4 md:gap-6 md:p-6">
       <p className="text-sm text-muted-foreground">
         Se eliminarán{" "}
         <strong className="break-words text-foreground">{name}</strong> y todos

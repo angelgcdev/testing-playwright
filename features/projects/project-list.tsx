@@ -27,7 +27,7 @@ export function ProjectList({
 }) {
   return (
     <Card className="gap-0 overflow-hidden py-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-4 py-4 md:px-6">
         {search}
         <small className="text-xs text-muted-foreground">
           {projects.length} registros
@@ -42,9 +42,9 @@ export function ProjectList({
         {projects.map((item) => (
           <div
             key={item.id}
-            className="flex items-center gap-3 px-5 py-4 transition-colors hover:bg-muted/40"
+            className="flex items-center gap-4 px-4 py-4 transition-colors hover:bg-muted/40 md:px-6"
           >
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
               <FolderKanban className="size-4" />
             </span>
             <button

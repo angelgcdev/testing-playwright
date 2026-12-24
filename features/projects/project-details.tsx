@@ -111,7 +111,7 @@ export function ProjectDetails({
 
   return (
     <section aria-label="Entornos" className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-base font-semibold tracking-tight">
           Entornos{" "}
           <small className="font-normal text-muted-foreground">
@@ -126,14 +126,14 @@ export function ProjectDetails({
           <Plus /> Nuevo entorno
         </Button>
       </div>
-      <div className="grid gap-3">
+      <div className="grid gap-4 md:gap-6">
         {environments.map((row) => {
           const current = row.id === env.id;
           const user = row.email || row.vars.match(/^EMAIL=(.*)$/m)?.[1];
           return (
             <Card
               key={row.id}
-              className="flex-row flex-wrap items-center justify-between gap-4 px-5 py-4"
+              className="flex-row flex-wrap items-center justify-between gap-4 px-4 py-4 md:px-6"
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">

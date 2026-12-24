@@ -36,7 +36,7 @@ export function JobDetail({
       : undefined;
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 p-5">
+    <div className="grid min-w-0 grid-cols-1 gap-4 p-4 md:gap-6 md:p-6">
       <div className="flex flex-wrap items-center gap-2.5">
         <Status value={detail.status} />
         <span className="text-sm text-muted-foreground">
@@ -84,7 +84,7 @@ export function JobDetail({
       {isActive && (
         <div
           role="status"
-          className="flex items-center gap-3 rounded-lg bg-accent px-3.5 py-3 text-sm text-foreground"
+          className="flex items-center gap-4 rounded-xl bg-accent px-4 py-4 text-sm text-foreground"
         >
           <RefreshCw className="size-4 shrink-0 text-primary" />
           <span>
@@ -98,7 +98,7 @@ export function JobDetail({
       )}
 
       {detail.result.resources && (
-        <p className="rounded-lg bg-muted px-3 py-2.5 text-[13px] text-foreground">
+        <p className="rounded-xl bg-muted px-4 py-3 text-[13px] text-foreground">
           Servidor durante la ejecución
           {detail.result.resources.peakCpu != null && (
             <> · Pico de CPU {detail.result.resources.peakCpu} %</>
@@ -114,15 +114,15 @@ export function JobDetail({
         </p>
       )}
       {detail.result.error && (
-        <div className="whitespace-pre-wrap break-words rounded-lg bg-destructive/10 p-3.5 text-sm text-destructive">
+        <div className="whitespace-pre-wrap break-words rounded-xl bg-destructive/10 p-4 text-sm text-destructive">
           {detail.result.error}
         </div>
       )}
 
-      <div className="divide-y divide-border rounded-lg border border-border">
+      <div className="divide-y divide-border rounded-xl border border-border">
         {detail.result.steps.map((step: Row, index: number) => (
           <div key={index}>
-            <div className="flex flex-wrap items-center gap-3.5 px-4 py-3.5 text-sm hover:bg-muted/40">
+            <div className="flex flex-wrap items-center gap-4 px-4 py-4 text-sm hover:bg-muted/40">
               <span className="tabular-nums text-xs text-muted-foreground">
                 {index + 1}
               </span>
@@ -180,12 +180,12 @@ export function JobDetail({
               })}
             </div>
             {step.captureWarning && (
-              <p className="mx-4 mb-3 rounded-lg border-l-[3px] border-warning bg-warning/10 px-3.5 py-2.5 text-[13px] text-foreground">
+              <p className="mx-4 mb-4 rounded-xl border-l-[3px] border-warning bg-warning/10 px-4 py-3 text-[13px] text-foreground">
                 {step.captureWarning}
               </p>
             )}
             {step.error && (
-              <div className="m-3 whitespace-pre-wrap break-words rounded-lg bg-destructive/10 p-3.5 text-sm text-destructive">
+              <div className="m-4 whitespace-pre-wrap break-words rounded-xl bg-destructive/10 p-4 text-sm text-destructive">
                 <b>
                   Paso {index + 1} · {step.action} {step.target}
                 </b>
@@ -209,7 +209,7 @@ export function JobDetail({
                     }
                   >
                     <img
-                      className="mt-3 block max-w-[min(100%,480px)] cursor-zoom-in rounded-lg"
+                      className="mt-4 block max-w-[min(100%,480px)] cursor-zoom-in rounded-xl"
                       src={"/api?file=" + step.shot}
                       alt={"Captura del paso " + (index + 1)}
                     />

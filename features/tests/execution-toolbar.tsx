@@ -225,7 +225,7 @@ export function ExecutionToolbar({
           />
         )}
         <Hint text="Abre una ventana del navegador durante la ejecución.">
-          <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 text-sm font-medium shadow-xs transition-colors hover:bg-accent">
+          <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-input bg-card px-4 text-sm font-medium transition-colors hover:bg-accent">
             <Eye className="size-4 text-muted-foreground" />
             <span>Mostrar navegador</span>
             <Switch
@@ -250,7 +250,7 @@ export function ExecutionToolbar({
       </div>
       {showMode && manualCount > estimate && (
         <div
-          className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border-l-[3px] border-warning bg-warning/10 px-3.5 py-2.5 text-[13px] text-foreground"
+          className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border-l-[3px] border-warning bg-warning/10 px-4 py-4 text-[13px] text-foreground"
           role="status"
         >
           <span>

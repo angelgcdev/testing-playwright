@@ -87,7 +87,7 @@ export function ExecutionSettings({ v, set }: Props) {
     </div>
   );
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-5">
+    <div className="grid min-w-0 grid-cols-1 gap-4 md:gap-6">
       <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
         Estos ajustes se guardan para todo el proyecto.
       </p>
@@ -111,7 +111,7 @@ export function ExecutionSettings({ v, set }: Props) {
           <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
         </summary>
         <div className="mt-4 grid gap-6">
-          <section className="grid gap-3">
+          <section className="grid gap-4">
             <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Tiempos
             </h4>
@@ -193,7 +193,7 @@ export function ExecutionSettings({ v, set }: Props) {
             </div>
           </section>
 
-          <section className="grid gap-3 border-t border-border pt-6">
+          <section className="grid gap-4 border-t border-border pt-6">
             <h4 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Estabilidad y limpieza
             </h4>

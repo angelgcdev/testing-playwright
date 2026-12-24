@@ -81,7 +81,7 @@ export function Library({ p, show }: { p: Row; show: ShowFiles }) {
     <>
       <button
         type="button"
-        className={`mb-6 flex w-full cursor-pointer items-center justify-center gap-3.5 rounded-xl border-[1.5px] border-dashed px-4 py-7 text-left transition-colors hover:border-primary hover:bg-accent ${
+        className={`mb-6 flex w-full cursor-pointer items-center justify-center gap-4 rounded-2xl border-[1.5px] border-dashed px-4 py-8 text-left transition-colors hover:border-primary hover:bg-accent ${
           drag
             ? "border-primary bg-accent"
             : "border-border bg-card"

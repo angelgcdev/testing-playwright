@@ -110,9 +110,9 @@ export function Recorder({
   if (!draft)
     return (
       <>
-        <Card className="mx-auto max-w-[572px] p-6">
+        <Card className="mx-auto max-w-[572px] p-4 md:p-6">
         <form
-          className="grid gap-5"
+          className="grid gap-4 md:gap-6"
           onSubmit={(e) => {
             e.preventDefault();
             if (urlError) return;
@@ -135,7 +135,7 @@ export function Recorder({
             });
           }}
         >
-          <Label className="grid gap-1.5">
+          <Label className="grid gap-2">
             {flowMode ? "Nombre del flujo" : "Nombre de la prueba"}
             <Input
               autoFocus
@@ -160,6 +160,7 @@ export function Recorder({
             <Input
               id="start-url"
               type="url"
+              className="font-mono"
               required={!flow}
               spellCheck={false}
               aria-invalid={!!visibleError}
@@ -195,7 +196,7 @@ export function Recorder({
                   onClick={() =>
                     setCustomUrl({ envId: env.id, value: baseUrl })
                   }
-                  className="h-auto p-0 text-xs"
+                  className="h-auto p-0 font-mono text-xs"
                 >
                   Usar {baseUrl}
                 </Button>
@@ -206,7 +207,7 @@ export function Recorder({
                 <span
                   id="start-url-error"
                   role="alert"
-                  className="text-xs font-medium text-destructive"
+                  className="text-xs font-medium text-error"
                 >
                   {visibleError}
                 </span>
@@ -230,7 +231,7 @@ export function Recorder({
           {!!d.flows.length && (
             <details>
               <summary>Opciones avanzadas</summary>
-              <div className="mt-2 grid gap-1.5">
+              <div className="mt-2 grid gap-2">
                 <Label>Empezar con pasos guardados</Label>
                 <Select
                   value={flow || "__none__"}
@@ -255,7 +256,7 @@ export function Recorder({
               </div>
             </details>
           )}
-          <Button disabled={busy || !name.trim() || !!urlError}>
+          <Button size="lg" disabled={busy || !name.trim() || !!urlError}>
             <CircleDot />
             {busy ? "Abriendo navegador…" : "Iniciar grabación"}
           </Button>
@@ -266,7 +267,7 @@ export function Recorder({
   return (
     <>
       <Card className="gap-0 overflow-hidden py-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4 md:px-6">
           <div data-tour="rec-status">
             <h2
               aria-live="polite"
@@ -349,13 +350,13 @@ export function Recorder({
           </div>
         </div>
         {result.error && (
-          <div className="m-3 whitespace-pre-wrap break-words rounded-lg bg-destructive/10 p-3.5 text-sm text-destructive">
+          <div className="m-4 whitespace-pre-wrap break-words rounded-xl bg-destructive/10 p-4 text-sm text-destructive">
             {result.error}
           </div>
         )}
         {result.ready && !ready && (
           <div
-            className="flex flex-wrap items-center gap-3.5 border-t border-border px-4 py-3 text-sm"
+            className="flex flex-wrap items-center gap-4 border-t border-border px-4 py-4 text-sm md:px-6"
             data-tour="rec-hint"
           >
             <MousePointerClick className="size-4 shrink-0 text-muted-foreground" />
@@ -366,7 +367,7 @@ export function Recorder({
           </div>
         )}
         {resume && (
-          <div className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3 text-sm text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-4 border-t border-border px-4 py-4 text-sm text-muted-foreground md:px-6">
             Los pasos nuevos se insertarán después del paso {resume.until}. Los
             siguientes se conservarán al revisar.
           </div>
@@ -379,7 +380,7 @@ export function Recorder({
           {steps.map((s, i) => (
             <div
               key={i}
-              className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3 hover:bg-muted/40"
+              className="flex flex-wrap items-center gap-4 border-t border-border px-4 py-4 hover:bg-muted/40 md:px-6"
             >
               <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-xs font-medium text-primary">
                 {i + 1}
