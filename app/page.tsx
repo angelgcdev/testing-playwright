@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { AppHeader, AppSidebar } from "@/components/layout/navigation";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { HistoryView } from "@/features/dashboard/history-view";
@@ -89,6 +90,7 @@ const nav: Record<string, [string, typeof Sun, string?, string?]> = {
 };
 
 export default function Page() {
+  const confirm = useConfirm();
   const [fileEdit, setFileEdit] = useState<FileEdit>();
   const [mediaPreview, setMediaPreview] = useState<MediaPreviewItem>();
   const [focusCred, setFocusCred] = useState<"email" | "password">();
@@ -208,14 +210,20 @@ export default function Page() {
     setModal("detail");
   }
 
-  function dismiss() {
+  async function dismiss() {
     if (busy && modal === "deleteProject") return;
     if (value.draftId) {
       reviews.current.set(modal + value.draftId, value);
       toast.info("Borrador conservado en esta pestaña");
       go(modal);
-    } else if (dirty && !confirm("¿Cerrar sin guardar los cambios?")) {
-      return;
+    } else if (dirty) {
+      const confirmed = await confirm({
+        title: "¿Cerrar sin guardar los cambios?",
+        description: "Perderás las modificaciones que no hayas guardado.",
+        confirmLabel: "Cerrar sin guardar",
+        variant: "destructive",
+      });
+      if (!confirmed) return;
     }
     setModal("");
     setFocusCred(undefined);

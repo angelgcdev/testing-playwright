@@ -367,7 +367,7 @@ export function Fields({
               Arrastra el número de un paso o usa Alt + ↑ / ↓ para moverlo.
             </small>
           </div>
-          <div className="grid min-w-0 grid-cols-1 border-t border-border" ref={list}>
+          <div className="grid min-w-0 grid-cols-1 gap-2.5" ref={list}>
             {steps.map((s, i) => {
               const update = (patch: Row) =>
                 change(
@@ -410,7 +410,11 @@ export function Fields({
               return (
                 <details
                   key={i}
-                  className="group scroll-mb-28 border-b border-border/75 transition-colors hover:bg-muted/40"
+                  className={`group scroll-mb-28 rounded-2xl bg-card shadow-card transition-colors ${
+                    drag === i
+                      ? "opacity-60 ring-2 ring-primary/40"
+                      : "hover:bg-muted/40"
+                  }`}
                   open={writing && hasEditableValue(s) && s.enabled !== false}
                   onInvalidCapture={(e) => {
                     e.currentTarget.open = true;
@@ -419,7 +423,7 @@ export function Fields({
                   onDrop={() => move(drag, i)}
                 >
                   <summary
-                    className="flex min-h-[62px] cursor-pointer list-none flex-wrap items-center gap-2.5 px-1.5 py-2.5 text-sm text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    className="flex min-h-[60px] cursor-pointer list-none flex-wrap items-center gap-2.5 px-3.5 py-2.5 text-sm text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                     onKeyDown={(e) => {
                       if (
                         e.target !== e.currentTarget ||
@@ -484,7 +488,7 @@ export function Fields({
                   </summary>
                   <div
                     hidden={!hasValue}
-                    className={`px-1.5 pb-4 sm:pl-[83px] ${
+                    className={`px-3.5 pb-4 sm:pl-[88px] ${
                       s.enabled === false ? "text-muted-foreground opacity-75" : ""
                     }`}
                   >

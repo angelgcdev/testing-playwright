@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { apiRequest as request } from "@/shared/api";
 import { EMPTY_PROJECT_DATA } from "@/features/projects/use-project-data";
 import {
@@ -65,6 +66,8 @@ export function useProjectActions({
   open,
   clearReview,
 }: UseProjectActionsParams) {
+  const confirm = useConfirm();
+
   async function persist(patch: Row, draftId?: number, name = project.name) {
     await request({
       action: "save",
@@ -179,28 +182,30 @@ export function useProjectActions({
 
   function remove(entries: Row[]) {
     const ids = new Set(entries.map((row) => row.id));
-    task(async () => {
-      if (tab === "envs" && rows.length === 1) {
-        throw Error("Debes conservar un entorno.");
-      }
-      if (
-        [...projectData.flows, ...projectData.cases].some((item) =>
-          item.steps.some((step: Row) => ids.has(step.target)),
-        )
-      ) {
-        throw Error("El registro está en uso. Quita primero sus referencias.");
-      }
-      if (
-        confirm(
-          entries.length > 1
-            ? "¿Eliminar las " +
-                ids.size +
-                " pruebas seleccionadas? Esta acción no se puede deshacer."
-            : "¿Eliminar " + entries[0].name + "?",
-        )
-      ) {
-        await save({ [tab]: rows.filter((row) => !ids.has(row.id)) });
-      }
+    if (tab === "envs" && rows.length === 1) {
+      setError("Debes conservar un entorno.");
+      return;
+    }
+    if (
+      [...projectData.flows, ...projectData.cases].some((item) =>
+        item.steps.some((step: Row) => ids.has(step.target)),
+      )
+    ) {
+      setError("El registro está en uso. Quita primero sus referencias.");
+      return;
+    }
+    setError("");
+    const isBatch = entries.length > 1;
+    void confirm({
+      title: isBatch
+        ? `¿Eliminar ${ids.size} pruebas seleccionadas?`
+        : `¿Eliminar ${entries[0].name}?`,
+      description: "Esta acción no se puede deshacer.",
+      confirmLabel: "Eliminar",
+      variant: "destructive",
+    }).then((confirmed) => {
+      if (!confirmed) return;
+      task(() => save({ [tab]: rows.filter((row) => !ids.has(row.id)) }));
     });
   }
 

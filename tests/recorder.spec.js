@@ -476,8 +476,11 @@ test("Crear proyecto con credenciales y gestionar entornos independientes", asyn
     await button("Guardar").click();
     const copy = button("Opciones de Local (copia)");
     await copy.click();
-    page.once("dialog", (confirmation) => confirmation.accept());
     await button("Eliminar").click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Eliminar" })
+      .click();
     await expect(copy).toHaveCount(0);
     await page.setViewportSize({ width: 375, height: 740 });
     await button("Editar nombre").click();

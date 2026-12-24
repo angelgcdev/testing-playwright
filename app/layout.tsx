@@ -1,5 +1,6 @@
 import { Google_Sans, Google_Sans_Code } from "next/font/google";
 import "driver.js/dist/driver.css";
+import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
@@ -25,7 +26,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       className={`${googleSans.variable} ${googleSansCode.variable}`}
     >
       <body>
-        <TooltipProvider>{children}</TooltipProvider>
+        <TooltipProvider>
+          <ConfirmProvider>{children}</ConfirmProvider>
+        </TooltipProvider>
         <Toaster position="bottom-right" />
       </body>
     </html>

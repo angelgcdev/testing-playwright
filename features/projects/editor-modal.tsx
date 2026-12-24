@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Check, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -57,6 +58,7 @@ export function EditorForm({
   onDismiss,
   onSubmit,
 }: EditorFormProps) {
+  const confirm = useConfirm();
   return (
     <form
       className="grid min-w-0 grid-cols-1 gap-4 p-4 md:gap-6 md:p-6"
@@ -104,10 +106,14 @@ export function EditorForm({
             type="button"
             variant="destructive"
             disabled={busy}
-            onClick={() => {
-              if (confirm("¿Descartar esta grabación y sus cambios?")) {
-                onDiscardDraft(value.draftId);
-              }
+            onClick={async () => {
+              const confirmed = await confirm({
+                title: "¿Descartar esta grabación y sus cambios?",
+                description: "Los pasos grabados se perderán de forma permanente.",
+                confirmLabel: "Descartar",
+                variant: "destructive",
+              });
+              if (confirmed) onDiscardDraft(value.draftId);
             }}
           >
             <Trash2 />

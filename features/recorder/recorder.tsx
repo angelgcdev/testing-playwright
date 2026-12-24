@@ -1,15 +1,21 @@
 import { useState, useEffect, useRef } from "react";
 import {
   CircleDot,
+  Eye,
+  Globe2,
   HelpCircle,
+  Keyboard,
+  Link2,
+  MousePointerClick,
   Pause,
   Play,
   Trash2,
-  MousePointerClick,
+  Workflow,
   X,
 } from "lucide-react";
 import { startRecordingTour } from "@/lib/tour";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +27,42 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Row } from "@/shared/types/domain";
+
+const STEP_META: Record<
+  string,
+  { label: string; icon: typeof Globe2; badge: string }
+> = {
+  Navegar: {
+    label: "Abrir",
+    icon: Globe2,
+    badge: "bg-info/15 text-info",
+  },
+  Clic: {
+    label: "Clic",
+    icon: MousePointerClick,
+    badge: "bg-primary/15 text-primary",
+  },
+  Escribir: {
+    label: "Escribir",
+    icon: Keyboard,
+    badge: "bg-warning/15 text-warning",
+  },
+  Visible: {
+    label: "Comprobar",
+    icon: Eye,
+    badge: "bg-success/15 text-success",
+  },
+  URL: {
+    label: "URL",
+    icon: Link2,
+    badge: "bg-info/15 text-info",
+  },
+  Flujo: {
+    label: "Flujo",
+    icon: Workflow,
+    badge: "bg-accent text-accent-foreground",
+  },
+};
 
 function safeOrigin(value: string) {
   try {
@@ -63,6 +105,7 @@ export function Recorder({
   onSelectEnv,
   dark,
 }: Props) {
+  const confirm = useConfirm();
   const [name, setName] = useState(""),
     [flow, F] = useState(""),
     [customUrl, setCustomUrl] = useState<{ envId: string; value: string }>();
@@ -113,16 +156,16 @@ export function Recorder({
         <Card className="mx-auto max-w-2xl p-10 md:p-12">
         <form
           className="grid gap-6 md:gap-8"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             if (urlError) return;
             if (!localStorage.getItem("testora.recordingNotice")) {
-              if (
-                !confirm(
-                  `Vas a grabar en ${env.name} (${new URL(env.url).origin}). Las acciones tienen efecto en el sitio real. Usa solo datos de prueba. ¿Continuar?`,
-                )
-              )
-                return;
+              const confirmed = await confirm({
+                title: `¿Grabar en ${env.name}?`,
+                description: `Vas a grabar en ${new URL(env.url).origin}. Las acciones tienen efecto en el sitio real. Usa solo datos de prueba.`,
+                confirmLabel: "Continuar",
+              });
+              if (!confirmed) return;
               localStorage.setItem("testora.recordingNotice", "seen");
             }
             send({
@@ -331,9 +374,14 @@ export function Recorder({
               <Button
                 disabled={busy}
                 variant="outline"
-                onClick={() => {
-                  if (confirm("¿Cancelar y descartar esta grabación?"))
-                    control("discard");
+                onClick={async () => {
+                  const confirmed = await confirm({
+                    title: "¿Cancelar y descartar esta grabación?",
+                    description: "Se perderán los pasos capturados hasta ahora.",
+                    confirmLabel: "Descartar",
+                    variant: "destructive",
+                  });
+                  if (confirmed) control("discard");
                 }}
               >
                 <X />
@@ -344,8 +392,14 @@ export function Recorder({
               <Button
                 disabled={busy}
                 variant="outline"
-                onClick={() => {
-                  if (confirm("¿Descartar esta grabación?")) control("discard");
+                onClick={async () => {
+                  const confirmed = await confirm({
+                    title: "¿Descartar esta grabación?",
+                    description: "Los pasos grabados se perderán de forma permanente.",
+                    confirmLabel: "Descartar",
+                    variant: "destructive",
+                  });
+                  if (confirmed) control("discard");
                 }}
               >
                 <Trash2 />
@@ -379,79 +433,125 @@ export function Recorder({
         )}
         <div
           ref={stream}
-          className={ready ? "" : "max-h-[48vh] overflow-auto"}
+          className={
+            ready
+              ? "border-t border-border p-4 md:p-6"
+              : "max-h-[58vh] overflow-auto border-t border-border p-4 md:p-6"
+          }
           data-tour="rec-steps"
         >
-          {steps.map((s, i) => (
-            <div
-              key={i}
-              className="flex flex-wrap items-center gap-4 border-t border-border px-4 py-4 hover:bg-muted/40 md:px-6"
-            >
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-xs font-medium text-primary">
-                {i + 1}
-              </span>
-              <div className="min-w-[120px] flex-1 break-words text-sm">
-                <b className="font-semibold">
-                  {(
-                    {
-                      Navegar: "Abrir",
-                      Visible: "Comprobar que se ve",
-                      Clic: "Hacer clic en",
-                      Escribir: "Escribir en",
-                      Flujo: "Ejecutar flujo",
-                      URL: "Comprobar la URL",
-                    } as Row
-                  )[s.action] || s.action}{" "}
-                  {s.locator?.name ||
-                    d.flows.find((f: Row) => f.id === s.target)?.name ||
-                    (s.action === "Escribir" ? "el campo" : s.value)}
-                </b>
-                <p className="text-xs text-muted-foreground">
-                  {s.action === "Clic" &&
-                  steps[i - 1]?.action === "Clic" &&
-                  steps[i - 1]?.locator?.value === s.locator?.value
-                    ? "Posible clic repetido. Revisa este paso."
-                    : s.fileName
-                      ? s.fileId
-                        ? s.fileName
-                        : "Selecciona un archivo al guardar · " + s.fileName
-                      : s.action === "Escribir"
-                        ? s.value === "{{SECRET_PASSWORD}}"
-                          ? "Contraseña del entorno"
-                          : s.value === "{{EMAIL}}"
-                            ? "Correo del entorno"
-                            : "Texto registrado"
-                        : ""}
-                </p>
-              </div>
-              {!ready &&
-                result.ready &&
-                (status === "En curso" || paused) &&
-                i >= (resume?.until ?? 0) && (
-                  <div className="flex items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-8 hover:text-destructive"
-                      disabled={busy}
-                      title="Eliminar"
-                      aria-label={`Eliminar paso ${i + 1}`}
-                      onClick={() =>
-                        send({
-                          action: "control",
-                          id: draft.id,
-                          command: "removeStep",
-                          index: i,
-                        })
-                      }
+          {steps.map((s, i) => {
+            const meta = STEP_META[s.action] || {
+              label: s.action,
+              icon: CircleDot,
+              badge: "bg-muted text-muted-foreground",
+            };
+            const Icon = meta.icon;
+            const target =
+              s.locator?.name ||
+              d.flows.find((f: Row) => f.id === s.target)?.name ||
+              (s.action === "Escribir" ? "el campo" : s.value);
+            const isRepeatedClick =
+              s.action === "Clic" &&
+              steps[i - 1]?.action === "Clic" &&
+              steps[i - 1]?.locator?.value === s.locator?.value;
+            const detail = isRepeatedClick
+              ? "Posible clic repetido. Revisa este paso."
+              : s.fileName
+                ? s.fileId
+                  ? s.fileName
+                  : "Selecciona un archivo al guardar · " + s.fileName
+                : s.action === "Escribir"
+                  ? s.value === "{{SECRET_PASSWORD}}"
+                    ? "Contraseña del entorno"
+                    : s.value === "{{EMAIL}}"
+                      ? "Correo del entorno"
+                      : "Texto registrado"
+                  : "";
+            const isLatest =
+              status === "En curso" && i === steps.length - 1;
+            const isUrl = s.action === "Navegar" || s.action === "URL";
+            return (
+              <div key={i} className="relative flex gap-3 pb-3 last:pb-0">
+                <div className="flex flex-col items-center">
+                  <span
+                    className={`grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold tabular-nums ${
+                      isLatest
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-secondary text-muted-foreground"
+                    }`}
+                  >
+                    {i + 1}
+                  </span>
+                  {i < steps.length - 1 && (
+                    <span
+                      aria-hidden="true"
+                      className="mt-1 w-px flex-1 bg-border"
+                    />
+                  )}
+                </div>
+                <div
+                  className={`flex min-w-0 flex-1 items-start justify-between gap-2 rounded-2xl px-3 py-2.5 shadow-card transition-colors ${
+                    isLatest
+                      ? "bg-primary/10"
+                      : "bg-field hover:bg-muted/50"
+                  }`}
+                >
+                  <div className="grid min-w-0 flex-1 gap-1">
+                    <span
+                      className={`inline-flex w-fit items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${meta.badge}`}
                     >
-                      <Trash2 />
-                    </Button>
+                      <Icon className="size-3 shrink-0" />
+                      {meta.label}
+                    </span>
+                    <p
+                      className={`truncate text-sm font-medium text-foreground ${
+                        isUrl ? "font-mono text-xs" : ""
+                      }`}
+                      title={target}
+                    >
+                      {target}
+                    </p>
+                    {detail && (
+                      <p
+                        className={`text-xs ${
+                          isRepeatedClick
+                            ? "font-medium text-warning"
+                            : "text-muted-foreground"
+                        }`}
+                      >
+                        {detail}
+                      </p>
+                    )}
                   </div>
-                )}
-            </div>
-          ))}
+                  {!ready &&
+                    result.ready &&
+                    (status === "En curso" || paused) &&
+                    i >= (resume?.until ?? 0) && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 shrink-0 opacity-60 hover:text-destructive hover:opacity-100"
+                        disabled={busy}
+                        title="Eliminar"
+                        aria-label={`Eliminar paso ${i + 1}`}
+                        onClick={() =>
+                          send({
+                            action: "control",
+                            id: draft.id,
+                            command: "removeStep",
+                            index: i,
+                          })
+                        }
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </Card>
     </>

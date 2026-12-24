@@ -506,11 +506,17 @@ test("Ajustes del proyecto y ejecución de selecciones", async ({ page }) => {
         { exact: true },
       ),
     ).toHaveCount(0);
-    page.once("dialog", (dialog) => dialog.dismiss());
     await page.getByText("Eliminar seleccionadas").click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Cancelar" })
+      .click();
     await expect(page.locator(".testName")).toHaveCount(3);
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByText("Eliminar seleccionadas").click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Eliminar" })
+      .click();
     await expect(page.locator(".testName")).toHaveCount(1);
     await expect(page.locator(".testName")).toContainText("C");
     const saved = await db.project.findUniqueOrThrow({

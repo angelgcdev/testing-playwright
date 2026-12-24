@@ -25,12 +25,27 @@ using System;
 using System.Text;
 using System.Runtime.InteropServices;
 public class TestoraWin {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct RECT { public int Left, Top, Right, Bottom; }
   public delegate bool Callback(IntPtr hWnd, IntPtr data);
   [DllImport("user32.dll")] public static extern bool EnumWindows(Callback cb, IntPtr data);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int size);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hWnd, int attr, out RECT value, int size);
+  public static void PlaceExact(IntPtr hWnd, IntPtr after, int x, int y, int width, int height) {
+    ShowWindow(hWnd, 9);
+    SetWindowPos(hWnd, after, x, y, width, height, 0x0040);
+    RECT wr, er;
+    if (!GetWindowRect(hWnd, out wr) || DwmGetWindowAttribute(hWnd, 9, out er, Marshal.SizeOf(typeof(RECT))) != 0) return;
+    int padL = er.Left - wr.Left;
+    int padT = er.Top - wr.Top;
+    int padR = wr.Right - er.Right;
+    int padB = wr.Bottom - er.Bottom;
+    SetWindowPos(hWnd, after, x - padL, y - padT, width + padL + padR, height + padT + padB, 0x0040);
+  }
   public static IntPtr Find(string marker) {
     IntPtr result = IntPtr.Zero;
     var text = new StringBuilder(256);
@@ -44,21 +59,18 @@ public class TestoraWin {
 }
 "@
 $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-$leftW = [int][Math]::Floor($area.Width * 0.35)
+$leftW = [int][Math]::Floor($area.Width * 0.70)
 $rightX = $area.X + $leftW
 $rightW = $area.Width - $leftW
 for ($i = 0; $i -lt 10; $i++) {
   $h = [TestoraWin]::Find('${marker}')
   if ($h -ne [IntPtr]::Zero) {
-    $hostWins = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -notlike '*ms-playwright*' -and $_.MainWindowTitle -like '*Testora*' }
+    $hostWins = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -notlike '*ms-playwright*' -and ($_.MainWindowTitle -like '*Testing Playwright*' -or $_.MainWindowTitle -like '*Testora*') }
     foreach ($hw in $hostWins) {
-      $hh = $hw.MainWindowHandle
-      [TestoraWin]::ShowWindow($hh, 9) | Out-Null
-      [TestoraWin]::SetWindowPos($hh, [IntPtr]::Zero, $area.X, $area.Y, $leftW, $area.Height, 0x0040) | Out-Null
+      [TestoraWin]::PlaceExact($hw.MainWindowHandle, [IntPtr]::Zero, $rightX, $area.Y, $rightW, $area.Height)
     }
-    [TestoraWin]::ShowWindow($h, 9) | Out-Null
-    [TestoraWin]::SetWindowPos($h, [IntPtr](-1), $rightX, $area.Y, $rightW, $area.Height, 0x0040) | Out-Null
-    [TestoraWin]::SetWindowPos($h, [IntPtr](-2), $rightX, $area.Y, $rightW, $area.Height, 0x0040) | Out-Null
+    [TestoraWin]::PlaceExact($h, [IntPtr](-1), $area.X, $area.Y, $leftW, $area.Height)
+    [TestoraWin]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x0003) | Out-Null
     [TestoraWin]::SetForegroundWindow($h) | Out-Null
     break
   }
