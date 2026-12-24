@@ -59,7 +59,7 @@ export function EditorForm({
 }: EditorFormProps) {
   return (
     <form
-      className="grid min-w-0 grid-cols-1 gap-4 p-5"
+      className="grid min-w-0 grid-cols-1 gap-4 p-4 md:gap-6 md:p-6"
       onSubmit={(e) => {
         e.preventDefault();
         onSubmit();
@@ -224,7 +224,7 @@ export function EditorModal({
           aria-describedby={undefined}
           className="w-full gap-0 overflow-y-auto p-0 sm:max-w-[480px]"
         >
-          <SheetHeader className="sticky top-0 z-10 border-b border-border bg-card px-5 py-4">
+          <SheetHeader className="sticky top-0 z-10 border-b border-border bg-card px-4 py-4 md:px-6">
             <SheetTitle>{title}</SheetTitle>
           </SheetHeader>
           {modal === "envs" && modalBody}
@@ -241,7 +241,7 @@ export function EditorModal({
           aria-describedby={undefined}
           className={dialogClass}
         >
-          <DialogHeader className="sticky top-0 z-10 border-b border-border bg-card px-5 py-4">
+          <DialogHeader className="sticky top-0 z-10 border-b border-border bg-card px-4 py-4 md:px-6">
             <DialogTitle>{title}</DialogTitle>
           </DialogHeader>
           {modal && !editing && modal !== "envs" && modalBody}
@@ -275,7 +275,7 @@ export function FullPageEditor({
   onDismiss,
 }: FullPageEditorProps) {
   return (
-    <main className="mx-auto max-w-[1010px] px-6 py-8 pb-44">
+    <main className="mx-auto max-w-[1010px] px-4 py-6 pb-44 md:px-8 md:py-8">
       <div className="mb-6 flex items-center justify-between gap-2 text-[13px] text-muted-foreground">
         <Button
           type="button"

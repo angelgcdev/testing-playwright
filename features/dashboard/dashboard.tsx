@@ -87,9 +87,9 @@ export function History({
               onClick={() => open(job)}
             >
               <TableCell>
-                <span className="inline-flex items-center gap-2.5 text-left font-medium text-foreground">
+                <span className="inline-flex min-w-0 items-center gap-2 text-left font-medium text-foreground">
                   <Icon className="size-4 shrink-0 text-muted-foreground" />
-                  <span>{job.name}</span>
+                  <span className="truncate">{job.name}</span>
                 </span>
               </TableCell>
               <TableCell>
@@ -104,7 +104,7 @@ export function History({
               <TableCell className="tabular-nums text-muted-foreground">
                 {duration(job.elapsed)}
               </TableCell>
-              <TableCell className="whitespace-nowrap text-muted-foreground">
+              <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
                 {new Date(job.created).toLocaleString("es", {
                   day: "2-digit",
                   month: "short",

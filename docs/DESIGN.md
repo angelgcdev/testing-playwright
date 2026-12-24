@@ -86,7 +86,7 @@ Centraliza los valores en [globals.css](../app/globals.css) mediante `:root` y `
 
 Usa clases semánticas como `bg-primary text-primary-foreground`, `bg-card text-card-foreground`, `bg-sidebar`, `text-muted-foreground` y `focus-visible:ring-ring`. Evita valores HEX sueltos y colores fijos en componentes.
 
-> **Estado actual en el repositorio:** `app/globals.css` ya define los tokens base de shadcn/ui (`--background`, `--foreground`, `--card`, `--popover`, `--primary`, `--secondary`, `--muted`, `--accent`, `--destructive`, `--border`, `--input`, `--ring`, `--sidebar*`). Los tokens extendidos (`--field`, `--primary-hover`, `--destructive-hover`, `--success`, `--warning`, `--error`, `--info`, `shadow-card`, `shadow-floating`) se añadirán al aplicar esta guía.
+> **Estado actual en el repositorio:** todos los tokens base y extendidos (`--field`, `--primary-hover`, `--destructive-hover`, `--success`, `--warning`, `--error`, `--info`, `shadow-card`, `shadow-floating`, `rounded-2xl`, `--font-sans`, `--font-mono`) ya están implementados en `app/globals.css` y `app/layout.tsx`.
 
 ---
 

@@ -418,7 +418,7 @@ export default function Page() {
                 key === "settings" ? edit(key, projectData.settings) : go(key)
               }
             />
-            <main className="mx-auto w-full max-w-[1100px] px-6 py-10 pb-36">
+            <main className="mx-auto w-full max-w-[1100px] px-4 py-6 pb-36 md:px-8 md:py-10">
               {project && data.loaded && (
                 <PageHeader
                   tab={tab}
