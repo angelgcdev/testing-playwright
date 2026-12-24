@@ -16,7 +16,6 @@ import {
   RotateCcw,
   FlaskConical,
   Workflow,
-  Info,
   Eraser,
   GitBranch,
   Plus,
@@ -33,13 +32,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { isFlowSequence } from "@/features/flows/flow-builder";
 import { active, duration } from "@/shared/jobs";
 import type { Row } from "@/shared/types/domain";
@@ -133,7 +125,6 @@ export function TestList({
 }) {
   const selecting = kind === "cases";
   const [query, setQuery] = useState(""),
-    [filter, setFilter] = useState(""),
     [checked, check] = useState<string[]>([]);
   const last = new Map<string, Row>();
   for (const j of jobs)
@@ -147,12 +138,8 @@ export function TestList({
     )
       last.set(j.result.itemId, j);
   const status = (x: Row) => last.get(x.id)?.status || "Sin probar";
-  const visible = rows.filter(
-    (x) =>
-      x.name.toLowerCase().includes(query.trim().toLowerCase()) &&
-      (!filter ||
-        status(x) === filter ||
-        (selecting && active({ status: status(x) }))),
+  const visible = rows.filter((x) =>
+    x.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
   const selectedRows = visible.filter((x) => checked.includes(x.id));
   const selected = selectedRows.map((x) => x.id);
@@ -164,36 +151,12 @@ export function TestList({
   return (
     <>
       {toolbar(selected.length)}
-      {kind === "flows" && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <Info className="size-3.5 shrink-0 text-primary" />
-            <span>
-              Al ejecutar un bloque se guarda su sesión por 30 min para no
-              repetir el inicio de sesión.
-            </span>
-          </div>
-          {onClearSessions && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2.5 text-xs"
-              disabled={busy}
-              onClick={onClearSessions}
-            >
-              <Eraser />
-              Limpiar sesiones
-            </Button>
-          )}
-        </div>
-      )}
       {rows.length > 0 && (
         <div
-          className="mb-4 flex flex-wrap items-center gap-2"
+          className="mb-4"
           data-tour={kind === "cases" ? "cases-search" : undefined}
         >
-          <label className="relative flex min-w-[180px] flex-1 items-center">
+          <label className="relative flex items-center">
             <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
             <Input
               type="search"
@@ -211,25 +174,6 @@ export function TestList({
               }}
             />
           </label>
-          <Select
-            value={filter || "__all__"}
-            onValueChange={(value) => {
-              check([]);
-              setFilter(value === "__all__" ? "" : value);
-            }}
-          >
-            <SelectTrigger aria-label="Filtrar por resultado" className="w-[190px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">Todos los resultados</SelectItem>
-              {Array.from(new Set<string>(rows.map(status))).map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </div>
       )}
       {!visible.length ? (
@@ -347,7 +291,7 @@ export function TestList({
                     : job.status === "En curso"
                       ? LoaderCircle
                       : Clock;
-              const inProgress = selecting && job && active(job);
+              const inProgress = job && active(job);
               const failure =
                 job?.status === "Fallida" &&
                 job.result.steps.findLast((s: Row) => s.status === "Fallida");
@@ -357,22 +301,23 @@ export function TestList({
                 return (
                   <div
                     key={x.id}
-                    className="group relative flex size-36 flex-col items-center justify-between rounded-2xl bg-card p-3 text-center text-card-foreground shadow-[0_2px_14px_rgba(13,27,42,0.08)] transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(13,27,42,0.12)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.4)] dark:hover:shadow-[0_8px_24px_rgba(0,0,0,0.55)]"
+                    className="group relative flex size-36 flex-col items-center justify-between rounded-2xl bg-card p-3 text-center text-card-foreground shadow-[0_2px_14px_rgba(13,27,42,0.08)] transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(13,27,42,0.12)] dark:bg-popover dark:shadow-[0_4px_16px_rgba(0,0,0,0.4)] dark:hover:shadow-[0_8px_24px_rgba(0,0,0,0.55)]"
                   >
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -left-2 top-1/2 size-4 -translate-y-1/2 rounded-full bg-card"
+                      className="pointer-events-none absolute -left-2 top-1/2 size-4 -translate-y-1/2 rounded-full bg-card dark:bg-popover"
                     />
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -right-2 top-1/2 size-4 -translate-y-1/2 rounded-full bg-card"
+                      className="pointer-events-none absolute -right-2 top-1/2 size-4 -translate-y-1/2 rounded-full bg-card dark:bg-popover"
                     />
                     {hasSession && (
                       <span
-                        className="absolute left-3 top-3 size-2 rounded-full bg-success"
-                        title="Sesión guardada"
-                        aria-label="Sesión guardada"
-                      />
+                        className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-success/15 px-1.5 py-0.5 text-[10px] font-medium text-success"
+                        title="Sesión guardada (válida por 30 min)"
+                      >
+                        Sesión
+                      </span>
                     )}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -473,21 +418,29 @@ export function TestList({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="size-6 rounded-full text-muted-foreground opacity-80 hover:text-primary hover:opacity-100"
+                        className="size-7 rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
                         title={
-                          job && active(job) ? "Ver ejecución" : "Ejecutar"
+                          inProgress
+                            ? "Detener"
+                            : job && active(job)
+                              ? "Ver ejecución"
+                              : "Ejecutar"
                         }
                         aria-label={
-                          (job && active(job)
-                            ? "Ver ejecución de "
-                            : "Ejecutar ") + x.name
+                          (inProgress ? "Detener " : "Ejecutar ") + x.name
                         }
                         disabled={busy}
                         onClick={() =>
-                          job && active(job) ? open(job) : run(kind, x)
+                          inProgress
+                            ? stop([job.id])
+                            : run(kind, x)
                         }
                       >
-                        <Play className="size-3 fill-current" />
+                        {inProgress ? (
+                          <Square className="size-3 fill-current" />
+                        ) : (
+                          <Play className="size-3 fill-current" />
+                        )}
                       </Button>
                     </div>
                   </div>
@@ -576,11 +529,6 @@ export function TestList({
                     >
                       {x.name}
                     </Button>
-                    {sequence && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary">
-                        Secuencia
-                      </span>
-                    )}
                     {kind === "flows" && !sequence && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning">
                         Bloque
@@ -653,7 +601,7 @@ export function TestList({
                       )}
                     </small>
                   )}
-                  {selecting && job?.status === "Fallida" && (
+                  {job?.status === "Fallida" && (
                     <Button
                       type="button"
                       variant="link"
@@ -669,7 +617,7 @@ export function TestList({
                       Ver reporte
                     </Button>
                   )}
-                  {selecting && job?.status === "Exitosa" && (
+                  {job?.status === "Exitosa" && (
                     <Button
                       type="button"
                       variant="link"
@@ -687,6 +635,18 @@ export function TestList({
                     selecting && idx === 0 ? "cases-row-actions" : undefined
                   }
                 >
+                  {sequence && !inProgress && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={handleEdit}
+                    >
+                      <Pencil />
+                      <span className="hidden sm:inline">Editar</span>
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"
@@ -771,11 +731,32 @@ export function TestList({
               const blocks = visible.filter((item) => !isFlowSequence(item));
               return (
                 <>
-                  <div className="flex flex-col gap-3">
-                    <h3 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Bloques ({blocks.length})
-                    </h3>
-                    <div className="flex flex-wrap gap-6 px-1">
+                  <div className="flex flex-col gap-4 rounded-2xl bg-muted p-4 md:p-5 dark:bg-sidebar">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          Bloques ({blocks.length})
+                        </h3>
+                        <p className="mt-0.5 text-xs text-muted-foreground/80">
+                          Piezas grabadas reutilizables. Pulsa un bloque para editar sus pasos.
+                        </p>
+                      </div>
+                      {onClearSessions && Boolean(savedFlowIds?.length) && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                          disabled={busy}
+                          onClick={onClearSessions}
+                          title="Borrar cookies y datos de sesión guardados por los bloques (válidos por 30 min)"
+                        >
+                          <Eraser />
+                          Limpiar sesiones ({savedFlowIds?.length})
+                        </Button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-6">
                       {blocks.map((item, idx) => renderCard(item, idx))}
                       {onNewBlock && (
                         <button
@@ -792,10 +773,15 @@ export function TestList({
                       )}
                     </div>
                   </div>
-                  <div className="flex flex-col gap-3">
-                    <h3 className="px-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Flujos armados ({sequences.length})
-                    </h3>
+                  <div className="flex flex-col gap-3 rounded-2xl bg-accent p-4 md:p-5 dark:bg-primary/10">
+                    <div>
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Flujos armados ({sequences.length})
+                      </h3>
+                      <p className="mt-0.5 text-xs text-muted-foreground/80">
+                        Combina bloques en orden y ejecútalos seguidos en la misma sesión.
+                      </p>
+                    </div>
                     {sequences.length > 0 ? (
                       sequences.map((item, idx) => renderCard(item, idx))
                     ) : (

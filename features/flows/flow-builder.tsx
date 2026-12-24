@@ -65,14 +65,14 @@ function StartNode({ data }: NodeProps<Node<StartNodeData>>) {
 function FlowStepNode({ id, data }: NodeProps<Node<FlowNodeData>>) {
   return (
     <div
-      className={`group relative flex size-36 flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center text-card-foreground shadow-[0_4px_20px_rgba(13,27,42,0.14)] transition-opacity dark:shadow-[0_6px_24px_rgba(0,0,0,0.5)] ${
+      className={`group relative flex size-36 flex-col items-center justify-center gap-2 rounded-2xl bg-card p-3 text-center text-card-foreground shadow-[0_4px_20px_rgba(13,27,42,0.14)] transition-opacity dark:bg-popover dark:shadow-[0_6px_24px_rgba(0,0,0,0.5)] ${
         data.connected ? "" : "opacity-55"
       }`}
     >
       <Handle
         type="target"
         position={Position.Left}
-        className="!-left-2 !size-4 !border-0 !bg-card"
+        className="!-left-2 !size-4 !border-0 !bg-card dark:!bg-popover"
       />
       {data.hasSession && (
         <span
@@ -106,7 +106,7 @@ function FlowStepNode({ id, data }: NodeProps<Node<FlowNodeData>>) {
       <Handle
         type="source"
         position={Position.Right}
-        className="!-right-2 !size-4 !border-0 !bg-card"
+        className="!-right-2 !size-4 !border-0 !bg-card dark:!bg-popover"
       />
     </div>
   );
@@ -512,7 +512,7 @@ export function FlowBuilder({
             nodeTypes={nodeTypes}
             fitView
             deleteKeyCode={["Backspace", "Delete"]}
-            className="bg-background [&_.react-flow__controls]:overflow-hidden [&_.react-flow__controls]:rounded-xl [&_.react-flow__controls]:border [&_.react-flow__controls]:border-border [&_.react-flow__controls]:bg-card [&_.react-flow__controls-button]:border-border [&_.react-flow__controls-button]:bg-card [&_.react-flow__controls-button]:text-foreground [&_.react-flow__controls-button]:fill-current hover:[&_.react-flow__controls-button]:bg-muted"
+            className="bg-muted dark:bg-sidebar [&_.react-flow__controls]:overflow-hidden [&_.react-flow__controls]:rounded-xl [&_.react-flow__controls]:border [&_.react-flow__controls]:border-border [&_.react-flow__controls]:bg-card [&_.react-flow__controls-button]:border-border [&_.react-flow__controls-button]:bg-card [&_.react-flow__controls-button]:text-foreground [&_.react-flow__controls-button]:fill-current hover:[&_.react-flow__controls-button]:bg-muted"
           >
             <Background gap={22} size={1} className="opacity-40" />
             <Controls />

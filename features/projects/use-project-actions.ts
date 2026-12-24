@@ -36,7 +36,6 @@ type UseProjectActionsParams = {
   go: (tab: string) => void;
   choose: (projectId: number, destination?: string) => void;
   edit: (kind: string, item?: Row) => void;
-  open: (job: Row) => void;
   clearReview: (draftId: number) => void;
 };
 
@@ -63,7 +62,6 @@ export function useProjectActions({
   go,
   choose,
   edit,
-  open,
   clearReview,
 }: UseProjectActionsParams) {
   const confirm = useConfirm();
@@ -254,7 +252,7 @@ export function useProjectActions({
       return;
     }
 
-    const result = await request({
+    await request({
       action: "run",
       kind,
       id: project.id,
@@ -267,13 +265,12 @@ export function useProjectActions({
       throw error;
     });
 
-    if (kind === "cases") {
+    if (kind === "cases" || kind === "flows") {
       setModal("");
-      if (tab !== "cases") go("cases");
+      if (tab !== kind) go(kind);
       setEnvId(envId);
     }
     await refresh();
-    if (kind !== "cases") open(result);
   }
 
   function run(kind: string, item: Row) {

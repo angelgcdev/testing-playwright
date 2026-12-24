@@ -122,7 +122,7 @@ export async function stopSelectedJobs(projectId: number, ids: number[]) {
   await db.job.updateMany({
     where: {
       projectId,
-      kind: "cases",
+      kind: { in: ["cases", "flows"] },
       id: { in: ids },
       status: { in: ["Pendiente", "En curso"] },
     },
@@ -330,7 +330,7 @@ export async function runJob(input: RunJobInput) {
     } as Prisma.InputJsonValue,
     result: {
       ...(batchId ? { batchId } : {}),
-      ...(input.kind === "cases" ? { totalSteps: countSteps(entry.steps) } : {}),
+      ...(input.kind !== "record" ? { totalSteps: countSteps(entry.steps) } : {}),
       ...(resume ? { resume } : {}),
       ...(input.kind === "record" && input.flow && input.omitStartFlow
         ? { omitStartFlow: true }

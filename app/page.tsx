@@ -259,7 +259,6 @@ export default function Page() {
     go,
     choose,
     edit,
-    open,
     clearReview,
   });
 
