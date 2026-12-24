@@ -334,6 +334,9 @@ async function execute(job, store = db, batch) {
             return undefined;
           },
         );
+        if (liveView && (!placement?.count || placement.count === 1)) {
+          savedHostWindows = await arrangeRecordingWindows(liveView);
+        }
       }
       page.setDefaultTimeout(timeout);
 
