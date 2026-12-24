@@ -31,6 +31,8 @@ public class TestoraWin {
   [DllImport("user32.dll")] public static extern bool EnumWindows(Callback cb, IntPtr data);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int size);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
@@ -62,12 +64,26 @@ $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 $leftW = [int][Math]::Floor($area.Width * 0.70)
 $rightX = $area.X + $leftW
 $rightW = $area.Width - $leftW
+$saved = @()
 for ($i = 0; $i -lt 10; $i++) {
   $h = [TestoraWin]::Find('${marker}')
   if ($h -ne [IntPtr]::Zero) {
     $hostWins = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -notlike '*ms-playwright*' -and ($_.MainWindowTitle -like '*Testing Playwright*' -or $_.MainWindowTitle -like '*Testora*') }
     foreach ($hw in $hostWins) {
-      [TestoraWin]::PlaceExact($hw.MainWindowHandle, [IntPtr]::Zero, $rightX, $area.Y, $rightW, $area.Height)
+      $hh = $hw.MainWindowHandle
+      $rect = New-Object TestoraWin+RECT
+      $zoomed = [TestoraWin]::IsZoomed($hh)
+      if ([TestoraWin]::GetWindowRect($hh, [ref]$rect)) {
+        $saved += [pscustomobject]@{
+          hwnd = $hh.ToInt64()
+          maximized = [bool]$zoomed
+          left = $rect.Left
+          top = $rect.Top
+          width = $rect.Right - $rect.Left
+          height = $rect.Bottom - $rect.Top
+        }
+      }
+      [TestoraWin]::PlaceExact($hh, [IntPtr]::Zero, $rightX, $area.Y, $rightW, $area.Height)
     }
     [TestoraWin]::PlaceExact($h, [IntPtr](-1), $area.X, $area.Y, $leftW, $area.Height)
     [TestoraWin]::SetWindowPos($h, [IntPtr](-2), 0, 0, 0, 0, 0x0003) | Out-Null
@@ -75,10 +91,13 @@ for ($i = 0; $i -lt 10; $i++) {
     break
   }
   Start-Sleep -Milliseconds 50
+}
+if ($saved.Count -gt 0) {
+  ConvertTo-Json -InputObject @($saved) -Compress
 }`;
   const encoded = Buffer.from(script, "utf16le").toString("base64");
   try {
-    await new Promise((resolve) => {
+    return await new Promise((resolve) => {
       execFile(
         "powershell.exe",
         [
@@ -90,7 +109,15 @@ for ($i = 0; $i -lt 10; $i++) {
           encoded,
         ],
         { windowsHide: true, timeout: 5000 },
-        () => resolve(),
+        (error, stdout) => {
+          if (error || !stdout?.trim()) return resolve([]);
+          try {
+            const parsed = JSON.parse(stdout.trim());
+            resolve(Array.isArray(parsed) ? parsed : []);
+          } catch {
+            resolve([]);
+          }
+        },
       );
     });
   } finally {
@@ -98,6 +125,55 @@ for ($i = 0; $i -lt 10; $i++) {
       .evaluate((title) => (document.title = title), originalTitle)
       .catch(() => {});
   }
+}
+async function restoreHostWindows(saved) {
+  if (process.platform !== "win32" || !saved.length) return;
+  const entries = saved
+    .filter((w) =>
+      [w.hwnd, w.left, w.top, w.width, w.height].every(Number.isSafeInteger),
+    )
+    .map(
+      (w) =>
+        `@{ hwnd = [IntPtr]::new(${w.hwnd}); maximized = $${Boolean(w.maximized)}; left = ${w.left}; top = ${w.top}; width = ${w.width}; height = ${w.height} }`,
+    );
+  if (!entries.length) return;
+  const script = `
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class TestoraRestore {
+  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+}
+"@
+foreach ($w in @(${entries.join(", ")})) {
+  if (-not [TestoraRestore]::IsWindow($w.hwnd)) { continue }
+  if ($w.maximized) {
+    [TestoraRestore]::ShowWindow($w.hwnd, 3) | Out-Null
+  } else {
+    [TestoraRestore]::ShowWindow($w.hwnd, 9) | Out-Null
+    [TestoraRestore]::SetWindowPos($w.hwnd, [IntPtr]::Zero, $w.left, $w.top, $w.width, $w.height, 0x0040) | Out-Null
+  }
+  [TestoraRestore]::SetForegroundWindow($w.hwnd) | Out-Null
+}`;
+  const encoded = Buffer.from(script, "utf16le").toString("base64");
+  await new Promise((resolve) => {
+    execFile(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-WindowStyle",
+        "Hidden",
+        "-EncodedCommand",
+        encoded,
+      ],
+      { windowsHide: true, timeout: 5000 },
+      () => resolve(),
+    );
+  });
 }
 async function execute(job, store = db, batch) {
   const { id, kind, payload: d, result } = job;
@@ -164,6 +240,7 @@ async function execute(job, store = db, batch) {
     );
   let browser,
     viewer,
+    savedHostWindows = [],
     stopped = false,
     failed = false;
   const update = async (status = "En curso") =>
@@ -249,7 +326,7 @@ async function execute(job, store = db, batch) {
           } catch {}
         }
         await page.bringToFront().catch(() => {});
-        await arrangeRecordingWindows(page);
+        savedHostWindows = await arrangeRecordingWindows(page);
       } else if (viewer) {
         liveView = await openLiveView(viewer, page, item.name, placement).catch(
           (error) => {
@@ -602,6 +679,7 @@ async function execute(job, store = db, batch) {
     clearInterval(timer);
     if (!batch) await viewer?.close().catch(() => {});
     if (!shared) await browser?.close().catch(() => {});
+    if (savedHostWindows.length) await restoreHostWindows(savedHostWindows);
     sample();
     await update(failed ? "Fallida" : recording ? "Lista" : "Exitosa");
   }
